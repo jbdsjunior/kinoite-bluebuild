@@ -10,6 +10,10 @@ SCRIPT_NAME="${0##*/}"
 
 MODE="apply"
 
+# Optional Btrfs chunk reclamation (balance); disabled by default because
+# dynamic/periodic reclaim is already enabled via tmpfiles.
+DEEP=0
+
 # Warnings raised by the read-only audit; drives the --audit exit status.
 AUDIT_WARNINGS=0
 
@@ -34,11 +38,12 @@ NVIDIA_HEADLESS_MARKER="/usr/lib/modprobe.d/zz-nvidia-headless.conf"
 
 usage() {
     cat <<EOF
-Usage: ${SCRIPT_NAME} [--audit] [--help]
+Usage: ${SCRIPT_NAME} [--audit] [--deep] [--help]
 
 Modes:
   (default)     Apply the full 6-phase maintenance pipeline (root recommended).
   --audit, -a   Read-only audit of the 6 engineering pillars. Changes nothing.
+  --deep        With the default mode, also run Btrfs chunk reclamation (balance).
 
 Notes:
   * Without root privileges, privileged phases are skipped with a [SKIP] notice.
@@ -50,6 +55,9 @@ while (($# > 0)); do
     case "$1" in
         --audit | --audit-only | -a)
             MODE="audit"
+            ;;
+        --deep | --balance)
+            DEEP=1
             ;;
         -h | --help)
             usage
@@ -236,11 +244,22 @@ phase_btrfs() {
     btrfs device stats /var/home 2>/dev/null || true
 
     if [[ "$CAN_SUDO" -eq 1 ]]; then
-        echo "[ACTION] Running balanced chunk reclamation on /var/home (-dusage=10 -musage=10)..."
-        "${ROOT_CMD[@]}" btrfs balance start -dusage=10 -musage=10 /var/home 2>/dev/null || true
-        echo "[ACTION] Executing fstrim on Btrfs filesystem..."
-        "${ROOT_CMD[@]}" fstrim /var/home 2>/dev/null || true
-        echo "[OK] Btrfs balance and TRIM completed."
+        if [[ "$DEEP" -eq 1 ]]; then
+            echo "[ACTION] Running deep chunk reclamation on /var/home (-dusage=10 -musage=10)..."
+            "${ROOT_CMD[@]}" btrfs balance start -dusage=10 -musage=10 /var/home 2>/dev/null || true
+        else
+            echo "[INFO] Skipping Btrfs balance (use --deep to force chunk reclamation; dynamic/periodic reclaim is already enabled)."
+        fi
+
+        local mount_opts
+        mount_opts="$(findmnt -n -o OPTIONS /var/home 2>/dev/null || true)"
+        if [[ ",$mount_opts," == *",discard"* ]]; then
+            echo "[INFO] Skipping fstrim: /var/home already uses discard ($(grep -oE 'discard(=[a-z]+)?' <<<"$mount_opts" | head -n 1))."
+        else
+            echo "[ACTION] Executing fstrim on Btrfs filesystem..."
+            "${ROOT_CMD[@]}" fstrim /var/home 2>/dev/null || true
+        fi
+        echo "[OK] Btrfs health checks completed."
     fi
 }
 
@@ -356,15 +375,22 @@ phase_vm_images() {
             size_mb=$((($(stat -c %s "$image" 2>/dev/null || echo "0")) / 1024 / 1024))
             if [[ "$extents" =~ ^[0-9]+$ ]]; then
                 echo "[INFO] Disk image: $(basename "$image") [$vm_dir] -> ${size_mb}MB ($extents extents)"
-                if [[ "$extents" -gt 5000 ]]; then
-                    echo "[ACTION] High fragmentation detected on $(basename "$image"). Running in-place Btrfs defrag..."
-                    if [[ -w "$image" ]]; then
-                        btrfs filesystem defragment -f "$image" 2>/dev/null || true
-                    elif [[ "$CAN_SUDO" -eq 1 ]]; then
-                        "${ROOT_CMD[@]}" btrfs filesystem defragment -f "$image" 2>/dev/null || true
+                # Never defragment qcow2 images: Btrfs defrag breaks the sparse layout
+                # and inflates the file. qcow2 is handled exclusively by qemu-img
+                # convert below, and live images must never be defragmented.
+                if [[ "$extents" -gt 5000 && "$image" != *.qcow2 ]]; then
+                    if is_vm_image_in_use "$image"; then
+                        echo "[SKIP] VM image in use; skipping defrag: $(basename "$image")"
+                    else
+                        echo "[ACTION] High fragmentation detected on $(basename "$image"). Running in-place Btrfs defrag..."
+                        if [[ -w "$image" ]]; then
+                            btrfs filesystem defragment -f "$image" 2>/dev/null || true
+                        elif [[ "$CAN_SUDO" -eq 1 ]]; then
+                            "${ROOT_CMD[@]}" btrfs filesystem defragment -f "$image" 2>/dev/null || true
+                        fi
+                        new_extents="$(get_file_extents "$image")"
+                        echo "[INFO] After defrag: ${new_extents} extents"
                     fi
-                    new_extents="$(get_file_extents "$image")"
-                    echo "[INFO] After defrag: ${new_extents} extents"
                 fi
             fi
             compact_qcow2_image "$image"
@@ -675,6 +701,11 @@ audit_pillars() {
         kde_ver="$(rpm -q --qf '%{VERSION}' plasma-desktop 2>/dev/null || true)"
         kwin_ver="$(rpm -q --qf '%{VERSION}' kwin 2>/dev/null || true)"
         kscreen_ver="$(rpm -q --qf '%{VERSION}' kscreen 2>/dev/null || true)"
+        # rpm prints an error message instead of a version when the package is absent;
+        # discard anything that is not a numeric version to avoid false mismatches.
+        [[ "$kde_ver" =~ ^[0-9] ]] || kde_ver=""
+        [[ "$kwin_ver" =~ ^[0-9] ]] || kwin_ver=""
+        [[ "$kscreen_ver" =~ ^[0-9] ]] || kscreen_ver=""
         if [[ -n "$kde_ver" && -n "$kwin_ver" && -n "$kscreen_ver" ]]; then
             if [[ "$kde_ver" == "$kwin_ver" && "$kde_ver" == "$kscreen_ver" ]]; then
                 echo "[OK] KDE Plasma versions aligned (${kde_ver})."

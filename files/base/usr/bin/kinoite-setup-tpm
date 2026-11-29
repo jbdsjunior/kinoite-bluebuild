@@ -44,6 +44,10 @@ detect_luks_device() {
     command -v cryptsetup >/dev/null 2>&1 || return 1
     for mount_point in / /var/home; do
         src="$(findmnt -n -o SOURCE "$mount_point" 2>/dev/null || true)"
+        # Btrfs subvolumes are reported as /dev/mapper/<name>[/subvol]; strip the
+        # suffix before deriving the device-mapper name, otherwise basename
+        # returns "<subvol>]" and cryptsetup status fails.
+        src="${src%%\[*}"
         [[ "$src" =~ ^/dev/mapper/ ]] || continue
         dm_name="$(basename "$src")"
         c_dev="$(cryptsetup status "$dm_name" 2>/dev/null | awk '/^\s*device:/ {print $2}' || true)"
