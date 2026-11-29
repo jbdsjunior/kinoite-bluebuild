@@ -31,7 +31,7 @@ NVML_FEATURE_ENABLED = 1
 
 PROFILES: dict[str, dict[str, Any]] = {
     "efficiency": {
-        "power_limit_w": "285",
+        "power_limit_w": "250",
         "gpu_min_clock_mhz": 0,
         "gpu_max_clock_mhz": 0,
         "gpu_clock_offset_mhz": 100,
