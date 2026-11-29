@@ -33,6 +33,7 @@ jobs:
           package-type: "container"
           min-versions-to-keep: 15
           delete-only-untagged-versions: "false"
+          ignore-versions: "^latest$"
 
   delete-old-runs:
     name: Delete Old Workflow Runs

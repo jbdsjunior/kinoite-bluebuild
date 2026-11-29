@@ -22,7 +22,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: build-${{ github.ref }}-${{ inputs.flavor }}
+  # Single group per ref: `all` and single-flavor dispatches must never publish
+  # the same :latest tag concurrently.
+  group: build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
