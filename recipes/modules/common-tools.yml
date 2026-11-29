@@ -23,6 +23,13 @@ modules:
         - lm_sensors
         - topgrade
 
+        # kinoite-optimize runtime dependencies (NoCOW, extents, VM inspection)
+        - attr
+        - e2fsprogs
+        - lsof
+        - psmisc
+        - qemu-img
+
         # Networking, VPN & Cloud Sync
         - rclone
         - tailscale
