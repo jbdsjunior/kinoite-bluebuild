@@ -22,9 +22,17 @@ function centerWindow(w) {
     if (w.width >= area.width - 2 && w.height >= area.height - 2) {
         return true;
     }
+    var targetX = Math.round(area.x + (area.width - w.width) / 2);
+    var targetY = Math.round(area.y + (area.height - w.height) / 2);
+    var geometry = w.frameGeometry;
+    // Native Placement=Centered may already have positioned the window; avoid a
+    // redundant geometry write (and the resulting repaint) in that case.
+    if (geometry.x === targetX && geometry.y === targetY) {
+        return true;
+    }
     w.frameGeometry = {
-        x: Math.round(area.x + (area.width - w.width) / 2),
-        y: Math.round(area.y + (area.height - w.height) / 2),
+        x: targetX,
+        y: targetY,
         width: w.width,
         height: w.height
     };
