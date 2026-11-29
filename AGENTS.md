@@ -23,7 +23,7 @@
 
 ## Validação Pré-Commit
 
-- Valide todos os scripts `.sh` e executáveis em `files/base/usr/bin/` com `bash -n`.
+- Valide com `bash -n` todos os scripts shell (`files/base/usr/bin/`, `files/shell/etc/profile.d/`, `files/nvidia/usr/lib/systemd/system-sleep/`) e com `python3 -m py_compile` os utilitários Python (`files/nvidia/usr/bin/`).
 - Valide a sintaxe de todos os arquivos YAML (`recipes/`, `.github/`, `amdgpu.yaml`), TOML, XML, JSON e units systemd.
 - Valide as receitas com `bluebuild validate recipes/recipe-amd.yml` e `bluebuild validate recipes/recipe-cuda.yml` quando o CLI estiver disponível.
 - Execute `./files/base/usr/bin/kinoite-optimize --audit` com aprovação integral após mudanças de sistema.
