@@ -432,13 +432,17 @@ def show_status() -> int:
                         offsets.append(f"{label}-P{ps}:{st.clockOffsetMHz:+d}MHz")
 
             bounds = f"{constraints[0]//1000}..{constraints[1]//1000}W" if constraints else "n/a"
+            power_txt = f"{power_mw / 1000:.1f}W" if power_mw is not None else "n/a"
+            limit_txt = f"{limit_mw / 1000:.0f}W" if limit_mw is not None else "n/a"
+            default_txt = f"{default_mw / 1000:.0f}W" if default_mw is not None else "n/a"
+            temp_txt = f"{temp}C" if temp is not None else "n/a"
             print(
                 f"  GPU {idx}: {name} [{bus_id}] | P-State=P{pstate if pstate is not None else '?'} | "
-                f"Persist={bool(pm)} | Temp={temp}C | PCIe=Gen{pcie_gen}x{pcie_width}"
+                f"Persist={bool(pm)} | Temp={temp_txt} | PCIe=Gen{pcie_gen}x{pcie_width}"
             )
             print(
-                f"    Power: {power_mw/1000:.1f}W / Limit {limit_mw/1000:.0f}W "
-                f"(Default {default_mw/1000:.0f}W, Bounds {bounds})"
+                f"    Power: {power_txt} / Limit {limit_txt} "
+                f"(Default {default_txt}, Bounds {bounds})"
             )
             print(
                 f"    Clocks: Graphics {gr_clk}/{gr_max} MHz | Memory {mem_clk}/{mem_max} MHz"
@@ -479,7 +483,7 @@ def main(argv: list[str] | None = None) -> int:
             return reset_all()
         if args.command == "apply":
             return apply_profile(args.profile)
-    except (OSError, RuntimeError, ValueError) as exc:
+    except (OSError, RuntimeError, TypeError, ValueError) as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         if os.geteuid() != 0 and args.command in ("apply", "reset"):
             print("[HINT] Root privileges are required to modify GPU limits and clocks (use sudo).", file=sys.stderr)
