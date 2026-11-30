@@ -242,4 +242,19 @@ Caso seja necessário forçar um nó específico durante uma auditoria manual, s
   sudo systemctl restart nvidia-tune.service
   ```
 - **Perfil de energia no KDE:** no uso diário, prefira o perfil **Equilibrado (`balanced`)** em vez de *Desempenho* (`throughput-performance`), evitando `dirty_bytes=40%` em cache Btrfs e `min_perf_pct=100` constantes.
-- **Auditoria automatizada (`kinoite-optimize --audit`):** verifica `pcie_port_pm=off`, isolamento headless (`nvidia-drm` bloqueado), parâmetros `nvidia` em `/proc/driver/nvidia/params`, abertura BAR1 (ReBAR) em hardware, PM PCI (`power/control=on`, `d3cold_allowed=0`), `nvidia-tune.service` e perfil TuneD/CPU (`amd-pstate-epp`). Em hosts antigos sem `pcie_port_pm=off`, adicione o karg de forma declarativa em `files/base/usr/lib/bootc/kargs.d/10-pcie-pm.toml` e aplique com um novo build/switch da imagem (evite edição manual via `rpm-ostree kargs`).
+- **Auditoria automatizada (`kinoite-optimize --audit`):** verifica `pcie_port_pm=off`, isolamento headless (`nvidia-drm` bloqueado), parâmetros `nvidia` em `/proc/driver/nvidia/params`, abertura BAR1 (ReBAR) em hardware, PM PCI (`power/control=on`, `d3cold_allowed=0`), `nvidia-tune.service`, perfil TuneD/CPU (`amd-pstate-epp`), HDA (`snd_hda_intel` 0/N) e units de sistema falhadas (com allowlist para o `systemd-remount-fs` em root composefs). Em hosts antigos sem `pcie_port_pm=off`, adicione o karg de forma declarativa em `files/base/usr/lib/bootc/kargs.d/10-pcie-pm.toml` e aplique com um novo build/switch da imagem (evite edição manual via `rpm-ostree kargs`).
+
+## 9. Ruído Conhecido de Log (Upstream)
+
+Mensagens benignas que podem aparecer no `journalctl` e não indicam regressão do projeto:
+
+- **`systemd-remount-fs.service`** — `overlay: No changes allowed in reconfigure` no composefs. O root é `ro` por design e rejeita remount; o drop-in `60-composefs.conf` (`ConditionPathIsReadWrite=/`) evita a falha. Referências: [Bugzilla 2348934](https://bugzilla.redhat.com/show_bug.cgi?id=2348934) e [bootc #971](https://github.com/bootc-dev/bootc/issues/971).
+- **`grub-boot-success.service`** — unit de usuário do `grub2-tools` que tenta gravar `boot_success` em `/boot/grub2/grubenv`, inviável com `/boot` `ro` no bootc. O timer é mascarado por `common-systemd.yml`; o rollback é responsabilidade do bootc/bootupd. Referência: [Silverblue #625](https://github.com/fedora-silverblue/issue-tracker/issues/625).
+- **`systemd-tmpfiles`** — `"/home" already exists and is not a directory` e `fchmod() of / failed: Read-only file system`: `/home` é symlink para `/var/home` e `/` é `ro` no composefs.
+- **udev no initramfs** — `Failed to resolve group 'lp'/'disk'/'kvm'`: o initramfs do dracut usa um `/etc/group` mínimo; as regras ignoram os grupos ausentes.
+- **`smartd`** — `Device: /dev/sda [SAT], no ATA CHECK POWER STATUS support`: o HDD não suporta o comando; o `-n standby` é ignorado e o smartd segue ativo.
+- **IBus** — `Two services allocated for the same bus name org.freedesktop.IBus`: conflito de ativação D-Bus entre serviços de sessão; inofensivo.
+- **`tailscaled`** — `PollNetMap: unexpected EOF` e `logtail: ... 429`: reconexão/limite transitório do control plane.
+- **Brave/Chromium** — `'--ozone-platform=wayland' is not compatible with Vulkan`: o navegador faz fallback; o aviso é inofensivo.
+
+Use `kinoite-optimize --audit` para detectar apenas desvios acionáveis do projeto.

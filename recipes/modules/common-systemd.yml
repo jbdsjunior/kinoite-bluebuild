@@ -34,3 +34,8 @@ modules:
         - podman.socket
         - podman-auto-update.timer
         - podman-restart.service
+
+      masked:
+        # Upstream user timer tries to write boot_success to /boot/grub2/grubenv,
+        # which is read-only on bootc/composefs; bootc/bootupd handles rollback.
+        - grub-boot-success.timer

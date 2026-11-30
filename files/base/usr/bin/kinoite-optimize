@@ -889,6 +889,29 @@ audit_pillars() {
         fi
     fi
 
+    local failed_output
+    if failed_output="$(SYSTEMD_COLORS=0 systemctl --failed --no-pager --no-legend --plain 2>/dev/null)"; then
+        local -a failed_units=()
+        local unit unexpected_failures=0 root_source
+        root_source="$(findmnt -no SOURCE / 2>/dev/null || true)"
+        mapfile -t failed_units < <(awk 'NF {print $1}' <<<"$failed_output")
+        for unit in "${failed_units[@]}"; do
+            case "$unit" in
+                # Known composefs-backed overlay regression, mitigated by 60-composefs.conf.
+                systemd-remount-fs.service)
+                    [[ "$root_source" == "composefs" ]] && continue
+                    ;;
+            esac
+            audit_warn "Failed systemd unit: ${unit}"
+            unexpected_failures=$((unexpected_failures + 1))
+        done
+        if [[ "$unexpected_failures" -eq 0 ]]; then
+            echo "[OK] No unexpected failed system units."
+        fi
+    else
+        echo "[SKIP] Failed-unit state unavailable (systemd not reachable from this session)."
+    fi
+
     if [[ -d /var/home ]]; then
         echo "[STATUS] Free space on /var/home: $(df -h /var/home | awk 'NR==2 {print $4}')"
     fi
