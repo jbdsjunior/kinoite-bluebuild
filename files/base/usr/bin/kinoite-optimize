@@ -633,6 +633,17 @@ audit_required_kargs_and_power() {
             echo "[OK] TuneD active profile: ${tuned_profile}."
         fi
     fi
+
+    local hda_ps hda_ctrl
+    if [[ -r /sys/module/snd_hda_intel/parameters/power_save ]]; then
+        hda_ps="$(cat /sys/module/snd_hda_intel/parameters/power_save 2>/dev/null || true)"
+        hda_ctrl="$(cat /sys/module/snd_hda_intel/parameters/power_save_controller 2>/dev/null || true)"
+        if [[ "$hda_ps" != "0" || ( "$hda_ctrl" != "N" && "$hda_ctrl" != "0" ) ]]; then
+            audit_warn "HDA power saving drift: power_save=${hda_ps:-?} power_save_controller=${hda_ctrl:-?} (expected 0/N on X570)."
+        else
+            echo "[OK] HDA power saving disabled (snd_hda_intel 0/N)."
+        fi
+    fi
 }
 
 # ---------------------------------------------------------------------------
