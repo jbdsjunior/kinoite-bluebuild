@@ -58,8 +58,6 @@ Run the unified maintenance utility after booting:
 ```bash
 sudo kinoite-optimize           # full 6-phase maintenance (alias: sys-optimize)
 sudo kinoite-optimize --audit   # read-only audit of the 6 engineering pillars
-sudo kinoite-etc-clean          # classify /etc runtime noise (alias: etc-clean)
-sudo kinoite-etc-clean --apply  # prune disposable /etc noise
 kinoite-optimize --help         # usage, modes and safety notes
 ```
 
@@ -89,7 +87,7 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`SECURITY.md`](SECURITY.md) | Cosign signature verification policy, workflow permissions and vulnerability reporting |
 | [`cosign.pub`](cosign.pub) | Public Cosign verification key (the signing key lives in `SIGNING_SECRET`) |
 | [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-cuda.yml`, `modules/common-*.yml`) |
-| [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security) and utilities (`kinoite-optimize`, `kinoite-etc-clean`, `kinoite-setup-tpm`) |
+| [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security) and utilities (`kinoite-optimize`, `kinoite-setup-tpm`) |
 | [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma KWin placement, fonts, Konsole, Flatpak timers) |
 | [`files/shell/`](files/shell/) | Shell & CLI overlays (`profile.d` prompt/aliases, Starship, Fastfetch, Topgrade) |
 | [`files/rclone/`](files/rclone/) | Cloud storage overlays (Rclone user service and Google Drive / OneDrive profiles) |

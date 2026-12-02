@@ -92,7 +92,6 @@ O utilitário integrado (também disponível via alias `sys-optimize`) opera em 
 | :--- | :--- | :--- |
 | **Manutenção completa** | `sudo kinoite-optimize` | Executa as 6 fases: tmpfiles/NoCOW, saúde e reclaim do Btrfs, desfragmentação e compactação `.qcow2` de discos de VM, retenção do journald/thumbnails, higiene de contêineres Podman e a auditoria final. |
 | **Auditoria somente leitura** | `sudo kinoite-optimize --audit` | Executa exclusivamente a auditoria dos 6 pilares, sem alterar o sistema. |
-| **Higiene do `/etc`** | `sudo kinoite-etc-clean` | Classifica cada entrada do `/etc` (ruído regenerável, identidade do host, segredos e arquivos da imagem) sem alterar nada; `sudo kinoite-etc-clean --apply` remove apenas `noise`/`volatile` e regenera `ldconfig`/`update-ca-trust`. |
 | **Ajuda** | `kinoite-optimize --help` | Lista modos e avisos de segurança. |
 
 Os 6 pilares da auditoria canônica:
@@ -107,32 +106,8 @@ Os 6 pilares da auditoria canônica:
 Atalhos adicionais no terminal (`60-shell-aliases.sh`):
 - `sysup`: `sudo bootc upgrade`.
 - `rollback`: `sudo bootc rollback`.
-- `config-diff`: `sudo ostree admin config-diff` (lista o que o host alterou em `/etc`).
-- `etc-clean`: `sudo kinoite-etc-clean` (triagem e limpeza do `/etc`).
 - `status-rclone` / `logs-rclone`: monitoramento de serviços Rclone do usuário.
 - `setup-tpm`: `sudo kinoite-setup-tpm`.
-
-### 3.1 Higiene do `/etc` (`kinoite-etc-clean`)
-
-O `/etc` de um host bootc acumula estado que não pertence à imagem declarativa. O `kinoite-etc-clean` classifica cada entrada e nunca remove o que não seja comprovadamente descartável:
-
-| Categoria | Exemplos | Ação |
-| :--- | :--- | :--- |
-| `noise` | `passwd-`, `group-`, `*.old`, `cups/subscriptions.conf.O`, `foomatic/hashes.d/*`, `plasma-setup-done`, `.updated` | Removido em `--apply`. |
-| `volatile` | `ld.so.cache`, `adjtime`, `tuned/{active_profile,bootcmdline,profile_mode}`, `pki/ca-trust/extracted/*`, `selinux/targeted/active/*` | Removido em `--apply`; `ldconfig` e `update-ca-trust extract` são executados em seguida. |
-| `review` | `systemd/system.control/**` (escrito por `systemctl set-property`) | Apenas reportado; mover para `/usr/lib/systemd/system/*.d` ou remover manualmente. |
-| `host` | `passwd`, `shadow`, `subuid`, `hostname`, `machine-id`, `nvme/hostnqn`, `nvme/hostid` | Nunca removido (identidade do host). |
-| `secret` | `NetworkManager/system-connections/*.nmconnection`, `ssh/ssh_host_*` | Nunca removido; contém credenciais locais. |
-| `managed` / `local` | `sudoers.d/*`, `pki/akmods/*`, `fstab`, `crypttab`, `kinoite/*`, `libvirt/*` | Nunca removido. |
-
-Para auditar um log de `ostree admin config-diff` (inclusive de outra máquina) sem tocar no sistema:
-
-```bash
-sudo ostree admin config-diff | kinoite-etc-clean --diff -
-# ou: kinoite-etc-clean --diff /caminho/config-diff.log
-```
-
-Use `--check` em automação para receber status `2` quando houver ruído descartável ou entradas em `review`. Os testes do utilitário usam `--root` para operar numa árvore isolada sem privilégios.
 
 ---
 
