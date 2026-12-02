@@ -57,6 +57,7 @@ alias podman-ps='podman ps -a'
 # System optimization and maintenance script
 alias optimize='kinoite-optimize'
 alias sys-optimize='sudo kinoite-optimize'
+alias etc-clean='sudo kinoite-etc-clean'
 alias setup-tpm='sudo kinoite-setup-tpm'
 alias gpu-status='kinoite-nvidia-tune status 2>/dev/null || nvidia-smi'
 alias gpu-watch='watch -n 1 nvidia-smi'
