@@ -15,6 +15,7 @@ TerminalMargin=12
 WordCharacters=:@-./_~?&=%+#
 
 [Interaction]
+AutoCopySelectedText=true
 UnderlineLinksEnabled=true
 UnderlineFilesEnabled=true
 
