@@ -25,7 +25,7 @@ modules:
           - org.kde.kate
 
           # Productivity & KDE Utilities
-          - org.kde.kcalc
+          - org.gnome.Calculator
           - org.kde.kclock
           - org.kde.okular
 
