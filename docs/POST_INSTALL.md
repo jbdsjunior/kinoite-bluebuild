@@ -168,7 +168,7 @@ sudo bootc rollback
 systemctl reboot
 
 # Reverter para o Fedora Kinoite upstream oficial
-sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
+sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 
 # Inspecionar logs de atualização automática em background
 journalctl -u bootc-fetch-apply-updates.service -n 50 --no-pager
