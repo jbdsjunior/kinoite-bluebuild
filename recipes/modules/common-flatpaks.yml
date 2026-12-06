@@ -20,7 +20,7 @@ modules:
           # Development & Containers
           - com.visualstudio.code
           # - io.github.DenysMb.Kontainer
-          - io.github.dvlv.boxbuddyrs
+          - com.ranfdev.DistroShelf
           - io.github.mfat.sshpilot
 
           - org.kde.kate
