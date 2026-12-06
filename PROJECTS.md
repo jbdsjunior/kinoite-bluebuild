@@ -35,6 +35,7 @@
 
 ## Receitas BlueBuild
 
+- Ambas as receitas usam `base-image: quay.io/fedora-ostree-desktops/kinoite` com `image-version: 45`, o mesmo compose OSTree acompanhado pelo Universal Blue akmods, mantendo o kernel da base alinhado aos kmods NVIDIA.
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-cuda.yml`: compila a imagem `kinoite-cuda` para estações AMD + NVIDIA headless (CUDA/compute).
 - `recipes/modules/common-files.yml`: aplica os overlays de domínio compartilhados (`base`, `desktop`, `shell`, `rclone`, `virt`, `rocm`, `tailscale`).
