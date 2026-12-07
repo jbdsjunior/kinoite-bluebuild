@@ -196,11 +196,11 @@ jobs:
               (now - ($hours * 3600)) as $cutoff
               | first(
                   .[]
-                  | select(.conclusion == "failure")
+                  | select(.status == "completed")
                   | select((.displayTitle | endswith("(" + $f + ")")) or (.displayTitle | endswith("(all)")))
-                  | select((.createdAt | fromdateiso8601) > $cutoff)
-                  | .createdAt
-                ) // empty' <<<"$RUNS")"
+                )
+              | select(. != null and .conclusion == "failure" and ((.createdAt | fromdateiso8601) > $cutoff))
+              | .createdAt // empty' <<<"$RUNS")"
 
             if [[ -n "$RECENT_FAILURE" ]]; then
               echo "A ${flavor} build failed at ${RECENT_FAILURE}; backing off ${BACKOFF_HOURS}h."
