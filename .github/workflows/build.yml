@@ -18,6 +18,11 @@ on:
           - amd
           - cuda
         default: all
+      use_cache:
+        description: "Use BuildKit/DNF cache (uncheck for clean rebuild)"
+        required: false
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -79,7 +84,7 @@ jobs:
           registry_namespace: ${{ steps.repo.outputs.owner }}
           # Required by blue-build/github-action action.yml schema (0 when not a PR event)
           pr_event_number: ${{ github.event.number || 0 }}
-          use_cache: true
+          use_cache: ${{ inputs.use_cache }}
           retry_push_count: 3
           cli_version: v0.9.40
           verify_install: false

@@ -141,8 +141,8 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`, `cuda` ou `all` via BlueBuild (`chunkah: true`) e assina com Cosign.
-- `.github/workflows/check-updates.yml`: verifica a cada 1 hora se o nome ou digest da imagem base upstream mudou em relação ao GHCR (sem verificar o repositório local) e dispara build apenas se necessário.
+- `.github/workflows/build.yml`: compila `amd`, `cuda` ou `all` via BlueBuild (`chunkah: true`, com opção `use_cache` no `workflow_dispatch`) e assina com Cosign.
+- `.github/workflows/check-updates.yml`: verifica a cada 1 hora se o nome ou digest da imagem base upstream mudou em relação ao GHCR (sem verificar o repositório local), valida alinhamento de kernel (`ostree.linux`) com `ublue-os/akmods-nvidia-open` antes de disparar `cuda` e aplica backoff de 4 horas após falhas.
 - `.github/workflows/cleanup.yml`: remove versões antigas das imagens mantendo 15 e limpa históricos de runs diariamente.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.

@@ -63,6 +63,8 @@ jobs:
           )
 
           declare -A UPSTREAM_CACHE=()
+          declare -A BASE_KERNEL_CACHE=()
+          declare -A AKMODS_KERNEL_CACHE=()
           STALE_FLAVORS=()
           ERR_FILE="$(mktemp)"
           trap 'rm -f "$ERR_FILE"' EXIT
@@ -86,14 +88,19 @@ jobs:
             BASE_REF="${BASE_IMAGE}:${IMAGE_VERSION}"
 
             if [[ -z "${UPSTREAM_CACHE[$BASE_REF]:-}" ]]; then
-              UPSTREAM_DIGEST="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 --format '{{.Digest}}' "docker://${BASE_REF}")"
+              BASE_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${BASE_REF}")"
+              IFS=$'\t' read -r UPSTREAM_DIGEST BASE_KERNEL < <(
+                jq -r '[.Digest // "", .Labels["ostree.linux"] // ""] | @tsv' <<<"$BASE_META"
+              )
               if [[ -z "$UPSTREAM_DIGEST" ]]; then
                 echo "ERROR: could not resolve the digest of ${BASE_REF}" >&2
                 exit 1
               fi
               UPSTREAM_CACHE[$BASE_REF]="$UPSTREAM_DIGEST"
+              BASE_KERNEL_CACHE[$BASE_REF]="$BASE_KERNEL"
             else
               UPSTREAM_DIGEST="${UPSTREAM_CACHE[$BASE_REF]}"
+              BASE_KERNEL="${BASE_KERNEL_CACHE[$BASE_REF]}"
             fi
 
             PUBLISHED="ghcr.io/${REPO_OWNER,,}/${image}:latest"
@@ -123,12 +130,28 @@ jobs:
             if [[ "$MISSING_PUBLISHED" -eq 0 && "$CURRENT_NAME" == "$BASE_REF" && "$CURRENT_DIGEST" == "$UPSTREAM_DIGEST" ]]; then
               STATUS="up to date"
             else
-              if [[ "$MISSING_PUBLISHED" -eq 1 ]]; then
-                STATUS="stale (missing)"
-              else
-                STATUS="stale"
+              DISPATCH_READY=1
+              if [[ "$flavor" == "cuda" && -n "$BASE_KERNEL" ]]; then
+                AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${IMAGE_VERSION}"
+                if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
+                  AKMODS_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${AKMODS_REF}")"
+                  AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
+                fi
+                AKMODS_KERNEL="${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
+                if [[ -n "$AKMODS_KERNEL" && "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
+                  STATUS="waiting (kernel ${BASE_KERNEL} != akmods ${AKMODS_KERNEL})"
+                  DISPATCH_READY=0
+                fi
               fi
-              STALE_FLAVORS+=("$flavor")
+
+              if [[ "$DISPATCH_READY" -eq 1 ]]; then
+                if [[ "$MISSING_PUBLISHED" -eq 1 ]]; then
+                  STATUS="stale (missing)"
+                else
+                  STATUS="stale"
+                fi
+                STALE_FLAVORS+=("$flavor")
+              fi
             fi
 
             echo "Status      : ${STATUS}"
@@ -145,7 +168,7 @@ jobs:
           REPO_REF: ${{ github.ref_name }}
           STALE_FLAVORS: ${{ steps.compare.outputs.stale_flavors }}
           # After a failed build, wait this many hours before retrying a flavor.
-          BACKOFF_HOURS: "2"
+          BACKOFF_HOURS: "4"
         run: |
           set -euo pipefail
 
