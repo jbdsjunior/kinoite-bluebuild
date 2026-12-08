@@ -14,6 +14,12 @@ on:
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Check only without dispatching build.yml"
+        required: false
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -162,7 +168,8 @@ jobs:
             fi
 
             echo "Status      : ${STATUS}"
-            echo "| \`${flavor}\` | \`${BASE_REF}\` | \`${UPSTREAM_DIGEST:0:19}…\` | \`${CURRENT_DIGEST:+${CURRENT_DIGEST:0:19}…}\` | ${STATUS} |" >> "$GITHUB_STEP_SUMMARY"
+            PUBLISHED_COL="${CURRENT_DIGEST:+\`${CURRENT_DIGEST:0:19}…\`}"
+            echo "| \`${flavor}\` | \`${BASE_REF}\` | \`${UPSTREAM_DIGEST:0:19}…\` | ${PUBLISHED_COL:-—} | ${STATUS} |" >> "$GITHUB_STEP_SUMMARY"
           done
 
           echo "stale_flavors=${STALE_FLAVORS[*]:-}" >> "$GITHUB_OUTPUT"
@@ -225,6 +232,12 @@ jobs:
             TARGET_FLAVOR="all"
           else
             TARGET_FLAVOR="${DISPATCH_FLAVORS[0]}"
+          fi
+
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            echo "Dry run enabled; skipping dispatch for: ${DISPATCH_FLAVORS[*]}."
+            echo "- Dry run: would dispatch \`build.yml\` with \`flavor=${TARGET_FLAVOR}\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
 
           echo "Dispatching build.yml with flavor=${TARGET_FLAVOR}..."
