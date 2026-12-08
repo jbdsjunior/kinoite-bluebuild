@@ -1,7 +1,7 @@
 name: cleanup
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -16,7 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: read
       packages: write
     strategy:
       fail-fast: false
@@ -27,7 +26,6 @@ jobs:
     steps:
       - name: Delete old package versions
         uses: actions/delete-package-versions@4dbb860504f6d0cde296a192842138c03915746a # v5.1.0
-        continue-on-error: true
         with:
           package-name: ${{ matrix.package }}
           package-type: "container"
@@ -41,7 +39,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       actions: write
-      contents: read
     steps:
       - name: Delete workflow runs
         uses: Mattraks/delete-workflow-runs@b3018382ca039b53d238908238bd35d1fb14f8ee # v2.1.0

@@ -134,11 +134,18 @@ jobs:
               if [[ "$flavor" == "cuda" && -n "$BASE_KERNEL" ]]; then
                 AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${IMAGE_VERSION}"
                 if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
-                  AKMODS_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${AKMODS_REF}")"
-                  AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
+                  if AKMODS_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
+                    AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
+                  else
+                    echo "WARNING: failed to inspect ${AKMODS_REF}: $(cat "$ERR_FILE")" >&2
+                    AKMODS_KERNEL_CACHE[$AKMODS_REF]="__INSPECT_ERROR__"
+                  fi
                 fi
                 AKMODS_KERNEL="${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
-                if [[ -n "$AKMODS_KERNEL" && "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
+                if [[ "$AKMODS_KERNEL" == "__INSPECT_ERROR__" ]]; then
+                  STATUS="waiting (akmods inspect failed)"
+                  DISPATCH_READY=0
+                elif [[ -n "$AKMODS_KERNEL" && "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
                   STATUS="waiting (kernel ${BASE_KERNEL} != akmods ${AKMODS_KERNEL})"
                   DISPATCH_READY=0
                 fi
