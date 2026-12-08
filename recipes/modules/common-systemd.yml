@@ -25,6 +25,9 @@ modules:
         # Prevent Fedora Flatpak remote from being re-added on boot
         - flatpak-add-fedora-repos.service
 
+        # Avoid ~7.7s synchronous network wait during desktop boot
+        - NetworkManager-wait-online.service
+
     user:
       enabled:
         # User Flatpak update automation
