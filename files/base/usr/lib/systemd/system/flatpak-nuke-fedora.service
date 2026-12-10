@@ -7,10 +7,9 @@ Before=flatpak-add-fedora-repos.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/flatpak remote-delete --system fedora
-ExecStart=/usr/bin/flatpak remote-delete --system fedora-testing
+ExecStart=-/usr/bin/flatpak remote-delete --system fedora
+ExecStart=-/usr/bin/flatpak remote-delete --system fedora-testing
 ExecStart=/usr/bin/touch /var/lib/flatpak/.fedora-initialized
-SuccessExitStatus=1
 
 [Install]
 WantedBy=multi-user.target

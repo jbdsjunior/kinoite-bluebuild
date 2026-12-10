@@ -12,5 +12,5 @@ auto_retry = 2
 
 [linux]
 # Use native bootc upgrade (passwordless via /etc/sudoers.d/60-bootc-nopasswd) instead of legacy rpm-ostree
-bootc = false
-rpm_ostree = true
+bootc = true
+rpm_ostree = false

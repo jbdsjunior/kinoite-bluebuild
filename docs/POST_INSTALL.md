@@ -226,23 +226,9 @@ Caso seja necessário forçar um nó específico durante uma auditoria manual, s
   - `Power Supply Idle Control` = **`Typical Current Idle`** (*Advanced → AMD CBS → CPU Common Options*), evitando quedas de tensão em estados C6 de baixa corrente no Linux sem penalizar o *single-core boost*. Caso utilize PBO / Curve Optimizer, evite *offsets* negativos agressivos nos núcleos principais.
   - `Above 4G Decoding` = **`Enabled`** e `Re-Size BAR Support` = **`Auto`/`Enabled`**, garantindo abertura BAR1 completa de 16 GiB na RTX 3080 Ti (validado em `kinoite-optimize --audit`).
   - `Global C-state Control` = **`Enabled`**, `CPPC` = **`Enabled`** e `CPPC Preferred Cores` = **`Enabled`**, permitindo o escalonamento fino via `amd-pstate-epp`.
-- **Consumo ocioso da RTX 3080 Ti (`P8 ~16 W`) e S3:** placas-mãe desktop X570 não expõem método ACPI `_PR3` para D3cold no slot PCIe nem S0ix; manter `NVreg_EnableS0ixPowerManagement=0` e `NVreg_DynamicPowerManagement=0x00` com `nvidia-persistenced` preserva estado `P8` estável (~16 W de piso, com picos internos de firmware até ~26 W a cada ~7 s e média ~20 W, comportamento esperado sem ação corretiva) sem riscos de travamento por D3/PME. Os parâmetros `NVreg_EnablePCIERelaxedOrderingMode=1` e `NVreg_EnableStreamMemOPs=1` otimizam DMA em bifurcação PCIe 4.0 x8 e kernels assíncronos CUDA, enquanto a preservação de VRAM no S3 ocorre nativamente no `nvidia-open` (`UseKernelSuspendNotifiers=1`) usando `/var/tmp/nvidia-pm` (`+C` NoCOW).
-- **Otimização de Desempenho e Eficiência NVIDIA (`kinoite-nvidia-tune`):** o serviço `nvidia-tune.service` (e o hook pós-S3 `nvidia-tune-resume`) aplica no boot o perfil padrão **`efficiency`** (`200 W` de limite de potência, clocks destravados preservando o estado ocioso `P8 ~16 W` e Fan Stop `0%`, curva V/F `+100 MHz` no core e `+500 MHz` na memória em P0/P2 para compensar a redução do *CUDA Force P2 State*). Para testar outros perfis ou sobrescrever permanentemente:
-  ```bash
-  # Consultar telemetria, P-state, consumo e offsets atuais (ou alias gpu-status)
-  kinoite-nvidia-tune status
-
-  # Alternar perfil em runtime para benchmark (efficiency | balanced-safe | performance | stock)
-  sudo kinoite-nvidia-tune apply --profile performance
-  sudo kinoite-nvidia-tune reset
-
-  # Customização persistente sem alterar a imagem (opcional)
-  sudo mkdir -p /etc/kinoite
-  printf 'NVIDIA_TUNE_PROFILE=balanced-safe\n' | sudo tee /etc/kinoite/nvidia-tune.conf
-  sudo systemctl restart nvidia-tune.service
-  ```
+- **Parâmetros da RTX 3080 Ti e S3:** `NVreg_EnablePCIERelaxedOrderingMode=1` e `NVreg_EnableStreamMemOPs=1` otimizam DMA em bifurcação PCIe 4.0 x8 e kernels assíncronos CUDA, enquanto a preservação de VRAM no S3 ocorre nativamente no `nvidia-open` (`UseKernelSuspendNotifiers=1`) usando `/var/tmp/nvidia-pm` (`+C` NoCOW).
 - **Perfil de energia no KDE:** no uso diário, prefira o perfil **Equilibrado (`balanced`)** em vez de *Desempenho* (`throughput-performance`), evitando `dirty_bytes=40%` em cache Btrfs e `min_perf_pct=100` constantes.
-- **Auditoria automatizada (`kinoite-optimize --audit`):** verifica isolamento headless (`nvidia-drm` bloqueado), parâmetros `nvidia` em `/proc/driver/nvidia/params`, abertura BAR1 (ReBAR) em hardware, PM PCI (`power/control=on`, `d3cold_allowed=0`), `nvidia-tune.service`, perfil TuneD/CPU (`amd-pstate-epp`), HDA (`snd_hda_intel` 0/N) e units de sistema falhadas (com allowlist para o `systemd-remount-fs` em root composefs).
+- **Auditoria automatizada (`kinoite-optimize --audit`):** verifica isolamento headless (`nvidia-drm` bloqueado), parâmetros `nvidia` em `/proc/driver/nvidia/params`, abertura BAR1 (ReBAR) em hardware, serviços NVIDIA (`nvidia-persistenced`/`nvidia-powerd`), perfil TuneD/CPU (`amd-pstate-epp`) e units de sistema falhadas (com allowlist para o `systemd-remount-fs` em root composefs).
 
 ## 9. Ruído Conhecido de Log (Upstream)
 

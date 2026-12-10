@@ -480,7 +480,7 @@ is_dual_gpu() {
 
 # True when the running image ships the headless-NVIDIA overlay (flavor cuda).
 is_nvidia_headless_image() {
-    [[ -f "$NVIDIA_HEADLESS_MARKER" || -f "/usr/lib/modprobe.d/60-nvidia-headless.conf" ]]
+    [[ -f "$NVIDIA_HEADLESS_MARKER" ]]
 }
 
 # Audit NVIDIA headless parameters, PCI runtime PM, BAR1 aperture and systemd services.
@@ -489,8 +489,6 @@ audit_nvidia_headless() {
         local params key expected actual
         params="$(cat /proc/driver/nvidia/params 2>/dev/null || true)"
         for pair in \
-            "DynamicPowerManagement:0" \
-            "EnableS0ixPowerManagement:0" \
             "EnableResizableBar:1" \
             "PreserveVideoMemoryAllocations:1" \
             "UseKernelSuspendNotifiers:1" \
@@ -563,7 +561,7 @@ audit_nvidia_headless() {
     fi
 
     if command -v systemctl >/dev/null 2>&1; then
-        local persistenced_state powerd_state tune_state
+        local persistenced_state powerd_state
         if persistenced_state="$(systemctl is-active nvidia-persistenced.service 2>/dev/null)"; then
             echo "[OK] nvidia-persistenced.service is ${persistenced_state}."
         elif systemctl list-unit-files nvidia-persistenced.service >/dev/null 2>&1; then
@@ -574,17 +572,6 @@ audit_nvidia_headless() {
         elif systemctl list-unit-files nvidia-powerd.service >/dev/null 2>&1; then
             echo "[OK] nvidia-powerd.service is inactive/masked."
         fi
-        if [[ -x /usr/bin/kinoite-nvidia-tune ]]; then
-            if tune_state="$(systemctl is-active nvidia-tune.service 2>/dev/null)"; then
-                echo "[OK] nvidia-tune.service is ${tune_state}."
-            elif systemctl list-unit-files nvidia-tune.service >/dev/null 2>&1; then
-                audit_warn "nvidia-tune.service is ${tune_state:-inactive} (expected active)."
-            fi
-        fi
-    fi
-
-    if command -v kinoite-nvidia-tune >/dev/null 2>&1; then
-        kinoite-nvidia-tune status 2>/dev/null | sed 's/^/[INFO] /' || true
     fi
 }
 
@@ -609,7 +596,7 @@ audit_required_kargs_and_power() {
             missing_kargs=1
         fi
     done
-    if [[ "$missing_kargs" -eq 0 ]]; then
+    if [[ "${#required_kargs[@]}" -gt 0 && "$missing_kargs" -eq 0 ]]; then
         echo "[OK] Required power/isolation kargs present (${required_kargs[*]})."
     fi
 
@@ -629,7 +616,6 @@ audit_required_kargs_and_power() {
             echo "[OK] TuneD active profile: ${tuned_profile}."
         fi
     fi
-
 }
 
 # ---------------------------------------------------------------------------
