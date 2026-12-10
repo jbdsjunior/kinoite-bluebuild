@@ -71,7 +71,6 @@
 
 ## Armazenamento, ZRAM, Memória e Segurança
 
-- `files/base/usr/lib/bootc/kargs.d/10-pcie-pm.toml`: aplica `pcie_port_pm=off` nas imagens base evitando suspensão runtime D3 em portas e switches PCIe de desktop.
 - `files/base/usr/lib/modprobe.d/60-snd-hda-intel.conf`: desativa `power_save` e `power_save_controller` em `snd_hda_intel` prevenindo travamentos D3/PME no controlador de áudio AMD X570 (`1022:1487`).
 - `files/base/usr/lib/tuned/profiles/balanced/tuned.conf` e `files/base/usr/lib/tuned/profiles/powersave/tuned.conf`: sobrepõem os perfis homônimos do TuneD com `[audio] timeout=0` e `reset_controller=false`, impedindo que o plugin de áudio reative a economia de energia do `snd_hda_intel` por cima de `60-snd-hda-intel.conf` (o `balanced-battery` herda `balanced`).
 - `files/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
@@ -106,7 +105,7 @@
 - `files/desktop/usr/lib/systemd/user/flatpak-user-update.service`: atualiza Flatpaks de usuário e limpa runtimes sem uso apenas com rede online (`ConditionUser=!@system`).
 - `files/desktop/usr/lib/systemd/user/flatpak-user-update.timer`: dispara atualização de Flatpaks de usuário após 12m do login e a cada 6h (`ConditionUser=!@system`, `Persistent=true`).
 - `files/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf` e `files/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para impedir que o greeter `plasmalogin` (sem faixas `subuid`/`subgid`) execute Podman rootless e gere erros no journal a cada login.
-- `files/base/usr/bin/kinoite-optimize`: executa manutenção local em 6 fases (com `--deep` para reclamation de chunks Btrfs) e auditoria somente leitura `--audit` dos 6 pilares com detecção dinâmica de nós DRM por driver (`amdgpu`/`nvidia`), parâmetros/PM/BAR1/serviços NVIDIA, HDA (`snd_hda_intel` 0/N), units de sistema falhadas (allowlist para `systemd-remount-fs` em root composefs), NoCOW (`+C`) incluindo caches CUDA, kargs obrigatórios (`pcie_port_pm=off`) e estado de energia (`amd-pstate-epp`/TuneD).
+- `files/base/usr/bin/kinoite-optimize`: executa manutenção local em 6 fases (com `--deep` para reclamation de chunks Btrfs) e auditoria somente leitura `--audit` dos 6 pilares com detecção dinâmica de nós DRM por driver (`amdgpu`/`nvidia`), parâmetros/PM/BAR1/serviços NVIDIA, HDA (`snd_hda_intel` 0/N), units de sistema falhadas (allowlist para `systemd-remount-fs` em root composefs), NoCOW (`+C`) incluindo caches CUDA e estado de energia (`amd-pstate-epp`/TuneD).
 - `files/base/usr/bin/kinoite-setup-tpm`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
 
 ## Desktop KDE, Navegadores e Terminal

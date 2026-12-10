@@ -242,7 +242,7 @@ Caso seja necessário forçar um nó específico durante uma auditoria manual, s
   sudo systemctl restart nvidia-tune.service
   ```
 - **Perfil de energia no KDE:** no uso diário, prefira o perfil **Equilibrado (`balanced`)** em vez de *Desempenho* (`throughput-performance`), evitando `dirty_bytes=40%` em cache Btrfs e `min_perf_pct=100` constantes.
-- **Auditoria automatizada (`kinoite-optimize --audit`):** verifica `pcie_port_pm=off`, isolamento headless (`nvidia-drm` bloqueado), parâmetros `nvidia` em `/proc/driver/nvidia/params`, abertura BAR1 (ReBAR) em hardware, PM PCI (`power/control=on`, `d3cold_allowed=0`), `nvidia-tune.service`, perfil TuneD/CPU (`amd-pstate-epp`), HDA (`snd_hda_intel` 0/N) e units de sistema falhadas (com allowlist para o `systemd-remount-fs` em root composefs). Em hosts antigos sem `pcie_port_pm=off`, adicione o karg de forma declarativa em `files/base/usr/lib/bootc/kargs.d/10-pcie-pm.toml` e aplique com um novo build/switch da imagem (evite edição manual via `rpm-ostree kargs`).
+- **Auditoria automatizada (`kinoite-optimize --audit`):** verifica isolamento headless (`nvidia-drm` bloqueado), parâmetros `nvidia` em `/proc/driver/nvidia/params`, abertura BAR1 (ReBAR) em hardware, PM PCI (`power/control=on`, `d3cold_allowed=0`), `nvidia-tune.service`, perfil TuneD/CPU (`amd-pstate-epp`), HDA (`snd_hda_intel` 0/N) e units de sistema falhadas (com allowlist para o `systemd-remount-fs` em root composefs).
 
 ## 9. Ruído Conhecido de Log (Upstream)
 

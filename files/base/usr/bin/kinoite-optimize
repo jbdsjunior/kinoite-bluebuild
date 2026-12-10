@@ -595,7 +595,7 @@ audit_nvidia_headless() {
 # Audit required kernel arguments and CPU/TuneD power state.
 audit_required_kargs_and_power() {
     local cmdline="$1"
-    local -a required_kargs=("pcie_port_pm=off")
+    local -a required_kargs=()
     if is_nvidia_headless_image; then
         required_kargs+=(
             "initcall_blacklist=simpledrm_platform_driver_init"
