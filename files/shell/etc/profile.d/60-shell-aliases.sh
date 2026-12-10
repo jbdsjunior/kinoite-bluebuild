@@ -54,9 +54,7 @@ alias podman-cleanup='podman system prune -af && podman volume prune -f'
 alias distrobox-list='distrobox list'
 alias podman-ps='podman ps -a'
 
-# System optimization and maintenance script
-alias optimize='kinoite-optimize'
-alias sys-optimize='sudo kinoite-optimize'
+# System setup and GPU telemetry
 alias setup-tpm='sudo kinoite-setup-tpm'
 alias gpu-status='nvidia-smi'
 alias gpu-watch='watch -n 1 nvidia-smi'

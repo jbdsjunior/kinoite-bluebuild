@@ -9,7 +9,7 @@ Guia operacional para particionamento LUKS2/Btrfs, desbloqueio seguro TPM 2.0, m
 ### 1.1 Particionamento Recomendado
 
 No instalador do Fedora (Anaconda), selecione o particionamento automático ou personalizado com a opção **"Criptografar meus dados"** (LUKS2) ativada.
-Não crie partição de swap em disco; o sistema provisiona automaticamente **32 GB de ZRAM `zstd`** via `60-zram.conf` (`vm.swappiness=150`).
+Não crie partição de swap em disco; o sistema provisiona automaticamente **32 GB de ZRAM `zstd`** via `60-zram.conf`.
 
 ### 1.2 Configurar Desbloqueio Seguro TPM 2.0 (Dois Fatores: Hardware fTPM + PIN)
 
@@ -84,26 +84,9 @@ Ao utilizar a imagem CUDA (`kinoite-cuda`) em placas-mãe com **UEFI Secure Boot
 
 ---
 
-## 3. Manutenção e Auditoria do Sistema (`kinoite-optimize`)
+## 3. Atalhos de Operação e Manutenção
 
-O utilitário integrado (também disponível via alias `sys-optimize`) opera em dois modos distintos:
-
-| Modo | Comando | Comportamento |
-| :--- | :--- | :--- |
-| **Manutenção completa** | `sudo kinoite-optimize` | Executa as 6 fases: tmpfiles/NoCOW, saúde e reclaim do Btrfs, desfragmentação e compactação `.qcow2` de discos de VM, retenção do journald/thumbnails, higiene de contêineres Podman e a auditoria final. |
-| **Auditoria somente leitura** | `sudo kinoite-optimize --audit` | Executa exclusivamente a auditoria dos 6 pilares, sem alterar o sistema. |
-| **Ajuda** | `kinoite-optimize --help` | Lista modos e avisos de segurança. |
-
-Os 6 pilares da auditoria canônica:
-
-1. Supply Chain, chaves Cosign e assinatura criptográfica.
-2. Resiliência de pacotes e ausência de downgrade (deriva upstream).
-3. Armazenamento Btrfs NoCOW e gestão de memória/ZRAM.
-4. Aceleração de GPU, Vulkan e Wayland zero-copy.
-5. Resiliência de boot (GRUB limpo, SysRq REISUB, `sulogin`).
-6. Governança de timers de manutenção e armazenamento.
-
-Atalhos adicionais no terminal (`60-shell-aliases.sh`):
+Atalhos disponíveis no terminal (`60-shell-aliases.sh`):
 - `sysup`: `sudo bootc upgrade`.
 - `rollback`: `sudo bootc rollback`.
 - `status-rclone` / `logs-rclone`: monitoramento de serviços Rclone do usuário.
@@ -156,7 +139,7 @@ systemctl --user enable --now rclone@OneDrive.service
 rclone config reconnect GoogleDrive:
 ```
 
-- **Higiene:** Os diretórios remotos são montados em `/run/user/` (excluídos do indexador Baloo), o `rclone@.service` bloqueia diretórios `.Trash-*` e `.Trash` na montagem e o `kinoite-optimize` remove eventuais pastas `.Trash-*` residuais.
+- **Higiene:** Os diretórios remotos são montados em `/run/user/` (excluídos do indexador Baloo) e o `rclone@.service` bloqueia diretórios `.Trash-*` e `.Trash` na montagem.
 
 ---
 
@@ -205,30 +188,24 @@ Estes padrões são aplicados pela própria imagem e não exigem ação no pós-
 | DNS | `systemd-resolved` com Control D P2 (bloqueio de malware/ads) + `DNSOverTLS=opportunistic` (compatível com Tailscale MagicDNS), DNSSEC desativado de propósito | `/etc/systemd/resolved.conf.d/60-dns.conf` + `sudo systemctl restart systemd-resolved` |
 | Firewall | Zona `tailscale` (target `ACCEPT`) para a interface `tailscale0` | `sudo firewall-cmd --permanent --delete-zone=tailscale` |
 | Atualizações | `bootc update` e Flatpak (sistema e usuário) a cada 6 horas (`10m`–`15m` após boot/login, com jitter), aguardando rede online (`nm-online`) | `sudo systemctl edit bootc-fetch-apply-updates.timer` |
-| `fstab` / `bootc` | `bootc-fstab-daemon-reload.service` executa `systemctl daemon-reload` após `bootc-fstab-edit.service` quando `/etc/fstab` é regravado no boot | `sudo systemctl disable --now bootc-fstab-daemon-reload.service` |
-| KDE | Centralização de novas janelas (`Placement=Centered` + script `kinoite-window-center` em `kwinrc`) e Konsole translúcido (`Kinoite.profile`) | Preferências do sistema (configuração de usuário prevalece sobre `/etc/xdg`) |
+| KDE | Centralização de novas janelas (`Placement=Centered` em `kwinrc`) e Konsole translúcido (`Kinoite.profile`) | Preferências do sistema (configuração de usuário prevalece sobre `/etc/xdg`) |
 
 ### 8.1 Detecção Dinâmica de GPUs (Agnóstica a Slot PCI)
 
-A imagem não depende mais de endereços PCI estáticos: os vínculos gráficos e de computação são resolvidos dinamicamente pelo driver do kernel (`amdgpu` / `nvidia`):
+A imagem não depende de endereços PCI estáticos: os vínculos gráficos e de computação são resolvidos dinamicamente pelo driver do kernel (`amdgpu` / `nvidia`):
 
 | Elemento | Mecanismo dinâmico | Arquivo |
 | :--- | :--- | :--- |
-| Symlink `primary-render` | Regra `udev` por `DRIVERS=="amdgpu"` | [`files/base/usr/lib/udev/rules.d/70-hardware.rules`](../files/base/usr/lib/udev/rules.d/70-hardware.rules) |
+| Permissões DRM | Regra `udev` por `DRIVERS=="amdgpu"` (`TAG+="uaccess"`) | [`files/base/usr/lib/udev/rules.d/70-hardware.rules`](../files/base/usr/lib/udev/rules.d/70-hardware.rules) |
 | CDI AMD (ROCm/HIP) | Mapeia `/dev/dri/renderD128`, `/dev/dri/card0` e `/dev/kfd` (CDI não aceita symlink `hostPath`) | [`files/rocm/etc/cdi/amdgpu.yaml`](../files/rocm/etc/cdi/amdgpu.yaml) |
-| Auditoria (Pilar 4) | Varre `/sys/class/drm/renderD*/device/driver` para `amdgpu` e `nvidia` | [`files/base/usr/bin/kinoite-optimize`](../files/base/usr/bin/kinoite-optimize) |
-
-Caso seja necessário forçar um nó específico durante uma auditoria manual, sobrescreva com `AMD_RENDER_PATH=... NVIDIA_RENDER_PATH=... kinoite-optimize --audit`.
 
 ### 8.2 Estabilidade UEFI/BIOS e Energia (AMD X570 + Ryzen 9 5950X + RTX 3080 Ti)
 
 - **Checklist UEFI/BIOS recomendado (X570 + Zen 3 + Dual-GPU):**
   - `Power Supply Idle Control` = **`Typical Current Idle`** (*Advanced → AMD CBS → CPU Common Options*), evitando quedas de tensão em estados C6 de baixa corrente no Linux sem penalizar o *single-core boost*. Caso utilize PBO / Curve Optimizer, evite *offsets* negativos agressivos nos núcleos principais.
-  - `Above 4G Decoding` = **`Enabled`** e `Re-Size BAR Support` = **`Auto`/`Enabled`**, garantindo abertura BAR1 completa de 16 GiB na RTX 3080 Ti (validado em `kinoite-optimize --audit`).
+  - `Above 4G Decoding` = **`Enabled`** e `Re-Size BAR Support` = **`Auto`/`Enabled`**, garantindo abertura BAR1 completa de 16 GiB na RTX 3080 Ti.
   - `Global C-state Control` = **`Enabled`**, `CPPC` = **`Enabled`** e `CPPC Preferred Cores` = **`Enabled`**, permitindo o escalonamento fino via `amd-pstate-epp`.
-- **Parâmetros da RTX 3080 Ti e S3:** `NVreg_EnablePCIERelaxedOrderingMode=1` e `NVreg_EnableStreamMemOPs=1` otimizam DMA em bifurcação PCIe 4.0 x8 e kernels assíncronos CUDA, enquanto a preservação de VRAM no S3 ocorre nativamente no `nvidia-open` (`UseKernelSuspendNotifiers=1`) usando `/var/tmp/nvidia-pm` (`+C` NoCOW).
 - **Perfil de energia no KDE:** no uso diário, prefira o perfil **Equilibrado (`balanced`)** em vez de *Desempenho* (`throughput-performance`), evitando `dirty_bytes=40%` em cache Btrfs e `min_perf_pct=100` constantes.
-- **Auditoria automatizada (`kinoite-optimize --audit`):** verifica isolamento headless (`nvidia-drm` bloqueado), parâmetros `nvidia` em `/proc/driver/nvidia/params`, abertura BAR1 (ReBAR) em hardware, serviços NVIDIA (`nvidia-persistenced`/`nvidia-powerd`), perfil TuneD/CPU (`amd-pstate-epp`) e units de sistema falhadas (com allowlist para o `systemd-remount-fs` em root composefs).
 
 ## 9. Ruído Conhecido de Log (Upstream)
 
@@ -241,6 +218,4 @@ Mensagens benignas que podem aparecer no `journalctl` e não indicam regressão 
 - **`smartd`** — `Device: /dev/sda [SAT], no ATA CHECK POWER STATUS support`: o HDD não suporta o comando; o `-n standby` é ignorado e o smartd segue ativo.
 - **IBus** — `Two services allocated for the same bus name org.freedesktop.IBus`: conflito de ativação D-Bus entre serviços de sessão; inofensivo.
 - **`tailscaled`** — `PollNetMap: unexpected EOF` e `logtail: ... 429`: reconexão/limite transitório do control plane.
-- **Brave/Chromium** — `'--ozone-platform=wayland' is not compatible with Vulkan`: o navegador faz fallback; o aviso é inofensivo.
-
-Use `kinoite-optimize --audit` para detectar apenas desvios acionáveis do projeto.
+- **Brave/Chromium** — `'--ozone-platform=wayland' is not compatible with Vulkan`: caso configure flags Wayland manualmente, o navegador faz fallback; o aviso é inofensivo.
