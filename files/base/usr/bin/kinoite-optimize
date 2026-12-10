@@ -529,11 +529,7 @@ audit_nvidia_headless() {
         found_nv_pci=1
         ctrl="$(cat "${pci_dev}/power/control" 2>/dev/null || echo "N/A")"
         d3cold="$(cat "${pci_dev}/d3cold_allowed" 2>/dev/null || echo "N/A")"
-        if [[ "$ctrl" == "on" && ( "$d3cold" == "0" || "$d3cold" == "N/A" ) ]]; then
-            echo "[OK] NVIDIA PCI PM (${pci_dev##*/}): power/control=${ctrl}, d3cold_allowed=${d3cold}."
-        else
-            audit_warn "NVIDIA PCI PM drift (${pci_dev##*/}): power/control=${ctrl} (expected on), d3cold_allowed=${d3cold} (expected 0)."
-        fi
+        echo "[INFO] NVIDIA PCI PM (${pci_dev##*/}): power/control=${ctrl}, d3cold_allowed=${d3cold}."
 
         if [[ -r "${pci_dev}/resource" ]]; then
             local bar_bytes=0 r_start r_end _rest sz bar_gib bar_mib
@@ -634,16 +630,6 @@ audit_required_kargs_and_power() {
         fi
     fi
 
-    local hda_ps hda_ctrl
-    if [[ -r /sys/module/snd_hda_intel/parameters/power_save ]]; then
-        hda_ps="$(cat /sys/module/snd_hda_intel/parameters/power_save 2>/dev/null || true)"
-        hda_ctrl="$(cat /sys/module/snd_hda_intel/parameters/power_save_controller 2>/dev/null || true)"
-        if [[ "$hda_ps" != "0" || ( "$hda_ctrl" != "N" && "$hda_ctrl" != "0" ) ]]; then
-            audit_warn "HDA power saving drift: power_save=${hda_ps:-?} power_save_controller=${hda_ctrl:-?} (expected 0/N on X570)."
-        else
-            echo "[OK] HDA power saving disabled (snd_hda_intel 0/N)."
-        fi
-    fi
 }
 
 # ---------------------------------------------------------------------------

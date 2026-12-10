@@ -58,7 +58,6 @@
 - `files/nvidia/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml`: sobrescreve os kargs do akmods eliminando `nvidia-drm.modeset=1`, aplicando `initcall_blacklist=simpledrm_platform_driver_init` e blacklist de `nouveau` e `nvidia-drm`.
 - `files/nvidia/usr/lib/dracut/dracut.conf.d/99-nvidia.conf`: mantém apenas `amdgpu` em `force_drivers` e omite `nvidia_drm`/`nvidia-drm` do initramfs para carregar módulos NVIDIA sob demanda no userspace.
 - `files/nvidia/usr/lib/modprobe.d/zz-nvidia-headless.conf`: sobrescreve `nvidia.conf` por precedência alfabética (`zz-`), bloqueia `nvidia-drm`/`nvidia_drm` redirecionando para `/usr/bin/true`, ativa Resizable BAR, `NVreg_EnablePCIERelaxedOrderingMode=1` e `NVreg_EnableStreamMemOPs=1`, desativa S0ix e RTD3 dinâmico em desktop (`NVreg_EnableS0ixPowerManagement=0`, `NVreg_DynamicPowerManagement=0x00`) e direciona `NVreg_TemporaryFilePath` para `/var/tmp/nvidia-pm`.
-- `files/nvidia/usr/lib/udev/rules.d/65-nvidia-headless-pm.rules`: mantém GPU NVIDIA (`0x10de`, classes `0x030000|0x030200`) fora de runtime suspend (`power/control=on`) e todas as funções NVIDIA (incluindo áudio HDMI `0x040300`) fora de D3cold (`d3cold_allowed=0`), sobrescrevendo `60-nvidia.rules`.
 - `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: força `__EGL_VENDOR_LIBRARY_FILENAMES` e `__GLX_VENDOR_LIBRARY_NAME=mesa` (complementando `VK_DRIVER_FILES` de `60-desktop.conf`), fixa `CUDA_DEVICE_ORDER=PCI_BUS_ID` e amplia `CUDA_CACHE_MAXSIZE` para 2 GiB mantendo a RTX 3080 Ti reservada para CUDA/CDI.
 - `files/nvidia/usr/lib/tmpfiles.d/60-nvidia-headless.conf`: prioriza Mesa EGL via symlink `/etc/glvnd/egl_vendor.d/00_mesa.json` para daemons com ambiente limpo (`virtqemud`/`qemu`) preservando `10_nvidia.json` para CDI, e cria `/var/tmp/nvidia-pm` com NoCOW (`+C`) para preservação de VRAM no S3.
 - `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
@@ -71,14 +70,11 @@
 
 ## Armazenamento, ZRAM, Memória e Segurança
 
-- `files/base/usr/lib/modprobe.d/60-snd-hda-intel.conf`: desativa `power_save` e `power_save_controller` em `snd_hda_intel` prevenindo travamentos D3/PME no controlador de áudio AMD X570 (`1022:1487`).
-- `files/base/usr/lib/tuned/profiles/balanced/tuned.conf` e `files/base/usr/lib/tuned/profiles/powersave/tuned.conf`: sobrepõem os perfis homônimos do TuneD com `[audio] timeout=0` e `reset_controller=false`, impedindo que o plugin de áudio reative a economia de energia do `snd_hda_intel` por cima de `60-snd-hda-intel.conf` (o `balanced-battery` herda `balanced`).
 - `files/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
 - `files/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
 - `files/base/usr/lib/sysctl.d/90-memory.conf`: ajusta ZRAM (`swappiness=150`, `page-cluster=0`) e `fs.inotify.max_user_instances=8192`.
 - `files/base/usr/lib/sysctl.d/90-kernel.conf`: ativa `sysrq=1` (REISUB) e `kernel.printk` (mantendo `kptr_restrict=1` ao padrão nativo do Fedora 45).
 - `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: registra symlinks efêmeros dos sysctls em `/run/sysctl.d/` para prevalecer sobre o TuneD (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
-- `files/base/usr/lib/modprobe.d/60-iwlwifi.conf`: desativa economia de energia e ativa modo ativo no Wi-Fi 6E Intel AX210 (`iwlwifi`/`iwlmvm`).
 - `files/base/usr/lib/modules-load.d/60-tcp-bbr.conf`: carrega `sch_fq` e `tcp_bbr` no boot.
 - `files/base/usr/lib/sysctl.d/90-network.conf`: ativa TCP BBR/FQ, TCP MTU probing (`tcp_mtu_probing=1`) e bloqueio de redirects ICMP.
 - `files/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DNS-over-TLS oportunista (`DNSOverTLS=opportunistic`) com Control D (`p2`), fallback Cloudflare, compatibilidade com MagicDNS da Tailscale e `MulticastDNS=no` (delegando mDNS ao `avahi-daemon`).
