@@ -157,8 +157,6 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 journalctl -u bootc-fetch-apply-updates.service -n 50 --no-pager
 ```
 
-- **SysRq REISUB (`kernel.sysrq = 1`):** Em caso de congelamento gráfico, segure `Alt + SysRq` e digite pausadamente `R` → `E` → `I` → `S` → `U` → `B` para descarregar caches Btrfs e reiniciar com segurança.
-
 ---
 
 ## 7. Segurança de Bootloader e Console (Zero Unauthenticated Recovery)
