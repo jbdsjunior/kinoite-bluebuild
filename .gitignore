@@ -53,9 +53,8 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Agent local overrides and runtime caches (Security & Cleanliness)
-.agents/local/
-.agents/**/*.tmp
-.agents/**/*.log
+# Agent local overrides, skills, rules, and runtime caches (kept local-only)
+.agents/
+AGENTS.md
 *.local.md
 PROMPT.md
