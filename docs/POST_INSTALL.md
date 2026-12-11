@@ -204,6 +204,11 @@ A imagem não depende de endereços PCI estáticos: os vínculos gráficos e de 
   - `Power Supply Idle Control` = **`Typical Current Idle`** (*Advanced → AMD CBS → CPU Common Options*), evitando quedas de tensão em estados C6 de baixa corrente no Linux sem penalizar o *single-core boost*. Caso utilize PBO / Curve Optimizer, evite *offsets* negativos agressivos nos núcleos principais.
   - `Above 4G Decoding` = **`Enabled`** e `Re-Size BAR Support` = **`Auto`/`Enabled`**, garantindo abertura BAR1 completa de 16 GiB na RTX 3080 Ti.
   - `Global C-state Control` = **`Enabled`**, `CPPC` = **`Enabled`** e `CPPC Preferred Cores` = **`Enabled`**, permitindo o escalonamento fino via `amd-pstate-epp`.
+- **Limite de Potência NVIDIA (`nvidia-power-limit.service`):** aplica automaticamente `200 W` (`nvidia-smi -pl 200`) no boot e após retorno de suspensão/hibernação. Para verificar ou sobrescrever localmente:
+  ```bash
+  nvidia-smi -q -d POWER | grep -E "Power Limit|Default Power Limit"
+  sudo systemctl edit nvidia-power-limit.service
+  ```
 - **Perfil de energia no KDE:** no uso diário, prefira o perfil **Equilibrado (`balanced`)** em vez de *Desempenho* (`throughput-performance`), evitando `dirty_bytes=40%` em cache Btrfs e `min_perf_pct=100` constantes.
 
 ## 9. Ruído Conhecido de Log (Upstream)
