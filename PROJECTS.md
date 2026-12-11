@@ -71,7 +71,7 @@
 - `files/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
 - `files/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
 - `files/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` para ZRAM e `fs.inotify.max_user_instances=8192`.
-- `files/base/usr/lib/sysctl.d/90-kernel.conf`: ativa `sysrq=1` (REISUB) e `kernel.printk` (mantendo `kptr_restrict=1` ao padrão nativo do Fedora 45).
+- `files/base/usr/lib/sysctl.d/90-kernel.conf`: ativa `sysrq=1` (REISUB) mantendo `kptr_restrict=1` ao padrão nativo do Fedora 45.
 - `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: registra symlinks efêmeros dos sysctls em `/run/sysctl.d/` para prevalecer sobre o TuneD (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
 - `files/base/usr/lib/sysctl.d/90-network.conf`: aplica bloqueio de redirects ICMP.
 - `files/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DNS-over-TLS oportunista (`DNSOverTLS=opportunistic`) com Control D (`p2`), fallback Cloudflare, compatibilidade com MagicDNS da Tailscale e `MulticastDNS=no` (delegando mDNS ao `avahi-daemon`).
