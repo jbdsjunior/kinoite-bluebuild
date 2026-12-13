@@ -32,7 +32,6 @@ To protect both user workstation privacy and project infrastructure integrity:
   | `build.yml` | read | write | – |
   | `check-updates.yml` | read | read | write |
   | `cleanup.yml` | – | write | write |
-  | `validate.yml` | read | – | – |
 
   `packages: write` is required exclusively to push signed images to GHCR and `actions: write` to dispatch/delete workflow runs. The Cosign private key is accessed securely via repository secret (`SIGNING_SECRET`).
 - **Public Key Only:** Only the public verification key (`cosign.pub`) is tracked in the repository. Signing keys remain secured within GitHub Actions Secrets (`SIGNING_SECRET`).

@@ -2,7 +2,6 @@
 
 ![Status-Updates](https://github.com/jbdsjunior/kinoite-bluebuild/actions/workflows/check-updates.yml/badge.svg)
 ![Status-Build](https://github.com/jbdsjunior/kinoite-bluebuild/actions/workflows/build.yml/badge.svg)
-![Status-Validate](https://github.com/jbdsjunior/kinoite-bluebuild/actions/workflows/validate.yml/badge.svg)
 
 # Fedora Kinoite Custom (BlueBuild)
 
@@ -28,7 +27,6 @@ flowchart LR
     C -->|dispatch| B[build.yml: BlueBuild + Cosign/SLSA]
     B --> G[GHCR :latest]
     G -->|bootc switch --enforce| M[Machine: bootc + Flatpak timers]
-    V[validate.yml on push/PR] -.-> B
 ```
 
 ---
@@ -97,7 +95,7 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
 | [`files/nvidia/`](files/nvidia/) | CUDA-flavor NVIDIA overlays (MOK certificate, headless compute isolation guards, and CUDA NoCOW cache) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
-| [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 1h), push/PR validation (`validate.yml`) and registry cleanup |
+| [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 1h) and registry cleanup |
 
 ## Builds
 
@@ -106,8 +104,8 @@ or `cuda`) or are dispatched by `check-updates.yml`. Every hour the check
 compares the base image name/digest labels published to GHCR against the
 recipes, forces a rebuild when the published image is older than 14 days, and
 holds the `cuda` flavor until the akmods kernel (`ostree.linux`) matches the
-base kernel. Pushes/PRs run `validate.yml` (syntax, recipe references, systemd
-units, BlueBuild schema) without publishing.
+base kernel. Validation is local-only by policy: no workflow validates on
+push/PR.
 
 Local validation (requires the BlueBuild CLI, e.g. extracted from
 `ghcr.io/blue-build/cli:v0.9.42-installer`):

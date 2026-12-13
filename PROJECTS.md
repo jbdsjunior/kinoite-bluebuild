@@ -127,7 +127,6 @@
 
 - `.github/workflows/build.yml`: compila `amd`, `cuda` ou `all` via BlueBuild (`chunkah: true`, com opção `use_cache` no `workflow_dispatch`, checagem prévia de `SIGNING_SECRET`, limpeza de disco do runner e verificação SLSA/Cosign do CLI BlueBuild via `verify_install: true`) e assina com Cosign.
 - `.github/workflows/check-updates.yml`: verifica a cada 1 hora se o nome ou digest da imagem base upstream mudou em relação ao GHCR (sem verificar o repositório local), força rebuild quando a imagem publicada passa de 14 dias (mudanças em receitas/`files/` e repos externos não esperam o próximo digest da base), valida alinhamento de kernel (`ostree.linux`) com `ublue-os/akmods-nvidia-open` sem abortar `amd` em falhas transitórias de inspeção (labels de kernel ausentes bloqueiam o dispatch `cuda`: fail-closed), suporta `dry_run` no `workflow_dispatch` e aplica backoff de 4 horas após falhas.
-- `.github/workflows/validate.yml`: valida em `push`/`pull_request` a sintaxe YAML/JSON/TOML/XML e de shell, a existência das referências `from-file`/fontes `files/` das receitas e a cobertura de `PROJECTS.md`, sem publicar nem assinar imagens.
 - `.github/workflows/cleanup.yml`: remove versões antigas das imagens mantendo 15 e limpa históricos de runs diariamente em horário off-peak (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
