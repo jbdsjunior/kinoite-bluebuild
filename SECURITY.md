@@ -9,6 +9,8 @@ This project builds customized Fedora Kinoite container images using BlueBuild. 
 | `kinoite-amd:latest`       | `ghcr.io/jbdsjunior/kinoite-amd:latest`       | :white_check_mark: |
 | `kinoite-cuda:latest`      | `ghcr.io/jbdsjunior/kinoite-cuda:latest`      | :white_check_mark: |
 
+Fedora 45 reaches end-of-life on 2027-12-08; major-version upgrades follow the procedure in `README.md` (Builds).
+
 ## Image Verification and Integrity
 
 All container images produced by this project are cryptographically signed using **Cosign**.
@@ -22,7 +24,7 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-cuda:latest
 ## Supply Chain and Secret Governance
 
 To protect both user workstation privacy and project infrastructure integrity:
-- **Zero Credentials in Code:** Secrets, OAuth tokens, SSH keys, and WireGuard/OpenVPN profiles are strictly excluded via `.gitignore` and enforced before commits.
+- **Zero Credentials in Code:** Secrets, OAuth tokens, SSH keys, and WireGuard/OpenVPN profiles are strictly excluded via `.gitignore`; review diffs before committing (no secret-scanning automation is configured).
 - **Least-Privilege Workflow Tokens:** each workflow declares the minimum scope it needs and third-party actions are pinned to commit SHAs:
 
   | Workflow | `contents` | `packages` | `actions` |
@@ -40,7 +42,7 @@ To protect both user workstation privacy and project infrastructure integrity:
 If you discover a security vulnerability or misconfiguration within this repository:
 
 1. **Do not open a public issue.**
-2. Please submit a private advisory through GitHub's [Security Advisories](https://github.com/jbdsjunior/kinoite-bluebuild/security/advisories/new) or contact the maintainer directly.
+2. Please submit a private advisory through GitHub's [Security Advisories](https://github.com/jbdsjunior/kinoite-bluebuild/security/advisories/new).
 3. Include detailed steps to reproduce the issue and any potential impact.
 
 Security reports will be reviewed promptly, and fixes will be rolled out via automated rebuilds and signed image deployments.

@@ -94,13 +94,18 @@ jobs:
             BASE_REF="${BASE_IMAGE}:${IMAGE_VERSION}"
 
             if [[ -z "${UPSTREAM_CACHE[$BASE_REF]:-}" ]]; then
-              BASE_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${BASE_REF}")"
+              if ! BASE_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${BASE_REF}" 2>"$ERR_FILE")"; then
+                echo "ERROR: could not inspect ${BASE_REF}: $(cat "$ERR_FILE")" >&2
+                echo "| \`${flavor}\` | \`${BASE_REF}\` | — | — | waiting (upstream inspect failed) |" >> "$GITHUB_STEP_SUMMARY"
+                continue
+              fi
               IFS=$'\t' read -r UPSTREAM_DIGEST BASE_KERNEL < <(
                 jq -r '[.Digest // "", .Labels["ostree.linux"] // ""] | @tsv' <<<"$BASE_META"
               )
               if [[ -z "$UPSTREAM_DIGEST" ]]; then
                 echo "ERROR: could not resolve the digest of ${BASE_REF}" >&2
-                exit 1
+                echo "| \`${flavor}\` | \`${BASE_REF}\` | — | — | waiting (upstream digest missing) |" >> "$GITHUB_STEP_SUMMARY"
+                continue
               fi
               UPSTREAM_CACHE[$BASE_REF]="$UPSTREAM_DIGEST"
               BASE_KERNEL_CACHE[$BASE_REF]="$BASE_KERNEL"
@@ -150,7 +155,10 @@ jobs:
               STATUS="up to date"
             else
               DISPATCH_READY=1
-              if [[ "$flavor" == "cuda" && -z "$BASE_KERNEL" ]]; then
+              if [[ "$MISSING_PUBLISHED" -eq 0 && -z "$CURRENT_DIGEST" ]]; then
+                STATUS="waiting (published base digest label missing)"
+                DISPATCH_READY=0
+              elif [[ "$flavor" == "cuda" && -z "$BASE_KERNEL" ]]; then
                 STATUS="waiting (base kernel label missing)"
                 DISPATCH_READY=0
               elif [[ "$flavor" == "cuda" ]]; then
@@ -218,7 +226,7 @@ jobs:
               first(
                 .[]
                 | select(.status == "queued" or .status == "in_progress")
-                | select((.displayTitle | endswith("(" + $f + ")")) or (.displayTitle | endswith("(all)")))
+                | select((.displayTitle | contains("(" + $f + ")")) or (.displayTitle | contains("(all)")))
                 | .status
               ) // empty' <<<"$RUNS")"
 
@@ -233,7 +241,7 @@ jobs:
               | first(
                   .[]
                   | select(.status == "completed")
-                  | select((.displayTitle | endswith("(" + $f + ")")) or (.displayTitle | endswith("(all)")))
+                  | select((.displayTitle | contains("(" + $f + ")")) or (.displayTitle | contains("(all)")))
                 )
               | select(. != null and .conclusion == "failure" and ((.createdAt | fromdateiso8601) > $cutoff))
               | .createdAt // empty' <<<"$RUNS")"

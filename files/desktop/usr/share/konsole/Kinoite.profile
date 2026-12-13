@@ -5,7 +5,7 @@ LineSpacing=2
 UseFontLineCharacters=true
 
 [Cursor Options]
-CursorShape=2
+CursorShape=1
 UseCustomCursorColor=false
 
 [General]

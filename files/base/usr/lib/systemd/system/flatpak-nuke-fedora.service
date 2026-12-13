@@ -1,4 +1,6 @@
 [Unit]
+# Lives in base/ (not desktop/) because it must run pre-graphical to drop
+# the Fedora remotes before any flatpak operation.
 Description=Remove Fedora flatpak repositories
 ConditionPathExists=!/var/lib/flatpak/.fedora-initialized
 Before=flatpak-system-helper.service

@@ -14,7 +14,7 @@
 
 ## Estrutura do Repositório e Documentação
 
-- `recipes/` reúne os manifestos principais (`recipe-*.yml`) e `recipes/modules/` reúne os módulos compartilhados (`common-*.yml`).
+- `recipes/` reúne os manifestos principais (`recipe-*.yml`) e `recipes/modules/` reúne os módulos compartilhados (`common-*.yml`, exceto `cuda-nvidia.yml`, exclusivo do flavor `kinoite-cuda`).
 - `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
 - `files/desktop/` contém as configurações de ambiente desktop KDE Plasma, fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
@@ -23,7 +23,7 @@
 - `files/rocm/` contém as configurações da pilha de computação AMD ROCm/HIP (CDI e variáveis de ambiente).
 - `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
 - `files/nvidia/` contém exclusivamente os arquivos de suporte e isolamento da GPU NVIDIA.
-- `files/dnf/` contém as definições de repositórios externos RPM.
+- `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
 - `SECURITY.md` documenta a política de verificação Cosign e permissões mínimas do CI/CD em inglês.
@@ -45,9 +45,9 @@
 - `recipes/modules/common-drivers.yml`: habilita `rpmfusion` (com `cleanup: true`) e instala aceleração gráfica/computacional AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `libvirt-nss`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (com `cleanup: true`) e instala ferramentas CLI, monitoramento, containers, sync, credenciais e rede (`lm_sensors`, `topgrade`, `starship`, `fastfetch`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`).
-- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` via akmods (`MULTILIB=0`), aplica os arquivos de `files/nvidia/` (ordem `akmods` → `files` é estrutural: o TOML de kargs do repositório sobrescreve o gerado, removendo `nvidia-drm.modeset=1`), habilita `nvidia-persistenced.service`, `nvidia-power-limit.service` e `nvidia-power-limit-resume.service` e mascara `nvidia-powerd.service`.
+- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` via akmods (`MULTILIB=0`), aplica os arquivos de `files/nvidia/` (ordem `akmods` → `files` é estrutural: o TOML de kargs do repositório sobrescreve o gerado, removendo `nvidia-drm.modeset=1`), habilita `nvidia-persistenced.service`, `nvidia-power-limit.service`, `nvidia-power-limit-resume.service`, `nvidia-cdi-refresh.service` e `nvidia-cdi-refresh.path` (geração explícita da spec CDI NVIDIA, sem depender só do preset do akmods) e mascara `nvidia-powerd.service`.
 - `recipes/modules/common-flatpaks.yml`: declara os 15 aplicativos Flatpak de sistema ativos via módulo `default-flatpaks` v2 (`Gearlever`, `Brave`, `VS Code`, `DistroShelf`, `sshpilot`, `Kate`, `Calculator`, `kclock`, `okular`, `MissionCenter`, `Stremio`, `Decibels`, `Showtime`, `Gwenview` e `qBittorrent`).
-- `recipes/modules/common-systemd.yml`: habilita `bootc-fetch-apply-updates.timer`, `bootc-fstab-daemon-reload.service` e `bootc-update-crypto-policies.service`, `flatpak-nuke-fedora.service`, `flatpak-system-update.timer` e `tailscaled.service` no sistema, mascara `flatpak-add-fedora-repos.service` e `NetworkManager-wait-online.service`, e habilita `flatpak-user-update.timer`, `podman.socket`, `podman-auto-update.timer` e `podman-restart.service` no usuário, mascara `grub-boot-success.timer` no usuário (deixando `systemd-resolved`, `firewalld`, `fstrim.timer`, `smartd.service`, `systemd-oomd.service` e sockets modulares do `libvirt` aos presets upstream e mantendo `ModemManager.service` desmascarado para evitar erros D-Bus).
+- `recipes/modules/common-systemd.yml`: habilita `bootc-fetch-apply-updates.timer`, `bootc-fstab-daemon-reload.service` e `bootc-update-crypto-policies.service`, `flatpak-nuke-fedora.service`, `flatpak-system-update.timer`, `tailscaled.service` e `tuned.service` (reaplicação de `/run/sysctl.d` pelo TuneD) no sistema, mascara `flatpak-add-fedora-repos.service` e `NetworkManager-wait-online.service`, e habilita `flatpak-user-update.timer`, `podman.socket`, `podman-auto-update.timer` e `podman-restart.service` no usuário, mascara `grub-boot-success.timer` no usuário (deixando `systemd-resolved`, `firewalld`, `fstrim.timer`, `smartd.service`, `systemd-oomd.service` e sockets modulares do `libvirt` aos presets upstream e mantendo `ModemManager.service` desmascarado para evitar erros D-Bus).
 
 ## Kernel Arguments e Isolamento NVIDIA
 
@@ -59,7 +59,7 @@
 - `files/nvidia/usr/lib/modprobe.d/zz-nvidia-headless.conf`: sobrescreve `nvidia.conf` por precedência alfabética (`zz-`) e bloqueia `nvidia-drm`/`nvidia_drm` redirecionando para `/usr/bin/true`.
 - `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: força `__EGL_VENDOR_LIBRARY_FILENAMES`, `__GLX_VENDOR_LIBRARY_NAME=mesa` e `VK_LOADER_DRIVERS_DISABLE=*nvidia*`, fixa `CUDA_DEVICE_ORDER=PCI_BUS_ID` e amplia `CUDA_CACHE_MAXSIZE` para 2 GiB mantendo a RTX 3080 Ti reservada para CUDA/CDI.
 - `files/nvidia/usr/lib/tmpfiles.d/60-nvidia-headless.conf`: prioriza Mesa EGL via symlink `/etc/glvnd/egl_vendor.d/00_mesa.json` para daemons com ambiente limpo (`virtqemud`/`qemu`) preservando `10_nvidia.json` para CDI.
-- `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
+- `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
 - `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica limite declarativo de potência de `200 W` via `nvidia-smi -pl 200` no boot (`ConditionPathExists=/dev/nvidiactl`).
 - `files/nvidia/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica os `200 W` após o retorno de suspensão/hibernação pelo padrão `sleep.target` do `systemd.special` (`WantedBy=sleep.target`, `RemainAfterExit=yes`, `StopWhenUnneeded=yes`, comando no `ExecStop=`).
 - `files/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
@@ -69,7 +69,7 @@
 - `files/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
 - `files/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
 - `files/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` para ZRAM e `fs.inotify.max_user_instances=8192`.
-- `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: registra symlinks efêmeros dos sysctls em `/run/sysctl.d/` para prevalecer sobre o TuneD (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
+- `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: registra symlinks efêmeros dos sysctls em `/run/sysctl.d/` para prevalecer sobre o TuneD (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`; o TuneD é habilitado explicitamente em `common-systemd.yml` para não depender apenas do preset upstream.
 - `files/base/usr/lib/sysctl.d/90-network.conf`: aplica bloqueio de redirects ICMP.
 - `files/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DNS-over-TLS oportunista (`DNSOverTLS=opportunistic`) com Control D (`p2`), fallback Cloudflare, compatibilidade com MagicDNS da Tailscale e `MulticastDNS=no` (delegando mDNS ao `avahi-daemon`).
 - `files/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
@@ -81,7 +81,7 @@
 
 ## Serviços, Timers e Manutenção
 
-- Os timers de atualização rodam em prioridade ociosa (`Nice=19`, `CPUSchedulingPolicy=idle`, `IOSchedulingClass=idle`) com jitter de `10m`–`15m` e `ExecCondition=/usr/bin/nm-online -q -t 15`; units de usuário incluem `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
+- Os timers de atualização rodam em prioridade ociosa (`Nice=19`, `CPUSchedulingPolicy=idle`, `IOSchedulingClass=idle`) com jitter de `10m`–`15m` e `ExecCondition=/usr/bin/nm-online -q -t 60`; units de usuário incluem `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
 - `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/override.conf`: executa `bootc upgrade --quiet` (`Type=oneshot`, `nm-online`) em prioridade ociosa.
 - `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/override.conf`: agenda busca de updates do SO após 15m do boot e a cada 6h (`Persistent=true`).
 - `files/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: executa `systemctl daemon-reload` após `bootc-fstab-edit.service` e `local-fs.target` quando `/etc/fstab` estiver mais novo que `/run/systemd/generator`, evitando avisos de `fstab` desatualizado no `mount`.

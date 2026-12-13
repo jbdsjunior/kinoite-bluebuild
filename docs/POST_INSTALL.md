@@ -4,14 +4,64 @@ Guia operacional para particionamento LUKS2/Btrfs, desbloqueio seguro TPM 2.0, m
 
 ---
 
-## 1. Instalação e Desbloqueio TPM 2.0 (PCR 7 + 14)
+## 1. Transição para a Imagem Customizada (`bootc`)
 
-### 1.1 Particionamento Recomendado
+A transição a partir de uma instalação limpa do Fedora Kinoite upstream segue um protocolo de **duas etapas**:
+
+1. **Bootstrap inicial (sem imposição de política prévia):** A instalação limpa do Fedora Kinoite upstream ainda não possui as chaves públicas do seu repositório no GHCR nem a política de verificação configurada. O primeiro switch baixa a imagem OCI customizada e provisiona as chaves públicas Cosign (`/etc/pki/containers/kinoite-*.pub`), a política de contêineres (`/etc/containers/policy.json`) e os registros (`/etc/containers/registries.d/`) — artefatos gerados na imagem pelo módulo `signing` do BlueBuild, não versionados neste repositório.
+2. **Imposição criptográfica estrita (pós-boot):** Após reiniciar na imagem customizada, o sistema já dispõe das chaves e da política. O comando com `--enforce-container-sigpolicy` trava o deployment no modo assinado (`ostree-image-signed`), exigindo assinatura Cosign válida em qualquer atualização subsequente.
+
+```bash
+# --- Etapa 1: Transição inicial no Fedora upstream ---
+
+# Para estação AMD pura:
+sudo bootc switch ghcr.io/jbdsjunior/kinoite-amd:latest
+
+# OU para estação com NVIDIA CUDA headless (AMD display + NVIDIA compute):
+sudo bootc switch ghcr.io/jbdsjunior/kinoite-cuda:latest
+
+systemctl reboot
+
+# --- Etapa 2: Ativação da assinatura estrita (executar após boot na imagem) ---
+
+# Para estação AMD pura:
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-amd:latest
+
+# OU para estação com NVIDIA CUDA headless:
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-cuda:latest
+```
+
+Após a Etapa 2, reinicie e confirme com `bootc status` (deployment em modo assinado). Não adie a Etapa 2: o timer de updates já está ativo na imagem (primeiro ciclo ~15 min após o boot), embora a política embarcada já exija assinatura para este repositório.
+
+### 1.1 Inscrição e Permanência da Chave MOK (`kinoite-cuda` com Secure Boot)
+
+Ao utilizar a imagem CUDA (`kinoite-cuda`) em placas-mãe com **UEFI Secure Boot ativo**, os módulos do driver proprietário NVIDIA (`nvidia.ko`, `nvidia-uvm.ko`) exigem a inscrição do certificado Machine Owner Key (MOK) do build. Confira antes com `mokutil --sb-state`: o Secure Boot precisa estar **habilitado** no firmware — com ele desligado, o enrollment é inútil (habilite o Secure Boot ou siga sem ele, caso em que os módulos carregam sem assinatura). Sem o MOK inscrito, `nvidia.ko` falha ao carregar e a geração do CDI (`nvidia-cdi-refresh`) também — sintoma visível em `journalctl -u nvidia-cdi-refresh`:
+
+1. **Importar o Certificado MOK no Host (Apenas no Primeiro Setup):**
+   ```bash
+   sudo mokutil --import /etc/pki/akmods/certs/akmods-ublue.der
+   ```
+   *Defina uma senha temporária de sua escolha apenas para autorizar o cadastro na reinicialização.*
+
+2. **Confirmar na Tela Azul do MOK Manager (UEFI):**
+   * Reinicie o computador (`systemctl reboot`).
+   * A tela azul do **MOK Manager** aparecerá antes do boot.
+   * Selecione **Enroll MOK** -> **Continue** -> **Yes** -> digite a senha da etapa 1 e confirme com **Reboot**.
+
+3. **Permanência no Hardware:**
+   * O certificado fica gravado na NVRAM protegida da placa-mãe de forma permanente. Atualizações de imagem ou kernel não solicitam nova confirmação.
+   * Verificação: `nvidia-smi`.
+
+---
+
+## 2. Instalação e Desbloqueio TPM 2.0 (PCR 7 + 14)
+
+### 2.1 Particionamento Recomendado
 
 No instalador do Fedora (Anaconda), selecione o particionamento automático ou personalizado com a opção **"Criptografar meus dados"** (LUKS2) ativada.
-Não crie partição de swap em disco; o sistema provisiona automaticamente **32 GB de ZRAM `zstd`** via `60-zram.conf`.
+Não crie partição de swap em disco; o sistema provisiona automaticamente **ZRAM `zstd` de 50% da RAM (até 32 GB)** via `60-zram.conf`.
 
-### 1.2 Configurar Desbloqueio Seguro TPM 2.0 (Dois Fatores: Hardware fTPM + PIN)
+### 2.2 Configurar Desbloqueio Seguro TPM 2.0 (Dois Fatores: Hardware fTPM + PIN)
 
 Execute o utilitário integrado de provisionamento (a partição LUKS raiz é detectada automaticamente):
 
@@ -36,62 +86,16 @@ sudo kinoite-setup-tpm --no-pin
 
 ---
 
-## 2. Transição para a Imagem Customizada (`bootc`)
-
-A transição a partir de uma instalação limpa do Fedora Kinoite upstream segue um protocolo de **duas etapas**:
-
-1. **Bootstrap inicial (sem imposição de política prévia):** A instalação limpa do Fedora Kinoite upstream ainda não possui as chaves públicas do seu repositório no GHCR nem a política de verificação configurada. O primeiro switch baixa a imagem OCI customizada e provisiona as chaves públicas Cosign (`/etc/pki/containers/kinoite-*.pub`), a política de contêineres (`/etc/containers/policy.json`) e os registros (`/etc/containers/registries.d/`).
-2. **Imposição criptográfica estrita (pós-boot):** Após reiniciar na imagem customizada, o sistema já dispõe das chaves e da política. O comando com `--enforce-container-sigpolicy` trava o deployment no modo assinado (`ostree-image-signed`), exigindo assinatura Cosign válida em qualquer atualização subsequente.
-
-```bash
-# --- Etapa 1: Transição inicial no Fedora upstream ---
-
-# Para estação AMD pura:
-sudo bootc switch ghcr.io/jbdsjunior/kinoite-amd:latest
-
-# OU para estação com NVIDIA CUDA headless (AMD display + NVIDIA compute):
-sudo bootc switch ghcr.io/jbdsjunior/kinoite-cuda:latest
-
-systemctl reboot
-
-# --- Etapa 2: Ativação da assinatura estrita (executar após boot na imagem) ---
-
-# Para estação AMD pura:
-sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-amd:latest
-
-# OU para estação com NVIDIA CUDA headless:
-sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-cuda:latest
-```
-
-### 2.1 Inscrição e Permanência da Chave MOK (`kinoite-cuda` com Secure Boot)
-
-Ao utilizar a imagem CUDA (`kinoite-cuda`) em placas-mãe com **UEFI Secure Boot ativo**, os módulos do driver proprietário NVIDIA (`nvidia.ko`, `nvidia-uvm.ko`) exigem a inscrição do certificado Machine Owner Key (MOK) do build:
-
-1. **Importar o Certificado MOK no Host (Apenas no Primeiro Setup):**
-   ```bash
-   sudo mokutil --import /etc/pki/akmods/certs/akmods-ublue.der
-   ```
-   *Defina uma senha temporária de sua escolha apenas para autorizar o cadastro na reinicialização.*
-
-2. **Confirmar na Tela Azul do MOK Manager (UEFI):**
-   * Reinicie o computador (`systemctl reboot`).
-   * A tela azul do **MOK Manager** aparecerá antes do boot.
-   * Selecione **Enroll MOK** -> **Continue** -> **Yes** -> digite a senha da etapa 1 e confirme com **Reboot**.
-
-3. **Permanência no Hardware:**
-   * O certificado fica gravado na NVRAM protegida da placa-mãe de forma permanente. Atualizações de imagem ou kernel não solicitam nova confirmação.
-   * Verificação: `nvidia-smi`.
-
----
-
 ## 3. Atalhos de Operação e Manutenção
 
-Atalhos disponíveis no terminal (`60-shell-aliases.sh`):
-- `update` / `update-all` / `topgrade`: manutenção via Topgrade com a configuração da imagem (`/usr/share/topgrade/topgrade.toml`).
-- `sysup`: `sudo bootc upgrade`.
-- `rollback`: `sudo bootc rollback`.
-- `status-rclone` / `logs-rclone`: monitoramento de serviços Rclone do usuário.
+Atalhos disponíveis no terminal (`files/shell/etc/profile.d/60-shell-aliases.sh`, lista completa no arquivo):
+- **Manutenção:** `update` / `update-all` / `topgrade` (Topgrade com `/usr/share/topgrade/topgrade.toml`), `sysup` (`sudo bootc upgrade`), `rollback` (`sudo bootc rollback` — pede senha; fora do NOPASSWD), `reload-profile`.
+- **Bootc/ostree:** `pending-updates` / `status-bootc` (`bootc status`; mostra deployment staged aguardando reboot), `status-bootc-update` (timer), `kargs` / `kargs-edit` (alteração exige reboot), `config-diff`, `status-ostree`.
+- **Diagnóstico:** `status-fw`, `status-dns`, `status-tailscale`, `status-flatpak-system`, `status-flatpak-user`, `status-rclone` / `logs-rclone` / `restart-rclone`.
+- **Containers:** `podman-ps`, `podman-cleanup`, `distrobox-list`.
+- **GPU (só `kinoite-cuda`):** `gpu-status`, `gpu-watch`.
 - `setup-tpm`: `sudo kinoite-setup-tpm`.
+- `git-credential-libsecret` está instalado; ative o helper com `git config --global credential.helper libsecret`.
 
 ---
 
@@ -103,7 +107,7 @@ A estação suporta aceleração na **RX 6600 XT** (variante `kinoite-amd` e bas
    ```bash
    ./seu-modelo.llamafile --gpu vulkan -ngl 99
    ```
-   *(SELinux já está configurado para execução local sem ajustes manuais)*.
+   *(Em geral executa sem ajustes de SELinux; se houver denial, investigue com `ausearch -m avc -ts recent`.)*
 
 2. **Contêineres AMD ROCm/HIP (Ollama, PyTorch) via CDI (`/etc/cdi/amdgpu.yaml`):**
    ```bash
@@ -121,6 +125,8 @@ A estação suporta aceleração na **RX 6600 XT** (variante `kinoite-amd` e bas
      -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
      nvcr.io/nvidia/pytorch:25.02-py3
    ```
+
+   > Pré-requisito: a spec CDI NVIDIA é gerada em runtime por `nvidia-cdi-refresh` (habilitado na imagem) em `/run/cdi/nvidia.yaml`; confirme com `ls /run/cdi` antes do `podman run`. Sem ela (ex.: MOK não inscrito), o dispositivo `nvidia.com/gpu=all` não é encontrado.
 
 ---
 
@@ -164,6 +170,9 @@ journalctl -u bootc-fetch-apply-updates.service -n 50 --no-pager
 
 Para garantir que terceiros com acesso físico não possam editar a linha do kernel (`init=/bin/bash` ou parâmetros não autorizados):
 
+> [!CAUTION]
+> `/boot` é montado somente-leitura na imagem (`ro` no `fstab`); `grub2-setpassword` precisa de `/boot` gravável — monte temporariamente com `sudo mount -o remount,rw /boot` (e volte a `ro` ao terminar) ou defina a senha do GRUB pelo firmware.
+
 1. **Configurar Senha de Proteção no GRUB:**
    ```bash
    sudo grub2-setpassword
@@ -186,18 +195,18 @@ Estes padrões são aplicados pela própria imagem e não exigem ação no pós-
 | :--- | :--- | :--- |
 | DNS | `systemd-resolved` com Control D P2 (bloqueio de malware/ads) + `DNSOverTLS=opportunistic` (compatível com Tailscale MagicDNS), DNSSEC desativado de propósito | Drop-in vazio em `/etc/systemd/resolved.conf.d/60-dns.conf` (sobrescreve o de `/usr/lib/`) + `sudo systemctl restart systemd-resolved` |
 | Firewall | Zona `tailscale` (target `ACCEPT`) para a interface `tailscale0` | `sudo firewall-cmd --permanent --delete-zone=tailscale` |
-| Atualizações | `bootc upgrade` e Flatpak (sistema e usuário) a cada 6 horas (`10m`–`15m` após boot/login, com jitter), aguardando rede online (`nm-online`) | `sudo systemctl edit bootc-fetch-apply-updates.timer` |
+| Atualizações | `bootc upgrade` e Flatpak (sistema e usuário) a cada 6 horas (`10m`–`15m` após boot/login, com jitter), aguardando rede online (`nm-online`); SO fica **staged** — reinicie para aplicar (`pending-updates` mostra o staged) | `sudo systemctl edit bootc-fetch-apply-updates.timer` |
 | `fstab` / `bootc` | `bootc-fstab-daemon-reload.service` executa `systemctl daemon-reload` após `bootc-fstab-edit.service` quando `/etc/fstab` é regravado no boot | `sudo systemctl disable --now bootc-fstab-daemon-reload.service` |
 | KDE | Centralização de novas janelas (`Placement=Centered` + script `kinoite-window-center` em `kwinrc`) e Konsole translúcido (`Kinoite.profile`) | Preferências do sistema (configuração de usuário prevalece sobre `/etc/xdg`) |
 
 ### 8.1 Detecção Dinâmica de GPUs (Agnóstica a Slot PCI)
 
-A imagem não depende de endereços PCI estáticos: os vínculos gráficos e de computação são resolvidos dinamicamente pelo driver do kernel (`amdgpu` / `nvidia`):
+A imagem não depende de endereços PCI estáticos: permissões DRM são resolvidas dinamicamente pelo driver (`amdgpu`), e o CDI AMD assume a AMD como primeira GPU (invariante do perfil headless, no qual `nvidia-drm` está bloqueado):
 
-| Elemento | Mecanismo dinâmico | Arquivo |
+| Elemento | Mecanismo | Arquivo |
 | :--- | :--- | :--- |
-| Permissões DRM | Regra `udev` por `DRIVERS=="amdgpu"` (`TAG+="uaccess"`) | [`files/base/usr/lib/udev/rules.d/70-hardware.rules`](../files/base/usr/lib/udev/rules.d/70-hardware.rules) |
-| CDI AMD (ROCm/HIP) | Mapeia `/dev/dri/renderD128`, `/dev/dri/card0` e `/dev/kfd` (CDI não aceita symlink `hostPath`) | [`files/rocm/etc/cdi/amdgpu.yaml`](../files/rocm/etc/cdi/amdgpu.yaml) |
+| Permissões DRM | Upstream (`50-udev-default.rules`: `renderD*` 0666); `70-hardware.rules` concede `uaccess` apenas a periféricos USB/Android | [`files/base/usr/lib/udev/rules.d/70-hardware.rules`](../files/base/usr/lib/udev/rules.d/70-hardware.rules) |
+| CDI AMD (ROCm/HIP) | Estático por desenho do perfil: `/dev/dri/renderD128`, `/dev/dri/card0` e `/dev/kfd` (CDI não aceita symlink `hostPath`) | [`files/rocm/etc/cdi/amdgpu.yaml`](../files/rocm/etc/cdi/amdgpu.yaml) |
 
 ### 8.2 Estabilidade UEFI/BIOS e Energia (AMD X570 + Ryzen 9 5950X + RTX 3080 Ti)
 
@@ -211,6 +220,16 @@ A imagem não depende de endereços PCI estáticos: os vínculos gráficos e de 
   sudo systemctl edit nvidia-power-limit.service
   ```
 - **Perfil de energia no KDE:** no uso diário, prefira o perfil **Equilibrado (`balanced`)** em vez de *Desempenho* (`throughput-performance`), evitando `dirty_bytes` elevados em cache Btrfs e `min_perf_pct` constantes.
+
+### 8.3 Troubleshooting por sintoma
+
+| Sintoma | Verificação |
+| :--- | :--- |
+| GPU NVIDIA invisível (`nvidia-smi` vazio) | Secure Boot/MOK (§1.1): `mokutil --sb-state`, `journalctl -u nvidia-cdi-refresh` |
+| Desbloqueio TPM não acontece | Re-execute `sudo kinoite-setup-tpm --pin` (§2.2) após atualizar firmware/MOK; o token é confirmado no header LUKS2 |
+| `--device amd.com/gpu=all` / `nvidia.com/gpu=all` not found | CDI gerado? `ls /run/cdi` (AMD: imagem; NVIDIA: `nvidia-cdi-refresh`) |
+| Update de SO não aplicou | Fica **staged**: reinicie (`pending-updates` para conferir) |
+| Remote Rclone não monta | Token expirado: reconecte o remote (§5) |
 
 ## 9. Ruído Conhecido de Log (Upstream)
 

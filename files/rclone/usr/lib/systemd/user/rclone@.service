@@ -34,7 +34,7 @@ Environment=RCLONE_FLAGS=
 EnvironmentFile=-/usr/share/rclone/env/%i.env
 EnvironmentFile=-%h/.config/rclone/env/%i.local.env
 
-ExecCondition=/usr/bin/nm-online -q -t 15
+ExecCondition=/usr/bin/nm-online -q -t 60
 ExecStartPre=-/usr/bin/fusermount3 -uzq ${RCLONE_MOUNT}
 ExecStartPre=/usr/bin/mkdir -p ${RCLONE_MOUNT}
 ExecStartPre=/usr/bin/mkdir -p ${RCLONE_CACHE}

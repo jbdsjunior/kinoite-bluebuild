@@ -21,6 +21,10 @@ modules:
         # Mesh VPN (tailscale package ships no systemd preset)
         - tailscaled.service
 
+        # TuneD reapplies /run/sysctl.d (project sysctl runtime symlinks);
+        # pin the upstream preset dependency explicitly
+        - tuned.service
+
       masked:
         # Prevent Fedora Flatpak remote from being re-added on boot
         - flatpak-add-fedora-repos.service

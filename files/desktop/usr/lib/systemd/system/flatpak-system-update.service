@@ -1,4 +1,6 @@
 [Unit]
+# System-side pair of flatpak-user-update; differences are intentional
+# (ProtectSystem sandbox here, ConditionUser in the user unit).
 Description=Apply Flatpak system updates
 Documentation=man:flatpak(1) man:flatpak-update(1)
 After=network-online.target
@@ -8,7 +10,7 @@ Wants=network-online.target
 Type=oneshot
 
 Environment=XDG_CACHE_HOME=/tmp
-ExecCondition=/usr/bin/nm-online -q -t 15
+ExecCondition=/usr/bin/nm-online -q -t 60
 ExecStart=/usr/bin/flatpak --system update -y --noninteractive
 ExecStart=-/usr/bin/flatpak --system uninstall --unused -y --noninteractive
 

@@ -1,7 +1,7 @@
 name: validate
 
 # Lightweight syntax/reference validation on push and PRs, so a broken
-# recipe or config is caught ataaaaaaaaaaaaaaaaa merge time instead of at the
+# recipe or config is caught at merge time instead of at the
 # next scheduled/manual image build. Publishes and signs nothing.
 
 on:
@@ -32,10 +32,10 @@ jobs:
       - name: Shell syntax
         run: |
           set -euo pipefail
-          for script in files/base/usr/bin/* files/shell/etc/profile.d/*.sh; do
+          while IFS= read -r script; do
             bash -n "$script"
             echo "[OK] bash -n $script"
-          done
+          done < <(git ls-files | grep -E '^files/[^/]+/(usr/bin/[^/]+|etc/profile\.d/[^/]+\.sh)$')
 
       - name: YAML syntax and recipe file references
         run: |
@@ -51,13 +51,61 @@ jobs:
               echo "[OK] from-file recipes/$mod"
             done < <(yq -r '.modules[] | select(has("from-file")) | .["from-file"]' "$recipe")
           done
-          for modfile in recipes/modules/common-files.yml recipes/modules/cuda-nvidia.yml; do
+          for modfile in $(grep -rl 'type: files' recipes/modules/); do
             while IFS= read -r source; do
               [[ -n "$source" ]] || continue
               test -d "files/$source"
               echo "[OK] files source files/$source"
             done < <(yq -r '.modules[] | select(.type == "files") | .files[].source' "$modfile")
           done
+
+      - name: Overlay integrity (target collisions, greeter guards)
+        run: |
+          set -euo pipefail
+          dupes="$(git ls-files 'files/*' | sed 's|^files/[^/]*/||' | sort | uniq -d)"
+          if [[ -n "$dupes" ]]; then
+            echo "[FAIL] Target-path collisions across files/ domains:"
+            echo "$dupes"
+            exit 1
+          fi
+          echo "[OK] No cross-domain target collisions."
+          expected=""
+          for guard in files/base/usr/lib/systemd/user/podman*.d/60-greeter-guard.conf; do
+            hash="$(sha256sum "$guard" | awk '{print $1}')"
+            expected="${expected:-$hash}"
+            if [[ "$hash" != "$expected" ]]; then
+              echo "[FAIL] Podman greeter guard drift: $guard"
+              exit 1
+            fi
+          done
+          echo "[OK] Podman greeter guards identical."
+
+      - name: BlueBuild recipe validation
+        run: |
+          set -euo pipefail
+          # Same CLI version as build.yml (cli_version input); bump both together.
+          sudo docker create --name bluebuild-installer ghcr.io/blue-build/cli:v0.9.42-installer
+          sudo docker cp bluebuild-installer:/out/bluebuild /usr/local/bin/bluebuild
+          sudo docker rm bluebuild-installer
+          bluebuild validate recipes/recipe-amd.yml
+          bluebuild validate recipes/recipe-cuda.yml
+          test "$(grep -c '^kargs =' files/nvidia/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml)" = "1"
+          ! grep -q 'nvidia-drm.modeset' files/nvidia/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml
+
+      - name: systemd unit syntax
+        run: |
+          set -euo pipefail
+          while IFS= read -r unit; do
+            if ! out="$(systemd-analyze verify "$unit" 2>&1)"; then
+              filtered="$(printf '%s\n' "$out" | grep -vE "Command .* is not executable|\(man\)|Can't show " || true)"
+              if [[ -n "$(printf '%s' "$filtered" | tr -d '[:space:]')" ]]; then
+                echo "[FAIL] systemd-analyze verify failed: $unit"
+                printf '%s\n' "$filtered"
+                exit 1
+              fi
+            fi
+            echo "[OK] systemd-analyze $unit"
+          done < <(git ls-files | grep -E '^files/.*\.(service|timer|socket)$')
 
       - name: JSON, TOML and XML syntax; PROJECTS.md coverage
         run: |

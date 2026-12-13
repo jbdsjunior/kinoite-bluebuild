@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
 
-# Domain-layered configuration overlays shared by all image flavors
+# Domain-layered configuration overlays shared by all image flavors.
+# Numeric/zz filename prefixes under files/ encode subsystem precedence
+# (00/60/64/65/70/90/99/zz) — never rename without reading PROJECTS.md.
 modules:
   - type: files
     files:

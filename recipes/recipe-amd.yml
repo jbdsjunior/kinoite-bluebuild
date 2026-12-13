@@ -10,7 +10,7 @@ platforms:
   - linux/amd64
 
 modules:
-  # Domain-layered configuration overlays (base, desktop, rclone, virt, rocm, tailscale)
+  # Domain-layered configuration overlays (base, desktop, shell, rclone, virt, rocm, tailscale)
   - from-file: modules/common-files.yml
 
   # Debloat, modular RPM package layers (DNF) and fonts

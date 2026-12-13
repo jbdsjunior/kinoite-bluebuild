@@ -206,8 +206,14 @@ KERNEL_VER="$(uname -r)"
 INITRAMFS_TARGET="/boot/initramfs-${KERNEL_VER}.img"
 
 if command -v bootc >/dev/null 2>&1; then
+    if cryptsetup luksDump --dump-json-metadata "$DEVICE" 2>/dev/null | grep -q '"systemd-tpm2"'; then
+        echo "[OK] TPM2 token confirmed in the LUKS2 header."
+    else
+        echo "ERROR: TPM2 token not found in the LUKS2 header after enrollment; check systemd-cryptenroll output above before rebooting." >&2
+        exit 1
+    fi
     echo "[OK] Declarative Bootc image detected. Native TPM2/LUKS2 support is pre-built in the base image."
-    echo "[OK] TPM2 keys bound directly to the LUKS2 header on disk."
+    echo "[WARN] Reboot now and confirm TPM2 unlock (PIN prompt if enabled) before relying on unattended unlock."
 elif command -v dracut >/dev/null 2>&1; then
     echo "Running dracut with TMPDIR=/var/tmp for kernel $KERNEL_VER..."
     TMPDIR=/var/tmp dracut --kver "$KERNEL_VER" --force --reproducible "$INITRAMFS_TARGET"

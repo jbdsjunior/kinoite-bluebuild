@@ -25,7 +25,7 @@ jobs:
           - "kinoite-cuda"
     steps:
       - name: Delete old package versions
-        uses: actions/delete-package-versions@4dbb860504f6d0cde296a192842138c03915746a # v5.1.0
+        uses: actions/delete-package-versions@4dbb860504f6d0cde296a192842138c03915746a # main (upstream has no newer tag; SHA-pinned)
         with:
           package-name: ${{ matrix.package }}
           package-type: "container"
