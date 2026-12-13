@@ -16,10 +16,28 @@ alias cp='cp -i'
 alias mv='mv -i'
 alias rm='rm -i'
 
-alias reload-profile='exec $SHELL'
+alias reload-profile='exec "${SHELL:-/bin/bash}" -l'
 
 # Always enforce image Topgrade defaults from /usr/share/topgrade/ over local ~/.config/topgrade.toml
 _kinoite_topgrade() {
+    _kinoite_remaining=$#
+    while [ "$_kinoite_remaining" -gt 0 ]; do
+        _kinoite_remaining=$((_kinoite_remaining - 1))
+        case "$1" in
+            --config)
+                shift
+                if [ "$_kinoite_remaining" -gt 0 ]; then
+                    _kinoite_remaining=$((_kinoite_remaining - 1))
+                    shift
+                fi
+                continue
+                ;;
+            --config=*) ;;
+            *) set -- "$@" "$1" ;;
+        esac
+        shift
+    done
+    unset _kinoite_remaining
     if [ -f "/usr/share/topgrade/topgrade.toml" ]; then
         command topgrade --config /usr/share/topgrade/topgrade.toml "$@"
     else

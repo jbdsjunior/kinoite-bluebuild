@@ -26,7 +26,7 @@ sudo kinoite-setup-tpm --pin
 sudo kinoite-setup-tpm --no-pin
 ```
 
-*(Opcional: caso queira especificar explicitamente um dispositivo, utilize `sudo kinoite-setup-tpm /dev/nvme0n1p3 --pin`)*.
+*(Opcional: caso queira especificar explicitamente um dispositivo, utilize `sudo kinoite-setup-tpm /dev/nvme0n1p3 --pin`. Para pular a geração da chave de recuperação offline (passo 2/4 padrão), use `--skip-recovery-key`.)*
 
 > [!TIP]
 > **Proteção Física de Dois Fatores (PIN + PCR 7/14):** Com a opção `--pin`, o disco só é descriptografado pelo TPM se o usuário digitar o PIN no teclado durante a inicialização. Com `--no-pin`, o fTPM descriptografa o disco automaticamente em ~1s mantendo a tela de login padrão do usuário. Em ambos os modos, a integridade do firmware e bootloader é verificada via PCR 7 + 14, impedindo acesso a dados se o NVMe for fisicamente removido.
@@ -87,6 +87,7 @@ Ao utilizar a imagem CUDA (`kinoite-cuda`) em placas-mãe com **UEFI Secure Boot
 ## 3. Atalhos de Operação e Manutenção
 
 Atalhos disponíveis no terminal (`60-shell-aliases.sh`):
+- `update` / `update-all` / `topgrade`: manutenção via Topgrade com a configuração da imagem (`/usr/share/topgrade/topgrade.toml`).
 - `sysup`: `sudo bootc upgrade`.
 - `rollback`: `sudo bootc rollback`.
 - `status-rclone` / `logs-rclone`: monitoramento de serviços Rclone do usuário.
@@ -183,9 +184,9 @@ Estes padrões são aplicados pela própria imagem e não exigem ação no pós-
 
 | Área | Padrão aplicado | Como reverter |
 | :--- | :--- | :--- |
-| DNS | `systemd-resolved` com Control D P2 (bloqueio de malware/ads) + `DNSOverTLS=opportunistic` (compatível com Tailscale MagicDNS), DNSSEC desativado de propósito | `/etc/systemd/resolved.conf.d/60-dns.conf` + `sudo systemctl restart systemd-resolved` |
+| DNS | `systemd-resolved` com Control D P2 (bloqueio de malware/ads) + `DNSOverTLS=opportunistic` (compatível com Tailscale MagicDNS), DNSSEC desativado de propósito | Drop-in vazio em `/etc/systemd/resolved.conf.d/60-dns.conf` (sobrescreve o de `/usr/lib/`) + `sudo systemctl restart systemd-resolved` |
 | Firewall | Zona `tailscale` (target `ACCEPT`) para a interface `tailscale0` | `sudo firewall-cmd --permanent --delete-zone=tailscale` |
-| Atualizações | `bootc update` e Flatpak (sistema e usuário) a cada 6 horas (`10m`–`15m` após boot/login, com jitter), aguardando rede online (`nm-online`) | `sudo systemctl edit bootc-fetch-apply-updates.timer` |
+| Atualizações | `bootc upgrade` e Flatpak (sistema e usuário) a cada 6 horas (`10m`–`15m` após boot/login, com jitter), aguardando rede online (`nm-online`) | `sudo systemctl edit bootc-fetch-apply-updates.timer` |
 | `fstab` / `bootc` | `bootc-fstab-daemon-reload.service` executa `systemctl daemon-reload` após `bootc-fstab-edit.service` quando `/etc/fstab` é regravado no boot | `sudo systemctl disable --now bootc-fstab-daemon-reload.service` |
 | KDE | Centralização de novas janelas (`Placement=Centered` + script `kinoite-window-center` em `kwinrc`) e Konsole translúcido (`Kinoite.profile`) | Preferências do sistema (configuração de usuário prevalece sobre `/etc/xdg`) |
 
@@ -204,12 +205,12 @@ A imagem não depende de endereços PCI estáticos: os vínculos gráficos e de 
   - `Power Supply Idle Control` = **`Typical Current Idle`** (*Advanced → AMD CBS → CPU Common Options*), evitando quedas de tensão em estados C6 de baixa corrente no Linux sem penalizar o *single-core boost*. Caso utilize PBO / Curve Optimizer, evite *offsets* negativos agressivos nos núcleos principais.
   - `Above 4G Decoding` = **`Enabled`** e `Re-Size BAR Support` = **`Auto`/`Enabled`**, garantindo abertura BAR1 completa de 16 GiB na RTX 3080 Ti.
   - `Global C-state Control` = **`Enabled`**, `CPPC` = **`Enabled`** e `CPPC Preferred Cores` = **`Enabled`**, permitindo o escalonamento fino via `amd-pstate-epp`.
-- **Limite de Potência NVIDIA (`nvidia-power-limit.service`):** aplica automaticamente `200 W` (`nvidia-smi -pl 200`) no boot e após retorno de suspensão/hibernação. Para verificar ou sobrescrever localmente:
+- **Limite de Potência NVIDIA (`nvidia-power-limit.service` + `nvidia-power-limit-resume.service`):** aplica automaticamente `200 W` (`nvidia-smi -pl 200`) no boot e reaplica após o retorno de suspensão/hibernação. Para verificar ou sobrescrever localmente:
   ```bash
   nvidia-smi -q -d POWER | grep -E "Power Limit|Default Power Limit"
   sudo systemctl edit nvidia-power-limit.service
   ```
-- **Perfil de energia no KDE:** no uso diário, prefira o perfil **Equilibrado (`balanced`)** em vez de *Desempenho* (`throughput-performance`), evitando `dirty_bytes=40%` em cache Btrfs e `min_perf_pct=100` constantes.
+- **Perfil de energia no KDE:** no uso diário, prefira o perfil **Equilibrado (`balanced`)** em vez de *Desempenho* (`throughput-performance`), evitando `dirty_bytes` elevados em cache Btrfs e `min_perf_pct` constantes.
 
 ## 9. Ruído Conhecido de Log (Upstream)
 

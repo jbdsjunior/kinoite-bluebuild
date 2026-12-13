@@ -36,13 +36,16 @@ jobs:
   setup:
     name: Setup build matrix
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions: {}
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
       - id: set-matrix
+        env:
+          FLAVOR: ${{ inputs.flavor }}
         run: |
-          case "${{ inputs.flavor }}" in
+          case "$FLAVOR" in
             amd)
               echo 'matrix={"include":[{"flavor":"amd","recipe":"recipe-amd.yml"}]}' >> "$GITHUB_OUTPUT"
               ;;
@@ -100,8 +103,10 @@ jobs:
           pr_event_number: ${{ github.event.number || 0 }}
           use_cache: ${{ inputs.use_cache }}
           retry_push_count: 3
+          # Pinned CLI release: Dependabot does not cover this input; bump manually with action updates.
           cli_version: v0.9.40
-          verify_install: false
+          # Verify the BlueBuild CLI/modules installer images via SLSA/cosign before building.
+          verify_install: true
           use_unstable_cli: false
           skip_checkout: true
           max_layers: 256

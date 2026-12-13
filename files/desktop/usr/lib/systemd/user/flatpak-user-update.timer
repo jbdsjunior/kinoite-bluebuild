@@ -5,7 +5,6 @@ ConditionUser=!@system
 
 [Timer]
 RandomizedDelaySec=10m
-Persistent=true
 OnStartupSec=12m
 OnUnitInactiveSec=6h
 AccuracySec=5m

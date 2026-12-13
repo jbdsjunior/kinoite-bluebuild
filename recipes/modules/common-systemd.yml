@@ -7,9 +7,9 @@ modules:
         # OS staged update automation (upstream preset is disabled on Kinoite)
         - bootc-fetch-apply-updates.timer
 
-        # Regenerate /etc trust and crypto backends after bootc upgrades
+        # Crypto backends after bootc upgrades (CA trust is handled by the
+        # upstream atomic-update-ca-trust.service; do not run both)
         - bootc-fstab-daemon-reload.service
-        - bootc-update-ca-trust.service
         - bootc-update-crypto-policies.service
 
         # Remove residual Fedora Flatpak remotes in favor of Flathub

@@ -8,7 +8,7 @@ Type=oneshot
 
 ExecCondition=/usr/bin/nm-online -q -t 15
 ExecStart=/usr/bin/flatpak --user update -y --noninteractive
-ExecStart=/usr/bin/flatpak --user uninstall --unused -y --noninteractive
+ExecStart=-/usr/bin/flatpak --user uninstall --unused -y --noninteractive
 
 Nice=19
 CPUSchedulingPolicy=idle

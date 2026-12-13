@@ -7,7 +7,7 @@ case "$-" in
 esac
 
 if command -v starship >/dev/null 2>&1; then
-    if [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml" ] && [ -f "/usr/share/starship/starship.toml" ]; then
+    if [ -z "${STARSHIP_CONFIG:-}" ] && [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml" ] && [ -f "/usr/share/starship/starship.toml" ]; then
         export STARSHIP_CONFIG="/usr/share/starship/starship.toml"
     fi
 
@@ -19,11 +19,16 @@ if command -v starship >/dev/null 2>&1; then
 fi
 
 # Show compact system summary once per top-level interactive terminal (skip embedded IDE terminals)
-if [ -t 1 ] && [ -z "${FASTFETCH_SHOWN:-}" ] && [ "${TERM_PROGRAM:-}" != "vscode" ] && command -v fastfetch >/dev/null 2>&1; then
-    export FASTFETCH_SHOWN=1
-    if [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc" ] && [ -f "/usr/share/fastfetch/config.jsonc" ]; then
-        fastfetch --config /usr/share/fastfetch/config.jsonc
-    else
-        fastfetch
-    fi
-fi
+case "${TERM_PROGRAM:-}" in
+    vscode|cursor|zed) ;;
+    *)
+        if [ -t 1 ] && [ -z "${FASTFETCH_SHOWN:-}" ] && command -v fastfetch >/dev/null 2>&1; then
+            export FASTFETCH_SHOWN=1
+            if [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc" ] && [ -f "/usr/share/fastfetch/config.jsonc" ]; then
+                fastfetch --config /usr/share/fastfetch/config.jsonc
+            else
+                fastfetch
+            fi
+        fi
+        ;;
+esac

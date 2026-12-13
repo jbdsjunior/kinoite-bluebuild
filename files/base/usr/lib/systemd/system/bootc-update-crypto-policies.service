@@ -4,9 +4,11 @@ Description=Regenerate crypto-policies backend configuration
 Documentation=https://gitlab.com/fedora/bootc/base-images/-/merge_requests/663
 ConditionPathIsMountPoint=/sysroot
 ConditionPathExists=/usr/bin/update-crypto-policies
+ConditionNeedsUpdate=/etc
 DefaultDependencies=no
 Requires=local-fs.target
 After=local-fs.target
+Before=systemd-update-done.service
 Before=sysinit.target
 
 [Service]

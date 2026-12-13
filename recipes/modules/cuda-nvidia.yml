@@ -7,6 +7,9 @@ modules:
     install: []
     nvidia-driver: nvidia-open
 
+  # Order is load-bearing: akmods must run before files so the repository
+  # kargs TOML overwrites the generated 00-bluebuild-nvidia-kargs.toml
+  # (removing nvidia-drm.modeset=1) instead of appending a duplicate key.
   - type: files
     files:
       - source: nvidia
@@ -19,3 +22,4 @@ modules:
       enabled:
         - nvidia-persistenced.service
         - nvidia-power-limit.service
+        - nvidia-power-limit-resume.service

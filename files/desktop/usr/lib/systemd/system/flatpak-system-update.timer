@@ -4,7 +4,6 @@ Documentation=man:flatpak-update(1) man:systemd.timer(5)
 
 [Timer]
 RandomizedDelaySec=10m
-Persistent=true
 OnBootSec=10m
 OnUnitInactiveSec=6h
 AccuracySec=5m

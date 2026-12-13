@@ -112,11 +112,12 @@ jobs:
             PUBLISHED="ghcr.io/${REPO_OWNER,,}/${image}:latest"
             CURRENT_NAME=""
             CURRENT_DIGEST=""
+            CURRENT_CREATED=""
             MISSING_PUBLISHED=0
 
             if IMAGE_META="$(skopeo inspect --creds "${GHCR_ACTOR}:${GHCR_TOKEN}" --override-os linux --override-arch amd64 --retry-times 3 "docker://${PUBLISHED}" 2>"$ERR_FILE")"; then
-              IFS=$'\t' read -r CURRENT_NAME CURRENT_DIGEST < <(
-                jq -r '[.Labels["org.opencontainers.image.base.name"] // "", .Labels["org.opencontainers.image.base.digest"] // ""] | @tsv' <<<"$IMAGE_META" 2>/dev/null || true
+              IFS=$'\t' read -r CURRENT_NAME CURRENT_DIGEST CURRENT_CREATED < <(
+                jq -r '[.Labels["org.opencontainers.image.base.name"] // "", .Labels["org.opencontainers.image.base.digest"] // "", .Created // ""] | @tsv' <<<"$IMAGE_META" 2>/dev/null || true
               )
             else
               ERR_MSG="$(cat "$ERR_FILE")"
@@ -132,12 +133,27 @@ jobs:
             echo "Recipe base : ${BASE_REF}@${UPSTREAM_DIGEST}"
             echo "Published   : ${PUBLISHED}"
             echo "Image base  : ${CURRENT_NAME:-<none>}@${CURRENT_DIGEST:-<none>}"
+            echo "Published created: ${CURRENT_CREATED:-<none>}"
 
-            if [[ "$MISSING_PUBLISHED" -eq 0 && "$CURRENT_NAME" == "$BASE_REF" && "$CURRENT_DIGEST" == "$UPSTREAM_DIGEST" ]]; then
+            # Force a periodic rebuild so recipe/files changes and external
+            # repos (RPMFusion/Terra/Tailscale) do not wait indefinitely for
+            # the next upstream base digest change.
+            IMAGE_TOO_OLD=0
+            if [[ -n "$CURRENT_CREATED" ]]; then
+              CREATED_EPOCH="$(date -d "$CURRENT_CREATED" +%s 2>/dev/null || echo 0)"
+              if [[ "$CREATED_EPOCH" -gt 0 && $(( $(date +%s) - CREATED_EPOCH )) -gt $((14 * 86400)) ]]; then
+                IMAGE_TOO_OLD=1
+              fi
+            fi
+
+            if [[ "$MISSING_PUBLISHED" -eq 0 && "$IMAGE_TOO_OLD" -eq 0 && "$CURRENT_NAME" == "$BASE_REF" && "$CURRENT_DIGEST" == "$UPSTREAM_DIGEST" ]]; then
               STATUS="up to date"
             else
               DISPATCH_READY=1
-              if [[ "$flavor" == "cuda" && -n "$BASE_KERNEL" ]]; then
+              if [[ "$flavor" == "cuda" && -z "$BASE_KERNEL" ]]; then
+                STATUS="waiting (base kernel label missing)"
+                DISPATCH_READY=0
+              elif [[ "$flavor" == "cuda" ]]; then
                 AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${IMAGE_VERSION}"
                 if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
                   if AKMODS_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
@@ -151,7 +167,10 @@ jobs:
                 if [[ "$AKMODS_KERNEL" == "__INSPECT_ERROR__" ]]; then
                   STATUS="waiting (akmods inspect failed)"
                   DISPATCH_READY=0
-                elif [[ -n "$AKMODS_KERNEL" && "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
+                elif [[ -z "$AKMODS_KERNEL" ]]; then
+                  STATUS="waiting (akmods kernel label missing)"
+                  DISPATCH_READY=0
+                elif [[ "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
                   STATUS="waiting (kernel ${BASE_KERNEL} != akmods ${AKMODS_KERNEL})"
                   DISPATCH_READY=0
                 fi
@@ -160,6 +179,8 @@ jobs:
               if [[ "$DISPATCH_READY" -eq 1 ]]; then
                 if [[ "$MISSING_PUBLISHED" -eq 1 ]]; then
                   STATUS="stale (missing)"
+                elif [[ "$IMAGE_TOO_OLD" -eq 1 ]]; then
+                  STATUS="stale (age > 14d)"
                 else
                   STATUS="stale"
                 fi
@@ -181,6 +202,7 @@ jobs:
           REPO: ${{ github.repository }}
           REPO_REF: ${{ github.ref_name }}
           STALE_FLAVORS: ${{ steps.compare.outputs.stale_flavors }}
+          DRY_RUN: ${{ inputs.dry_run }}
           # After a failed build, wait this many hours before retrying a flavor.
           BACKOFF_HOURS: "4"
         run: |
@@ -234,7 +256,7 @@ jobs:
             TARGET_FLAVOR="${DISPATCH_FLAVORS[0]}"
           fi
 
-          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+          if [[ "$DRY_RUN" == "true" ]]; then
             echo "Dry run enabled; skipping dispatch for: ${DISPATCH_FLAVORS[*]}."
             echo "- Dry run: would dispatch \`build.yml\` with \`flavor=${TARGET_FLAVOR}\`." >> "$GITHUB_STEP_SUMMARY"
             exit 0

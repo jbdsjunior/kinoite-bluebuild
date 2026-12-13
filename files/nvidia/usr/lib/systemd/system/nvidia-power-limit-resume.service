@@ -1,0 +1,15 @@
+[Unit]
+Description=Reapply NVIDIA GPU power limit after resume from sleep
+DefaultDependencies=no
+StopWhenUnneeded=yes
+Before=sleep.target
+ConditionPathExists=/dev/nvidiactl
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=/usr/bin/nvidia-smi -pl 200
+
+[Install]
+WantedBy=sleep.target

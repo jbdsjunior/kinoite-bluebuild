@@ -1,0 +1,92 @@
+name: validate
+
+# Lightweight syntax/reference validation on push and PRs, so a broken
+# recipe or config is caught ataaaaaaaaaaaaaaaaa merge time instead of at the
+# next scheduled/manual image build. Publishes and signs nothing.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Validate recipes and configs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Shell syntax
+        run: |
+          set -euo pipefail
+          for script in files/base/usr/bin/* files/shell/etc/profile.d/*.sh; do
+            bash -n "$script"
+            echo "[OK] bash -n $script"
+          done
+
+      - name: YAML syntax and recipe file references
+        run: |
+          set -euo pipefail
+          for yaml in $(git ls-files '*.yml'); do
+            yq eval '.' "$yaml" >/dev/null
+            echo "[OK] YAML $yaml"
+          done
+          for recipe in recipes/recipe-*.yml; do
+            while IFS= read -r mod; do
+              [[ -n "$mod" ]] || continue
+              test -f "recipes/$mod"
+              echo "[OK] from-file recipes/$mod"
+            done < <(yq -r '.modules[] | select(has("from-file")) | .["from-file"]' "$recipe")
+          done
+          for modfile in recipes/modules/common-files.yml recipes/modules/cuda-nvidia.yml; do
+            while IFS= read -r source; do
+              [[ -n "$source" ]] || continue
+              test -d "files/$source"
+              echo "[OK] files source files/$source"
+            done < <(yq -r '.modules[] | select(.type == "files") | .files[].source' "$modfile")
+          done
+
+      - name: JSON, TOML and XML syntax; PROJECTS.md coverage
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess, sys, tomllib, xml.etree.ElementTree as ET
+
+          errors = []
+          files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          for f in files:
+              try:
+                  if f.endswith(".json"):
+                      with open(f, encoding="utf-8") as fp:
+                          json.load(fp)
+                  elif f.endswith(".toml"):
+                      with open(f, "rb") as fp:
+                          tomllib.load(fp)
+                  elif f.endswith(".xml") or (f.endswith(".conf") and f.startswith("files/desktop/etc/fonts/")):
+                      ET.parse(f)
+              except Exception as e:
+                  errors.append(f"{f}: {e}")
+          with open("PROJECTS.md", encoding="utf-8") as fh:
+              projects = fh.read()
+          missing = [x for x in files if x not in projects]
+          if missing:
+              errors.append(f"Files missing in PROJECTS.md: {missing}")
+          if errors:
+              for err in errors:
+                  print(f"[FAIL] {err}")
+              sys.exit(1)
+          print(f"[OK] JSON/TOML/XML syntax and PROJECTS.md coverage ({len(files)} files).")
+          PY

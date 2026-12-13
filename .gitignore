@@ -9,6 +9,8 @@ cosign.key
 !cosign.pub
 *.crt
 *.cer
+*.der
+!files/nvidia/etc/pki/akmods/certs/akmods-ublue.der
 *.p7b
 id_rsa*
 id_ed25519*
@@ -25,6 +27,7 @@ auth.json
 # Local environment and override files
 .env
 .env.*
+!.env.example
 *.env.local
 *.local.env
 
