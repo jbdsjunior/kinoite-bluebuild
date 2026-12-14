@@ -102,7 +102,7 @@
 ## Desktop KDE, Navegadores e Terminal
 
 - `files/desktop/etc/fonts/conf.d/64-font-aliases.conf`: define aliases de fontes (`Inter Variable`, `JetBrainsMono Nerd Font`, `FiraCode Nerd Font`) preservando preferências de renderização do usuário no KDE.
-- `files/desktop/etc/xdg/kwinrc`: ativa centralização nativa (`[Windows] Placement=Centered`) e o script KWin `kinoite-window-center` (`[Plugins]`) para novas janelas no Wayland.
+- `files/desktop/etc/xdg/kwinrc`: ativa o script KWin `kinoite-window-center` (`[Plugins]`) para novas janelas no Wayland; o posicionamento centralizado nativo (`Placement=Centered`) é o default compilado do KWin e não é repetido aqui.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/etc/xdg/konsolerc`: define `Kinoite.profile` como padrão, oculta a barra de menus e exibe a barra de abas apenas quando necessária.
