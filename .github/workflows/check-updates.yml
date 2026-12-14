@@ -38,7 +38,7 @@ concurrency:
 jobs:
   check:
     name: Check upstream base images
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           # Explicit installs: do not assume runner-preinstalled yq/jq.
-          # KIN-03: floor pins only (skopeo>=1.13.3+ds1-2build2, yq>=3.1.0-3, jq>=1.7.1-3build1, confirmed in the noble index); exact '=' pins would be unsafe because runs-on is ubuntu-latest, not a fixed ubuntu-24.04.
+          # KIN-03: floor pins only (skopeo>=1.13.3+ds1-2build2, yq>=3.1.0-3, jq>=1.7.1-3build1, confirmed in the noble index); runs-on is pinned ubuntu-24.04.
           # Residual risk: tools can still drift above the floor (incl. yq flavour); downstream inspect failures fail closed (waiting/abort, no blind dispatch), so drift stalls rather than corrupts the gate.
           declare -A floor_pin=(
             [skopeo]="skopeo>=1.13.3+ds1-2build2"

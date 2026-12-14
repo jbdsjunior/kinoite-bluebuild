@@ -293,6 +293,22 @@ then
     FAILURES=$((FAILURES + 1))
 fi
 
+# (ii-ter) repo_gpgcheck guard (KIN2-01, Onda B V3): metadata unsigned is an
+# accepted, documented risk (SECURITY.md) for exactly two third-party repos
+# in the allowlist below (review at each Fedora major bump; next: F46,
+# 2027-06-11). Any OTHER repo file shipping repo_gpgcheck=0 fails here
+# instead of entering silently.
+GPGCHECK_ALLOWLIST="terra.repo tailscale.repo"
+for repo_file in files/dnf/*.repo; do
+    value="$(grep -E '^[[:space:]]*repo_gpgcheck[[:space:]]*=' "$repo_file" | tail -n 1 | cut -d= -f2 | tr -d ' \t\r')"
+    case " $GPGCHECK_ALLOWLIST " in
+        *" $(basename "$repo_file") "*) continue ;;
+    esac
+    if [[ "$value" == "0" ]]; then
+        fail "repo_gpgcheck=0 em $repo_file fora da allowlist (KIN2-01); se intencional, adicione a allowlist datada neste guarda"
+    fi
+done
+
 # (iii) Cross-domain overlay collisions: files/<domain>/<path> must be unique
 # per target path, otherwise overlay order silently decides the winner.
 # Union of tracked files and the working tree, so a not-yet-added file in a

@@ -13,7 +13,7 @@ concurrency:
 jobs:
   delete-old-images:
     name: Delete Old Container Images (${{ matrix.package }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       packages: write
@@ -35,7 +35,7 @@ jobs:
 
   delete-old-runs:
     name: Delete Old Workflow Runs
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       actions: write

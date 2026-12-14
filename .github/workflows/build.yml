@@ -36,7 +36,7 @@ concurrency:
 jobs:
   setup:
     name: Setup build matrix
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     outputs:
@@ -61,7 +61,7 @@ jobs:
   build:
     name: Build Custom ${{ matrix.flavor == 'cuda' && 'CUDA' || 'AMD' }} Image
     needs: setup
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
