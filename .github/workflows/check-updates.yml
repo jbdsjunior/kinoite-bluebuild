@@ -1,6 +1,6 @@
 name: check-updates
 
-# Scheduled freshness check (every 1 hour, off-peak minute :23), stateless by design:
+# Scheduled freshness check (every 6 hours, off-peak minute :23), stateless by design:
 #
 #   upstream digest = digest of the tag the recipe declares (`base-image` +
 #                     `image-version`), resolved by skopeo for linux/amd64
@@ -20,7 +20,7 @@ name: check-updates
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "23 */6 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -164,10 +164,14 @@ jobs:
             # repos (RPMFusion/Terra/Tailscale) do not wait indefinitely for
             # the next upstream base digest change.
             IMAGE_TOO_OLD=0
+            IMAGE_AGE_SEC=""
             if [[ -n "$CURRENT_CREATED" ]]; then
               CREATED_EPOCH="$(date -d "$CURRENT_CREATED" +%s 2>/dev/null || echo 0)"
-              if [[ "$CREATED_EPOCH" -gt 0 && $(( $(date +%s) - CREATED_EPOCH )) -gt $((14 * 86400)) ]]; then
-                IMAGE_TOO_OLD=1
+              if [[ "$CREATED_EPOCH" -gt 0 ]]; then
+                IMAGE_AGE_SEC=$(( $(date +%s) - CREATED_EPOCH ))
+                if [[ "$IMAGE_AGE_SEC" -gt $((14 * 86400)) ]]; then
+                  IMAGE_TOO_OLD=1
+                fi
               fi
             fi
 
@@ -175,7 +179,15 @@ jobs:
               STATUS="up to date"
             else
               DISPATCH_READY=1
-              if [[ "$MISSING_PUBLISHED" -eq 0 && -z "$CURRENT_DIGEST" ]]; then
+              # Debounce 24h: Fedora publishes a new base digest roughly daily;
+              # rebuilding on every digest coalesces poorly (GHCR churn + host
+              # pulls). A recently published image waits even if the upstream
+              # digest already moved; a missing image dispatches immediately,
+              # and manual workflow_dispatch builds are never debounced.
+              if [[ "$MISSING_PUBLISHED" -eq 0 && -n "$IMAGE_AGE_SEC" && "$IMAGE_AGE_SEC" -lt $((24 * 3600)) ]]; then
+                STATUS="waiting (debounce: published ${IMAGE_AGE_SEC}s ago, <24h)"
+                DISPATCH_READY=0
+              elif [[ "$MISSING_PUBLISHED" -eq 0 && -z "$CURRENT_DIGEST" ]]; then
                 STATUS="waiting (published base digest label missing)"
                 DISPATCH_READY=0
               elif [[ "$flavor" == "cuda" && -z "$BASE_KERNEL" ]]; then

@@ -23,7 +23,7 @@ Immutable OCI image based on **Fedora Kinoite 45 (KDE Plasma 6 / Wayland)**, bui
 
 ```mermaid
 flowchart LR
-    U[Upstream Kinoite:45] -->|hourly: digest + kernel + 14d age| C[check-updates.yml]
+    U[Upstream Kinoite:45] -->|every 6h: digest + kernel + 14d age, 24h debounce| C[check-updates.yml]
     C -->|dispatch| B[build.yml: BlueBuild + Cosign/SLSA]
     B --> G[GHCR :latest]
     G -->|bootc switch --enforce| M[Machine: bootc + Flatpak timers]
@@ -199,7 +199,7 @@ Two pins are bumped manually; Dependabot covers only GitHub Actions
   appends `:image-version`, and `bluebuild generate`/`build` then abort
   with `invalid reference format` (while `bluebuild validate` still
   reports the recipe as valid), so the local audit fails on it; a pinned
-  digest would also freeze the hourly gate below, which would keep
+  digest would also freeze the 6-hourly gate below, which would keep
   reporting "up to date" forever. The only real exception is a recipe v2
   migration (`base.image.digest`), which would trade automatic upstream
   tracking for a frozen base and is out of scope here.
@@ -233,7 +233,7 @@ Two pins are bumped manually; Dependabot covers only GitHub Actions
   Bumping the base means changing `image-version` in both recipes (never a
   digest) and following the Fedora migration checklist below.
 
-  `check-updates.yml` (hourly, no routine manual bump within a major
+  `check-updates.yml` (every 6 hours, 24h debounce, no routine manual bump within a major
   version) compares the upstream base name/digest against the
   `org.opencontainers.image.base.digest` label of the published GHCR
   image and dispatches a rebuild on drift (or at 14 days of age; the
