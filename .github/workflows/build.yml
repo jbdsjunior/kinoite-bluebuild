@@ -112,4 +112,10 @@ jobs:
           use_unstable_cli: false
           skip_checkout: true
           max_layers: 256
-          chunkah: true
+          # Rebuild layers from the final filesystem so removed packages do not
+          # stay inside base-image layers, and clear the previous layer plan to
+          # avoid rpm-ostree chunking assertions across builds.
+          build_chunked_oci: true
+          rechunk_clear_plan: true
+          # zstd decompresses faster than gzip during installs and updates.
+          build_opts: --compression-format zstd

@@ -101,7 +101,9 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 ## Builds
 
 Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
-or `cuda`) or are dispatched by `check-updates.yml`. Every 6 hours the check
+or `cuda`) or are dispatched by `check-updates.yml`. Images are rechunked from
+the final filesystem (`build_chunked_oci`) and pushed with zstd compression.
+Every 6 hours the check
 compares the base image name/digest labels published to GHCR against the
 current upstream tag resolution, forces a rebuild when the published image
 is older than 14 days, and holds the `cuda` flavor until the akmods kernel
