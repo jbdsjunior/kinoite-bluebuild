@@ -117,6 +117,8 @@ local-only under `.agents/skills/kinoite-audit-clean/scripts/`:
 ./.agents/skills/kinoite-audit-clean/scripts/audit-repo-and-host.sh
 ```
 
+For a token-efficient routine check, add `--summary` (only `[FAIL]`/`[WARN]` lines, per-section counts and the final verdict; exit code preserved) — use the full output above when investigating a failure.
+
 It checks, without building an image: shell syntax and executable bits;
 YAML/JSON/JSONC/TOML/XML syntax; `bluebuild validate` on both recipes;
 existence of every `from-file` module reference in the recipes and of
