@@ -86,7 +86,7 @@
 ## Serviços, Timers e Manutenção
 
 - Os timers de atualização rodam em prioridade ociosa (`Nice=19`, `CPUSchedulingPolicy=idle`, `IOSchedulingClass=idle`) com jitter de `10m`–`15m` e `ExecCondition=/usr/bin/nm-online -q -t 60`; units de usuário incluem `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
-- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/override.conf`: executa `bootc upgrade --quiet` (`Type=oneshot`, `nm-online`) em prioridade ociosa.
+- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/override.conf`: executa `bootc upgrade --quiet` (`Type=oneshot`, `nm-online`) em prioridade ociosa e, via `ExecStartPost`, chama `kinoite-update-notify` com `StateDirectory=kinoite-update-notify` para avisar sessões gráficas ativas quando há deployment staged.
 - `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/override.conf`: agenda busca de updates do SO após 15m do boot e a cada 6h (`Persistent=true`).
 - `files/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: executa `systemctl daemon-reload` após `bootc-fstab-edit.service` e `local-fs.target` quando `/etc/fstab` estiver mais novo que `/run/systemd/generator`, evitando avisos de `fstab` desatualizado no `mount`.
 - `files/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera os backends de `crypto-policies` apenas quando `/etc` está desatualizado (`ConditionNeedsUpdate=/etc`, antes de `systemd-update-done.service`) após atualizações Bootc; a confiança CA (`ca-trust`) é responsabilidade do `atomic-update-ca-trust.service` upstream da imagem base (não duplicar: os dois sem lock brigam na regeneração).
@@ -99,6 +99,7 @@
 - `files/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf` e `files/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para impedir que o greeter `plasmalogin` (sem faixas `subuid`/`subgid`) execute Podman rootless e gere erros no journal a cada login.
 - `files/base/usr/bin/kinoite-setup-tpm`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
 - `files/base/usr/bin/kinoite-check-kargs`: compara os kargs de `/usr/lib/bootc/kargs.d/*.toml` com `rpm-ostree kargs`, lista os ausentes e imprime o comando `rpm-ostree kargs --append=...` para aplicá-los; essencial no `kinoite-cuda` após `bootc switch`/rebase para preservar o isolamento headless.
+- `files/base/usr/bin/kinoite-update-notify`: lê `bootc status --json`, extrai o digest do deployment staged e envia `notify-send` às sessões gráficas locais ativas (`Type=wayland|x11`, `Remote=no`), gravando o digest em `/var/lib/kinoite-update-notify/staged-digest` para avisar uma vez por imagem; sem sessão ativa não grava nada e tenta no próximo ciclo.
 
 ## Desktop KDE, Navegadores e Terminal
 

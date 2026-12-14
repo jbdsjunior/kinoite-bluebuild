@@ -304,6 +304,9 @@ matching `main-46` akmods image (the `cuda` flavor stays gated by
 - [ ] Timers: `bootc-fetch-apply-updates.timer` and both Flatpak
       update timers (`flatpak-system-update.timer`,
       `flatpak-user-update.timer`) fire on schedule.
+- [ ] Update notice: with a deployment staged, the active desktop session
+      shows one "Atualização do sistema pronta" notification per image
+      digest, without any automatic reboot.
 
 Convention: `README.md`/`SECURITY.md` in English; `PROJECTS.md` and
 `docs/POST_INSTALL.md` in pt-BR; code/CI/assets in English.

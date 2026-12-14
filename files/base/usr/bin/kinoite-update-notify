@@ -1,0 +1,66 @@
+#!/usr/bin/bash
+# kinoite-update-notify: tell active graphical sessions that a bootc update is
+# staged. Runs as ExecStartPost of bootc-fetch-apply-updates.service (root).
+# It never applies the update and never reboots; the user chooses when.
+#
+# The notification is sent once per staged image digest, so the 6-hour timer
+# does not repeat it. If no graphical session is active, nothing is recorded
+# and the next cycle tries again.
+
+set -uo pipefail
+export LC_ALL=C.UTF-8
+export SYSTEMD_COLORS=0
+
+for tool in bootc loginctl notify-send python3 runuser awk; do
+    command -v "$tool" >/dev/null 2>&1 || exit 0
+done
+
+state_dir="${STATE_DIRECTORY:-/var/lib/kinoite-update-notify}"
+state_file="$state_dir/staged-digest"
+mkdir -p "$state_dir"
+
+staged="$(bootc status --json 2>/dev/null | python3 -I -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+    staged = data.get("status", {}).get("staged") or {}
+    print((staged.get("image") or {}).get("imageDigest", ""))
+except Exception:
+    pass
+')"
+
+if [[ -z "$staged" ]]; then
+    rm -f "$state_file"
+    exit 0
+fi
+if [[ "$(cat "$state_file" 2>/dev/null || true)" == "$staged" ]]; then
+    exit 0
+fi
+
+title="Atualização do sistema pronta"
+body="Reinicie para aplicar a atualização preparada. Nada muda até o reboot."
+
+sent=0
+while read -r sid; do
+    [[ -n "$sid" ]] || continue
+    [[ "$(loginctl show-session "$sid" -p Active --value 2>/dev/null)" == yes ]] || continue
+    case "$(loginctl show-session "$sid" -p Type --value 2>/dev/null)" in
+        wayland | x11) ;;
+        *) continue ;;
+    esac
+    [[ "$(loginctl show-session "$sid" -p Remote --value 2>/dev/null)" == no ]] || continue
+    name="$(loginctl show-session "$sid" -p Name --value 2>/dev/null)"
+    uid="$(loginctl show-session "$sid" -p User --value 2>/dev/null)"
+    [[ -n "$name" && -n "$uid" && -S "/run/user/$uid/bus" ]] || continue
+    if runuser -u "$name" -- env \
+        XDG_RUNTIME_DIR="/run/user/$uid" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+        notify-send --app-name="Kinoite" --icon=system-software-update "$title" "$body" 2>/dev/null; then
+        sent=1
+    fi
+done < <(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}')
+
+if ((sent)); then
+    printf '%s\n' "$staged" >"$state_file"
+fi
+exit 0
