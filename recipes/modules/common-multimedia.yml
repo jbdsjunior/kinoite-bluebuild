@@ -19,3 +19,7 @@ modules:
 
         # Image Format Codecs (HEIF/AVIF)
         - libheif-freeworld
+
+        # Hardware Video Acceleration & GPU Compute (AMD Radeon / Mesa)
+        - mesa-libOpenCL
+        - mesa-va-drivers-freeworld

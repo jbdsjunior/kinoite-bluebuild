@@ -33,7 +33,7 @@
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone, manutenção, recuperação e ruído conhecido de log em português do Brasil.
 - `LICENSE` declara a licença Apache 2.0 do projeto.
 - `.gitignore` exclui artefatos locais e temporários mantendo regras, documentação e chaves públicas rastreados.
-- `.aiignore` espelha a seção de agente do `.gitignore` para indexadores de IA (acrescenta `LICENSE`, `*.der`, `.git/`); não substitui o `.gitignore`.
+- `.aiignore` espelha a seção de agente do `.gitignore` para indexadores de IA (acrescenta `LICENSE`, `*.der`, `.git/` e os arquivos de contexto frio de CI/auditoria/instalação); não substitui o `.gitignore`. O symlink rastreado `.ignore` aponta para `.aiignore`, expondo o mesmo contrato às ferramentas que leem `.ignore` (ripgrep).
 - `.gitattributes` padroniza finais de linha LF para arquivos de texto e preserva binários `.der`.
 
 ## Receitas BlueBuild
@@ -46,8 +46,7 @@
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da imagem base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`) via módulo `dnf` com `auto-remove: true`.
 - `recipes/modules/common-core.yml`: instala localização essencial (`langpacks-pt_BR`).
-- `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (com `cleanup: true`) e instala a pilha multimídia completa e codecs proprietários (`ffmpeg`, `libheif-freeworld`, GStreamer plugins extras, freeworld e ugly).
-- `recipes/modules/common-drivers.yml`: habilita `rpmfusion` (com `cleanup: true`) e instala aceleração gráfica/computacional AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
+- `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (uma única vez, com `cleanup: true`) e instala a pilha multimídia completa, codecs proprietários (`ffmpeg`, `libheif-freeworld`, GStreamer plugins extras, freeworld e ugly) e a aceleração gráfica/computacional AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `libvirt-nss`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (com `cleanup: true`) e instala ferramentas CLI, monitoramento, containers, sync, credenciais e rede (`lm_sensors`, `topgrade`, `starship`, `fastfetch`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`).
 - `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` via akmods (`MULTILIB=0`), aplica os arquivos de `files/nvidia/` (ordem `akmods` → `files` é estrutural: o TOML de kargs do repositório sobrescreve o gerado, removendo `nvidia-drm.modeset=1`), habilita `nvidia-persistenced.service`, `nvidia-power-limit.service`, `nvidia-power-limit-resume.service`, `nvidia-cdi-refresh.service` e `nvidia-cdi-refresh.path` (geração explícita da spec CDI NVIDIA, sem depender só do preset do akmods) e mascara `nvidia-powerd.service`.

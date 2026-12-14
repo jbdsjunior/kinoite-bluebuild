@@ -12,6 +12,5 @@ modules:
   # System UI Typography (RPM)
   - type: dnf
     install:
-      allow-erasing: true
       packages:
         - rsms-inter-vf-fonts
