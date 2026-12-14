@@ -16,7 +16,7 @@
 
 - `recipes/` reúne os manifestos principais (`recipe-*.yml`) e `recipes/modules/` reúne os módulos compartilhados (`common-*.yml`, exceto `cuda-nvidia.yml`, exclusivo do flavor `kinoite-cuda`).
 - `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
-- Decisão (KIN-07): manter `files/base/` como domínio catch-all por destino (não por função), misturando sysctl, systemd, sudoers, tmpfiles, udev e TPM (`kinoite-setup-tpm`) sob o mesmo overlay; reavaliar se `files/base/` passar de 40 arquivos (hoje 22) ou se um novo domínio emergir dessas funções.
+- Decisão (KIN-07): manter `files/base/` como domínio catch-all por destino (não por função), misturando sysctl, systemd, sudoers, tmpfiles, udev, TPM (`kinoite-setup-tpm`) e helpers de bootc (`kinoite-check-kargs`, `kinoite-update-notify`) sob o mesmo overlay; reavaliar se `files/base/` passar de 40 arquivos (hoje 24) ou se um novo domínio emergir dessas funções.
 - `files/desktop/` contém as configurações de ambiente desktop KDE Plasma, fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `files/rclone/` contém as definições de montagem automática em nuvem via Rclone.
@@ -98,6 +98,7 @@
 - `files/desktop/usr/lib/systemd/user/flatpak-user-update.timer`: dispara atualização de Flatpaks de usuário após 12m do login e a cada 6h (`ConditionUser=!@system`, sem `Persistent=true` para o atraso pós-login valer também após logout).
 - `files/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf` e `files/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para impedir que o greeter `plasmalogin` (sem faixas `subuid`/`subgid`) execute Podman rootless e gere erros no journal a cada login.
 - `files/base/usr/bin/kinoite-setup-tpm`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
+- `files/base/usr/bin/kinoite-check-kargs`: compara os kargs de `/usr/lib/bootc/kargs.d/*.toml` com `rpm-ostree kargs`, lista os ausentes e imprime o comando `rpm-ostree kargs --append=...` para aplicá-los; essencial no `kinoite-cuda` após `bootc switch`/rebase para preservar o isolamento headless.
 
 ## Desktop KDE, Navegadores e Terminal
 
@@ -111,7 +112,7 @@
 - `files/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda.
 - `files/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado diretamente por `50-shell-prompt.sh` quando o usuário não tiver configuração própria.
 - `files/shell/etc/profile.d/50-shell-prompt.sh`: inicializa Starship (`/usr/share/starship/starship.toml`) e exibe Fastfetch (`/usr/share/fastfetch/config.jsonc`) uma única vez por sessão gráfica (marcador `$XDG_RUNTIME_DIR/kinoite-fastfetch-shown`, apagado no logout) fora de terminais embutidos de IDE, sem copiar arquivos para `$HOME`.
-- `files/shell/etc/profile.d/60-shell-aliases.sh`: define aliases de terminal, proteção interativa (`cp -i`, `mv -i`, `rm -i`), wrapper `_kinoite_topgrade` (priorizando sempre `/usr/share/topgrade/topgrade.toml`) e atalhos de diagnóstico/manutenção (incluindo `gpu-status` e `gpu-watch`).
+- `files/shell/etc/profile.d/60-shell-aliases.sh`: define aliases de terminal, proteção interativa (`cp -i`, `mv -i`, `rm -i`), wrapper `_kinoite_topgrade` (priorizando sempre `/usr/share/topgrade/topgrade.toml`) e atalhos de diagnóstico/manutenção (incluindo `check-kargs`, `gpu-status` e `gpu-watch`).
 - `files/shell/usr/share/topgrade/topgrade.toml`: desabilita passos conflitantes (`toolbx`, `tailscale`), usa `bootc = true` (`rpm_ostree = false`, sem senha via `60-bootc-nopasswd`) e execução não interativa (`assume_yes`, `cleanup`, `auto_retry`) no Topgrade, passado sempre via `--config` por `60-shell-aliases.sh`.
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem

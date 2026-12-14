@@ -1,0 +1,74 @@
+#!/usr/bin/bash
+# kinoite-check-kargs: compare the image's /usr/lib/bootc/kargs.d with the
+# kernel arguments rpm-ostree will use on the next boot.
+#
+# bootc does not always apply kargs.d to systems that arrived through
+# `bootc switch` from an upstream image. On kinoite-cuda the NVIDIA headless
+# isolation depends on those arguments, so check after switching.
+#
+# Exit 0 when every karg is present, 1 when some are missing, 2 on errors.
+
+set -euo pipefail
+
+if ! command -v rpm-ostree >/dev/null 2>&1; then
+    echo "kinoite-check-kargs: rpm-ostree not found; run this on the booted host." >&2
+    exit 2
+fi
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "kinoite-check-kargs: python3 not found." >&2
+    exit 2
+fi
+
+exec python3 -I - <<'PY'
+import glob
+import platform
+import shlex
+import subprocess
+import sys
+import tomllib
+
+KARGS_GLOB = "/usr/lib/bootc/kargs.d/*.toml"
+
+
+def desired_kargs():
+    wanted = []
+    for path in sorted(glob.glob(KARGS_GLOB)):
+        with open(path, "rb") as handle:
+            config = tomllib.load(handle)
+        architectures = config.get("match-architectures")
+        if architectures and platform.machine() not in architectures:
+            continue
+        wanted.extend(config.get("kargs", []))
+    return list(dict.fromkeys(wanted))
+
+
+result = subprocess.run(
+    ["rpm-ostree", "kargs"], capture_output=True, text=True, check=False
+)
+if result.returncode != 0:
+    print(
+        "kinoite-check-kargs: could not read rpm-ostree kargs: "
+        f"{result.stderr.strip() or 'unknown error'}",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+current = set(result.stdout.split())
+wanted = desired_kargs()
+missing = [karg for karg in wanted if karg not in current]
+
+if not wanted:
+    print("[OK] No image kargs.d entries apply to this architecture.")
+    sys.exit(0)
+if not missing:
+    print(f"[OK] All {len(wanted)} image kargs are present in rpm-ostree kargs.")
+    sys.exit(0)
+
+print("[FAIL] Kernel arguments from /usr/lib/bootc/kargs.d are missing:", file=sys.stderr)
+for karg in missing:
+    print(f"  {karg}", file=sys.stderr)
+append = " ".join(f"--append={shlex.quote(karg)}" for karg in missing)
+print("\nApply them and reboot:", file=sys.stderr)
+print(f"  sudo rpm-ostree kargs {append}", file=sys.stderr)
+sys.exit(1)
+PY

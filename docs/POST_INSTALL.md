@@ -33,6 +33,9 @@ sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-cuda:
 
 Após a Etapa 2, reinicie e confirme com `sudo bootc status` (deployment em modo assinado). Não adie a Etapa 2: o timer de updates já está ativo na imagem (primeiro ciclo ~15 min após o boot), embora a política embarcada já exija assinatura para este repositório.
 
+> [!TIP]
+> **Confira os kernel args após o switch:** o `bootc switch` nem sempre aplica `/usr/lib/bootc/kargs.d` de imediato. Rode `check-kargs` (ou `kinoite-check-kargs`); se faltar algum, o próprio comando imprime o `sudo rpm-ostree kargs --append=...` e reinicie. No `kinoite-cuda` isso é obrigatório para manter `nouveau` e `nvidia-drm` bloqueados e preservar o isolamento headless da RTX 3080 Ti.
+
 ### 1.1 Inscrição e Permanência da Chave MOK (`kinoite-cuda` com Secure Boot)
 
 Ao utilizar a imagem CUDA (`kinoite-cuda`) em placas-mãe com **UEFI Secure Boot ativo**, os módulos do driver proprietário NVIDIA (`nvidia.ko`, `nvidia-uvm.ko`) exigem a inscrição do certificado Machine Owner Key (MOK) do build. Confira antes com `mokutil --sb-state`: o Secure Boot precisa estar **habilitado** no firmware — com ele desligado, o enrollment é inútil (habilite o Secure Boot ou siga sem ele, caso em que os módulos carregam sem assinatura). Sem o MOK inscrito, `nvidia.ko` falha ao carregar e a geração do CDI (`nvidia-cdi-refresh`) também — sintoma visível em `journalctl -u nvidia-cdi-refresh`:
@@ -90,7 +93,7 @@ sudo kinoite-setup-tpm --no-pin
 
 Atalhos disponíveis no terminal (`files/shell/etc/profile.d/60-shell-aliases.sh`, lista completa no arquivo):
 - **Manutenção:** `update` / `update-all` / `topgrade` (Topgrade com `/usr/share/topgrade/topgrade.toml`), `sysup` (`sudo bootc upgrade`), `rollback` (`sudo bootc rollback` — pede senha; fora do NOPASSWD), `reload-profile`.
-- **Bootc/ostree:** `pending-updates` / `status-bootc` (`sudo bootc status`, sem senha via sudoers; mostra deployment staged aguardando reboot), `status-bootc-update` (timer), `kargs` / `kargs-edit` (alteração exige reboot), `config-diff`, `status-ostree`.
+- **Bootc/ostree:** `check-kargs` (`kinoite-check-kargs`; compara `/usr/lib/bootc/kargs.d` com `rpm-ostree kargs` e imprime o comando de correção), `pending-updates` / `status-bootc` (`sudo bootc status`, sem senha via sudoers; mostra deployment staged aguardando reboot), `status-bootc-update` (timer), `kargs` / `kargs-edit` (alteração exige reboot), `config-diff`, `status-ostree`.
 - **Diagnóstico:** `status-fw`, `status-dns`, `status-tailscale`, `status-flatpak-system`, `status-flatpak-user`, `status-rclone` / `logs-rclone` / `restart-rclone`.
 - **Containers:** `podman-ps`, `podman-cleanup`, `distrobox-list`.
 - **GPU (só `kinoite-cuda`):** `gpu-status`, `gpu-watch`.
