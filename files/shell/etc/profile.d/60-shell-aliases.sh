@@ -57,7 +57,7 @@ alias kargs-edit='sudo rpm-ostree kargs --editor'
 alias config-diff='sudo ostree admin config-diff'
 alias status-ostree='rpm-ostree status'
 alias status-bootc='sudo bootc status'
-alias pending-updates='bootc status'
+alias pending-updates='sudo bootc status'
 
 alias status-fw='systemctl status firewalld'
 alias status-dns='systemctl status systemd-resolved'

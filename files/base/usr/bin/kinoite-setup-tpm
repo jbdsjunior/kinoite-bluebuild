@@ -198,8 +198,10 @@ if [ -n "$LUKS_UUID" ] && [ -f /etc/crypttab ]; then
             fi
             echo "[OK] Appended tpm2-device=auto to /etc/crypttab entry."
         else
-            echo "[WARN] No /etc/crypttab entry found for LUKS UUID $LUKS_UUID; skipping crypttab update. TPM2 unlock then depends on the rd.luks.* kernel args / systemd-cryptsetup generator from the installer — confirm unlock after reboot." >&2
+            echo "[OK] /etc/crypttab entry for UUID $LUKS_UUID already configures tpm2-device=auto."
         fi
+    else
+        echo "[WARN] No /etc/crypttab entry found for LUKS UUID $LUKS_UUID; skipping crypttab update. TPM2 unlock then depends on the rd.luks.* kernel args / systemd-cryptsetup generator from the installer — confirm unlock after reboot." >&2
     fi
 fi
 
