@@ -25,7 +25,7 @@ jobs:
           - "kinoite-cuda"
     steps:
       - name: Delete old package versions
-        uses: actions/delete-package-versions@4dbb860504f6d0cde296a192842138c03915746a # main (upstream has no newer tag; SHA-pinned)
+        uses: actions/delete-package-versions@4dbb860504f6d0cde296a192842138c03915746a # main post-v5.0.0 (no newer tag; SHA-pinned)
         with:
           package-name: ${{ matrix.package }}
           package-type: "container"
@@ -41,7 +41,7 @@ jobs:
       actions: write
     steps:
       - name: Delete workflow runs
-        uses: Mattraks/delete-workflow-runs@b3018382ca039b53d238908238bd35d1fb14f8ee # v2.1.0
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721 # v2.1.1
         with:
           token: ${{ github.token }}
           repository: ${{ github.repository }}

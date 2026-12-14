@@ -88,13 +88,8 @@ jobs:
             exit 1
           fi
 
-      - name: Free runner disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
-          df -h /
-
       - name: Build Custom ${{ matrix.flavor }} Image
-        uses: blue-build/github-action@fb86c457fd3d0e13d5e9c1875c6305cf28b09234 # v1
+        uses: blue-build/github-action@141f3f31c0f717d697be0bde0ae1660400ffd8e7 # v1.14.2
         with:
           recipe: ${{ matrix.recipe }}
           cosign_private_key: ${{ secrets.SIGNING_SECRET }}
@@ -102,6 +97,8 @@ jobs:
           registry_namespace: ${{ steps.repo.outputs.owner }}
           # Required by blue-build/github-action action.yml schema (0 when not a PR event)
           pr_event_number: ${{ github.event.number || 0 }}
+          # Built-in runner disk cleanup (replaces the old manual rm -rf step)
+          maximize_build_space: true
           use_cache: ${{ inputs.use_cache }}
           retry_push_count: 3
           # Pinned CLI release — SINGLE SOURCE OF TRUTH for the BlueBuild CLI

@@ -84,8 +84,8 @@ jobs:
           set -euo pipefail
 
           TARGETS=(
-            "amd:recipes/recipe-amd.yml:kinoite-amd"
-            "cuda:recipes/recipe-cuda.yml:kinoite-cuda"
+            "amd:recipes/recipe-amd.yml"
+            "cuda:recipes/recipe-cuda.yml"
           )
 
           declare -A UPSTREAM_CACHE=()
@@ -103,12 +103,13 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           for entry in "${TARGETS[@]}"; do
-            IFS=: read -r flavor recipe image <<<"$entry"
+            IFS=: read -r flavor recipe <<<"$entry"
 
             BASE_IMAGE="$(yq -r '.["base-image"] // ""' "$recipe")"
             IMAGE_VERSION="$(yq -r '.["image-version"] // ""' "$recipe")"
-            if [[ -z "$BASE_IMAGE" || -z "$IMAGE_VERSION" ]]; then
-              echo "ERROR: could not read base-image/image-version from $recipe" >&2
+            image="$(yq -r '.name // ""' "$recipe")"
+            if [[ -z "$BASE_IMAGE" || -z "$IMAGE_VERSION" || -z "$image" ]]; then
+              echo "ERROR: could not read name/base-image/image-version from $recipe" >&2
               exit 1
             fi
             BASE_REF="${BASE_IMAGE}:${IMAGE_VERSION}"
