@@ -5,8 +5,9 @@
 # .gitignore/.aiignore), so a fresh clone has no auditor. This script is the
 # stable, always-present command:
 #
-#   ./scripts/validate.sh            # full audit (delegated when available)
-#   ./scripts/validate.sh --summary  # only [FAIL]/[WARN], per-section counts
+#   ./scripts/validate.sh            # summary (default: only [FAIL]/[WARN])
+#   ./scripts/validate.sh --summary  # explicit summary (same as default)
+#   ./scripts/validate.sh --verbose  # full audit (or VALIDATE_VERBOSE=1)
 #
 # Behaviour:
 #   1. If the local validator (.agents/skills/kinoite-audit-clean/scripts/
@@ -30,6 +31,22 @@ cd "$ROOT_DIR"
 
 LOCAL_AUDIT="$ROOT_DIR/.agents/skills/kinoite-audit-clean/scripts/audit-repo-and-host.sh"
 
+# Default is summary (token-efficient); full output only on request:
+#   VALIDATE_VERBOSE=1 ./scripts/validate.sh   or   ./scripts/validate.sh --verbose
+VALIDATE_VERBOSE="${VALIDATE_VERBOSE:-0}"
+if [[ $# -eq 0 && "$VALIDATE_VERBOSE" != "1" ]]; then
+    set -- --summary
+elif [[ $# -eq 1 && "$1" == "--verbose" ]]; then
+    VALIDATE_VERBOSE=1
+    set --
+elif [[ $# -eq 1 && "$1" == "--summary" ]]; then
+    :
+elif [[ $# -gt 0 ]]; then
+    echo "error: unknown argument(s): $* (only --summary/--verbose are supported)" >&2
+    echo "usage: $0 [--summary|--verbose]" >&2
+    exit 2
+fi
+
 if [[ -x "$LOCAL_AUDIT" ]]; then
     exec "$LOCAL_AUDIT" "$@"
 fi
@@ -37,10 +54,6 @@ fi
 SUMMARY_MODE=0
 if [[ $# -eq 1 && "$1" == "--summary" ]]; then
     SUMMARY_MODE=1
-elif [[ $# -gt 0 ]]; then
-    echo "error: unknown argument(s): $* (only --summary is supported)" >&2
-    echo "usage: $0 [--summary]" >&2
-    exit 2
 fi
 
 FAILURES=0
