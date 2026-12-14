@@ -126,7 +126,7 @@ auditor, so sections [1/5]-[3/5] are byte-for-byte the same code in both
 modes. The local auditor adds [4/5] read-only host baseline inspection and
 [5/5] unit-reference checks, which need the booted host view.
 
-For a token-efficient routine check, add `--summary` (only `[FAIL]`/`[WARN]` lines, per-section counts and the final verdict; exit code preserved) — use the full output when investigating a failure.
+For a token-efficient routine check, add `--summary` (only `[FAIL]`/`[WARN]` lines plus the uncounted `[TOOL-STATUS]` recap, per-section counts and the final verdict; exit code preserved) — use the full output when investigating a failure.
 
 It checks, without building an image: shell syntax and executable bits;
 YAML/JSON/JSONC/TOML/XML syntax; `bluebuild validate` on both recipes;

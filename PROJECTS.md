@@ -16,6 +16,7 @@
 
 - `recipes/` reúne os manifestos principais (`recipe-*.yml`) e `recipes/modules/` reúne os módulos compartilhados (`common-*.yml`, exceto `cuda-nvidia.yml`, exclusivo do flavor `kinoite-cuda`).
 - `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
+- Decisão (KIN-07): manter `files/base/` como domínio catch-all por destino (não por função), misturando sysctl, systemd, sudoers, tmpfiles, udev e TPM (`kinoite-setup-tpm`) sob o mesmo overlay; reavaliar se `files/base/` passar de 40 arquivos (hoje 22) ou se um novo domínio emergir dessas funções.
 - `files/desktop/` contém as configurações de ambiente desktop KDE Plasma, fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `files/rclone/` contém as definições de montagem automática em nuvem via Rclone.

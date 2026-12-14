@@ -381,13 +381,17 @@ fi
 
 # Mandatory/optional tool summary: printed by both callers right before the
 # verdict so `--summary` reports missing prerequisites consistently.
+# These recap lines use [TOOL-STATUS], not [FAIL]/[WARN]: the per-tool
+# failures/warnings were already counted (and printed) in their section, so
+# counting the recap again would double the total and misattribute it to the
+# last section executed. `audit_summary_run` prints them but never counts them.
 audit_tool_status() {
     if [[ -n "$MANDATORY_MISSING" ]]; then
-        echo "[FAIL] Mandatory tools missing (validation incomplete; above checks failed):$MANDATORY_MISSING"
-        echo "[FAIL] Install the mandatory tools listed above (see README.md 'Local validation') and re-run."
+        echo "[TOOL-STATUS] Mandatory tools missing (validation incomplete; above checks failed):$MANDATORY_MISSING"
+        echo "[TOOL-STATUS] Install the mandatory tools listed above (see README.md 'Local validation') and re-run."
     fi
     if [[ -n "$OPTIONAL_MISSING" ]]; then
-        echo "[WARN] Optional checks skipped (tool unavailable, not a failure):$OPTIONAL_MISSING"
+        echo "[TOOL-STATUS] Optional checks skipped (tool unavailable, not a failure):$OPTIONAL_MISSING"
     fi
 }
 
@@ -401,8 +405,10 @@ audit_verdict() {
 }
 
 # --summary support, shared by both callers: re-run the given entry point with
-# stdout+stderr buffered, then print only [FAIL]/[WARN] lines, per-section
-# counts and the final verdict. The volatile "[HOST] Cmdline:" line is
+# stdout+stderr buffered, then print only [FAIL]/[WARN] lines (plus the
+# uncounted [TOOL-STATUS] recap), per-section counts and the final verdict.
+# Totals therefore match both the full-mode verdict and a [FAIL]/[WARN] line
+# count of the full output. The volatile "[HOST] Cmdline:" line is
 # suppressed and the buffered run's exit code is preserved.
 audit_summary_run() {
     local self="$1"
@@ -420,6 +426,8 @@ audit_summary_run() {
             seen[sec] = 1
             next
         }
+        /^\[TOOL-STATUS\]/ { print; next }
+        /^\[FAIL\] Mandatory tools missing|^\[FAIL\] Install the mandatory tools|^\[WARN\] Optional checks skipped/ { print; next }
         /^\[FAIL\]/ { print; fail[sec]++; total_fail++; next }
         /^\[WARN\]/ { print; warn[sec]++; total_warn++; next }
         /^=== Audit / { verdict = $0 }
