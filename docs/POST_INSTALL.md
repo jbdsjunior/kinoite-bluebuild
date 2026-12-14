@@ -31,7 +31,7 @@ sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-amd:l
 sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-cuda:latest
 ```
 
-Após a Etapa 2, reinicie e confirme com `bootc status` (deployment em modo assinado). Não adie a Etapa 2: o timer de updates já está ativo na imagem (primeiro ciclo ~15 min após o boot), embora a política embarcada já exija assinatura para este repositório.
+Após a Etapa 2, reinicie e confirme com `sudo bootc status` (deployment em modo assinado). Não adie a Etapa 2: o timer de updates já está ativo na imagem (primeiro ciclo ~15 min após o boot), embora a política embarcada já exija assinatura para este repositório.
 
 ### 1.1 Inscrição e Permanência da Chave MOK (`kinoite-cuda` com Secure Boot)
 
@@ -90,7 +90,7 @@ sudo kinoite-setup-tpm --no-pin
 
 Atalhos disponíveis no terminal (`files/shell/etc/profile.d/60-shell-aliases.sh`, lista completa no arquivo):
 - **Manutenção:** `update` / `update-all` / `topgrade` (Topgrade com `/usr/share/topgrade/topgrade.toml`), `sysup` (`sudo bootc upgrade`), `rollback` (`sudo bootc rollback` — pede senha; fora do NOPASSWD), `reload-profile`.
-- **Bootc/ostree:** `pending-updates` / `status-bootc` (`bootc status`; mostra deployment staged aguardando reboot), `status-bootc-update` (timer), `kargs` / `kargs-edit` (alteração exige reboot), `config-diff`, `status-ostree`.
+- **Bootc/ostree:** `pending-updates` / `status-bootc` (`sudo bootc status`, sem senha via sudoers; mostra deployment staged aguardando reboot), `status-bootc-update` (timer), `kargs` / `kargs-edit` (alteração exige reboot), `config-diff`, `status-ostree`.
 - **Diagnóstico:** `status-fw`, `status-dns`, `status-tailscale`, `status-flatpak-system`, `status-flatpak-user`, `status-rclone` / `logs-rclone` / `restart-rclone`.
 - **Containers:** `podman-ps`, `podman-cleanup`, `distrobox-list`.
 - **GPU (só `kinoite-cuda`):** `gpu-status`, `gpu-watch`.
@@ -214,6 +214,7 @@ A imagem não depende de endereços PCI estáticos: permissões DRM são resolvi
   - `Power Supply Idle Control` = **`Typical Current Idle`** (*Advanced → AMD CBS → CPU Common Options*), evitando quedas de tensão em estados C6 de baixa corrente no Linux sem penalizar o *single-core boost*. Caso utilize PBO / Curve Optimizer, evite *offsets* negativos agressivos nos núcleos principais.
   - `Above 4G Decoding` = **`Enabled`** e `Re-Size BAR Support` = **`Auto`/`Enabled`**, garantindo abertura BAR1 completa de 16 GiB na RTX 3080 Ti.
   - `Global C-state Control` = **`Enabled`**, `CPPC` = **`Enabled`** e `CPPC Preferred Cores` = **`Enabled`**, permitindo o escalonamento fino via `amd-pstate-epp`.
+  - **Verificação no host:** `cat /proc/driver/nvidia/params | grep EnableResizableBar` deve retornar `1`; `cat /sys/devices/system/cpu/cpufreq/policy0/scaling_driver` deve retornar `amd-pstate-epp`. Sem `CPPC` na UEFI o kernel registra `amd_pstate: the _CPC object is not present` e não cria políticas de frequência (nenhum diretório `cpufreq/policy*`), deixando o CPU sem governador gerenciável.
 - **Limite de Potência NVIDIA (`nvidia-power-limit.service` + `nvidia-power-limit-resume.service`):** aplica automaticamente `200 W` (`nvidia-smi -pl 200`) no boot e reaplica após o retorno de suspensão/hibernação. Para verificar ou sobrescrever localmente:
   ```bash
   nvidia-smi -q -d POWER | grep -E "Power Limit|Default Power Limit"

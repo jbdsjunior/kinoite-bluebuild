@@ -85,7 +85,7 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 | [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) | Operational post-install guide (TPM 2.0, Rclone FUSE, maintenance, recovery, default behaviors) |
 | [`SECURITY.md`](SECURITY.md) | Cosign signature verification policy, workflow permissions and vulnerability reporting |
 | [`cosign.pub`](cosign.pub) | Public Cosign verification key (the signing key lives in `SIGNING_SECRET`) |
-| [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-cuda.yml`, `modules/*.yml` — 11 modules) |
+| [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-cuda.yml`, `modules/*.yml` — 10 modules) |
 | [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security) and `kinoite-setup-tpm` |
 | [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma KWin placement, fonts, Konsole, Flatpak timers) |
 | [`files/shell/`](files/shell/) | Shell & CLI overlays (`profile.d` prompt/aliases, Starship, Fastfetch, Topgrade) |
@@ -96,12 +96,12 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 | [`files/nvidia/`](files/nvidia/) | CUDA-flavor NVIDIA overlays (MOK certificate, headless compute isolation guards, and CUDA NoCOW cache) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
 | [`scripts/`](scripts/) | Tracked local validation entry point ([`validate.sh`](scripts/validate.sh)) and the shared check module ([`lib/audit-checks.sh`](scripts/lib/audit-checks.sh)) |
-| [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 1h) and registry cleanup |
+| [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 6h) and registry cleanup |
 
 ## Builds
 
 Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
-or `cuda`) or are dispatched by `check-updates.yml`. Every hour the check
+or `cuda`) or are dispatched by `check-updates.yml`. Every 6 hours the check
 compares the base image name/digest labels published to GHCR against the
 current upstream tag resolution, forces a rebuild when the published image
 is older than 14 days, and holds the `cuda` flavor until the akmods kernel
