@@ -104,7 +104,11 @@ jobs:
           pr_event_number: ${{ github.event.number || 0 }}
           use_cache: ${{ inputs.use_cache }}
           retry_push_count: 3
-          # Pinned CLI release: Dependabot does not cover this input; bump manually with action updates.
+          # Pinned CLI release — SINGLE SOURCE OF TRUTH for the BlueBuild CLI
+          # version: Dependabot does not cover this input, so bump it here
+          # manually with action updates. README.md derives the installer
+          # image tag from this value (never hard-code it there); the local
+          # audit script fails on drift between the two.
           cli_version: v0.9.42
           # Verify the BlueBuild CLI/modules installer images via SLSA/cosign before building.
           verify_install: true

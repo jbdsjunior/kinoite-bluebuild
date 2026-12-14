@@ -1,5 +1,9 @@
 # Secrets, credentials, and signing material
 cosign.key
+# Local Cosign artifacts (signatures/bundles generated on this machine;
+# regenerable — the tracked public key above/below is cosign.pub)
+*.sig
+*.bundle
 *.pem
 *.key
 *.p12
@@ -27,6 +31,7 @@ auth.json
 
 # Local environment and override files
 .env
+.envrc
 .env.*
 !.env.example
 *.env.local
@@ -37,7 +42,14 @@ auth.json
 /Containerfile
 # Local BlueBuild archive outputs (bluebuild build --archive)
 /*.tar
+/*.tar.gz
+/*.tgz
 *.ociarchive
+# Local VM/image test outputs (regenerable; add an explicit negation if a
+# public test image ever needs tracking, like the akmods .der above)
+*.qcow2
+*.img
+*.raw
 
 # Local development/runtime artifacts
 *.log
@@ -50,9 +62,12 @@ auth.json
 *.swp
 *.swo
 
-# Python bytecode from local validation
+# Python bytecode and tooling caches from local validation
 __pycache__/
 *.pyc
+.pytest_cache/
+.mypy_cache/
+.venv/
 
 # IDE and OS metadata
 .vscode/

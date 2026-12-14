@@ -107,13 +107,59 @@ holds the `cuda` flavor until the akmods kernel (`ostree.linux`) matches the
 base kernel. Validation is local-only by policy: no workflow validates on
 push/PR.
 
-Local validation (requires the BlueBuild CLI, e.g. extracted from
-`ghcr.io/blue-build/cli:v0.9.42-installer`):
+### Local validation
+
+Validation is local-only by policy (no CI workflow validates on push/PR).
+Run the full local audit script — the operational source of truth, kept
+local-only under `.agents/skills/kinoite-audit-clean/scripts/`:
 
 ```bash
+./.agents/skills/kinoite-audit-clean/scripts/audit-repo-and-host.sh
+```
+
+It checks, without building an image: shell syntax and executable bits;
+YAML/JSON/JSONC/TOML/XML syntax; `bluebuild validate` on both recipes;
+existence of every `from-file` module reference in the recipes and of
+every `files/<source>/` directory used by `type: files` modules (plus
+`dnf` repo files resolved by basename under `files/`); cross-domain
+target-path collisions between the `files/` overlays; byte-identity of
+the five `podman*.d/60-greeter-guard.conf` guards; the NVIDIA kargs
+asserts (exactly one `kargs =` key and no `nvidia-drm.modeset` in
+`00-bluebuild-nvidia-kargs.toml`); `systemd-analyze verify` on shipped
+units; and 100% coverage of tracked files in `PROJECTS.md`. Host
+inspection is read-only and degrades to a warning when `/run/host` is
+absent (e.g. in a container).
+
+Prerequisites:
+
+- **Mandatory** (absence fails loudly with exit != 0 and an explicit
+  `[FAIL] Mandatory tool missing: ...` — never a silent skip): `git`,
+  `python3` with PyYAML, `systemd-analyze`, and the BlueBuild CLI.
+- **Optional** (absence is a `[WARN]` at the end, not a failure):
+  `udevadm`, `visudo`.
+
+The BlueBuild CLI version has a single source of truth: `cli_version`
+in [`.github/workflows/build.yml`](.github/workflows/build.yml)
+(Dependabot does not cover that input; bump it there). Derive the
+installer image tag from it instead of hard-coding a version — e.g.
+to run `bluebuild validate` standalone:
+
+```bash
+CLI_VERSION="$(sed -nE 's/^[[:space:]]*cli_version:[[:space:]]*//p' .github/workflows/build.yml | head -n 1)"
+docker create --name bluebuild-installer "ghcr.io/blue-build/cli:${CLI_VERSION}-installer"
+docker cp bluebuild-installer:/out/bluebuild /usr/local/bin/bluebuild
+docker rm bluebuild-installer
 bluebuild validate recipes/recipe-amd.yml
 bluebuild validate recipes/recipe-cuda.yml
 ```
+
+(The audit script runs `bluebuild validate` itself and fails on any
+drift between `build.yml` and a hard-coded installer tag in this file.)
+
+What local validation does **not** cover: a real image build (module
+execution, RPM transaction resolution/downloads, akmods and initramfs
+generation, chunking, signing and publishing) and runtime behaviour on
+a booted host. `bluebuild validate` checks the recipe schema only.
 
 Major-version upgrade (e.g. Fedora 45 → 46): bump `image-version` in both
 recipes, wait for the matching `main-46` akmods image, dispatch a build, then

@@ -46,12 +46,17 @@ jobs:
           sparse-checkout-cone-mode: true
           persist-credentials: false
 
-      - name: Ensure skopeo is installed
+      - name: Ensure skopeo, yq and jq are installed
         run: |
           set -euo pipefail
-          if ! command -v skopeo >/dev/null 2>&1; then
+          # Explicit installs: do not assume runner-preinstalled yq/jq.
+          missing=()
+          command -v skopeo >/dev/null 2>&1 || missing+=(skopeo)
+          command -v yq >/dev/null 2>&1 || missing+=(yq)
+          command -v jq >/dev/null 2>&1 || missing+=(jq)
+          if (( ${#missing[@]} )); then
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends skopeo
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
           fi
 
       - name: Compare upstream bases with published images
