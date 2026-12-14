@@ -32,6 +32,20 @@ modules:
         # Avoid ~7.7s synchronous network wait during desktop boot
         - NetworkManager-wait-online.service
 
+        # Fedora preset units that are inert on this AMD/ostree desktop:
+        # Intel-only laptop daemons, guest agents on bare metal, legacy
+        # rasdaemon/md substitutes with no matching hardware or arrays, and
+        # dnf-makecache (impossible on ostree, already condition-skipped).
+        # Masking silences their boot-time condition checks; sssd is
+        # deliberately NOT masked (domain-auth use is the author's call).
+        - dnf-makecache.timer
+        - intel_lpmd.service
+        - thermald.service
+        - mcelog.service
+        - mdmonitor.service
+        - vboxservice.service
+        - vmtoolsd.service
+
     user:
       enabled:
         # User Flatpak update automation
