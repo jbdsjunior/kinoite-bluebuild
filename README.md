@@ -158,14 +158,83 @@ bluebuild validate recipes/recipe-cuda.yml
 (The audit script runs `bluebuild validate` itself and fails on any
 drift between `build.yml` and a hard-coded installer tag in this file.)
 
+#### Manual pin bump routine (no Dependabot coverage)
+
+Two pins are bumped manually; Dependabot covers only GitHub Actions
+(`.github/dependabot.yml`, weekly):
+
+- **BlueBuild CLI (`cli_version` in `build.yml`):** the repo owner
+  reviews it monthly and before any manual `workflow_dispatch` build.
+  Compare against the latest stable BlueBuild CLI release, bump only
+  that line, then run the local audit (`bluebuild validate` on both
+  recipes). The build itself re-verifies the installer via the existing
+  `verify_install: true` (SLSA/Cosign) — do not disable it to bump.
+- **Base image (`image-version` in both recipes):** no routine manual
+  bump within a major version. `check-updates.yml` (hourly) compares
+  the upstream base name/digest against the
+  `org.opencontainers.image.base.digest` label of the published GHCR
+  image and dispatches a rebuild on drift (or at 14 days of age; the
+  `cuda` flavor additionally waits for the akmods kernel gate). The
+  owner only watches failed/stuck `check-updates` runs (4h backoff
+  after a failed build) and acts on the major-version checklist below.
+
 What local validation does **not** cover: a real image build (module
 execution, RPM transaction resolution/downloads, akmods and initramfs
 generation, chunking, signing and publishing) and runtime behaviour on
 a booted host. `bluebuild validate` checks the recipe schema only.
 
-Major-version upgrade (e.g. Fedora 45 → 46): bump `image-version` in both
-recipes, wait for the matching `main-46` akmods image, dispatch a build, then
+### Fedora 45 → 46 migration checklist (KIN-02)
+
+**Review trigger:** Fedora 45 EOL is 2027-12-08 (see `SECURITY.md`).
+Marker for the temporal trigger is this section: **review by
+2027-06-11 (T-180d)** — the repo owner opens a migration issue then;
+no new automation is added by this checklist. Do not bump anything
+before that review unless the EOL date moves.
+
+**Snapshot of `45` touchpoints (2026-12-13, before this checklist):**
+`grep -E '\b45\b'` over tracked files = 14 lines in 8 files (5 of them
+literal `:45`). Functional points to change 45 → 46: `image-version`
+in both recipes (`recipes/recipe-amd.yml:7`, `recipes/recipe-cuda.yml:7`),
+the `kinoite:45` base references in `README.md:18-19`, and the stock
+rollback commands in `README.md:75` and `docs/POST_INSTALL.md:161`.
+Doc/comment mentions to update in the same pass: `README.md:10`,
+`README.md:26` (diagram label), `README.md:166` (old upgrade note,
+superseded by this section), `PROJECTS.md:38`, `PROJECTS.md:55`,
+`SECURITY.md:12`, and the comment in
+`files/base/usr/lib/sysctl.d/90-memory.conf:6`. False positive, do
+not touch: `timeout-minutes: 45` in `.github/workflows/build.yml:65`.
+
+**Assumptions to revalidate on F46 before switching:**
+
+- ROCm on RX 6600 XT: `HSA_OVERRIDE_GFX_VERSION=10.3.0`
+  (`gfx1032` → `gfx1030`) in `files/rocm/usr/lib/environment.d/60-rocm.conf`
+  and the CDI spec in `files/rocm/etc/cdi/amdgpu.yaml` — confirm the
+  override is still needed and still accepted.
+- Display stack: `simpledrm` + `kmscon` on `kinoite-amd`, and
+  `initcall_blacklist=simpledrm_platform_driver_init` on
+  `kinoite-cuda` (`00-bluebuild-nvidia-kargs.toml`) — confirm F46
+  still needs both sides of this split.
+- KWin script: `KWin.PlacementArea` in
+  `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`
+  — confirm the API still exists in the F46 Plasma version.
+
+**Procedure:** bump `image-version` in both recipes, wait for the
+matching `main-46` akmods image (the `cuda` flavor stays gated by
+`check-updates.yml` until kernels align), dispatch a build, then
 `bootc switch --enforce-container-sigpolicy` to the new major.
+
+**Post-switch regression checklist:**
+
+- [ ] Boot: both flavors boot; `kinoite-cuda` keeps NVIDIA headless
+      (no DRM render node on the RTX 3080 Ti).
+- [ ] GPU: AMD display/Wayland works; NVIDIA seen by `nvidia-smi`
+      for CUDA only.
+- [ ] CDI: ROCm container sees the AMD GPU (`/dev/kfd`, render node)
+      and the NVIDIA CDI spec regenerates
+      (`nvidia-cdi-refresh`).
+- [ ] Timers: `bootc-fetch-apply-updates.timer` and both Flatpak
+      update timers (`flatpak-system-update.timer`,
+      `flatpak-user-update.timer`) fire on schedule.
 
 Convention: `README.md`/`SECURITY.md` in English; `PROJECTS.md` and
 `docs/POST_INSTALL.md` in pt-BR; code/CI/assets in English.

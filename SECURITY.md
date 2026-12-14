@@ -35,6 +35,7 @@ To protect both user workstation privacy and project infrastructure integrity:
 
   `packages: write` is required exclusively to push signed images to GHCR and `actions: write` to dispatch/delete workflow runs. The Cosign private key is accessed securely via repository secret (`SIGNING_SECRET`).
 - **Public Key Only:** Only the public verification key (`cosign.pub`) is tracked in the repository. Signing keys remain secured within GitHub Actions Secrets (`SIGNING_SECRET`).
+- **External RPM Repositories:** Terra and Tailscale are consumed with `gpgcheck=1` (RPM signatures are enforced) but `repo_gpgcheck=0`, to avoid transient CDN failures on `repomd.xml.asc`. Residual risk: repository metadata itself is unsigned, so a compromised or replayed metadata stream could attempt a downgrade/replay of otherwise validly signed packages.
 
 ## Reporting a Vulnerability
 
