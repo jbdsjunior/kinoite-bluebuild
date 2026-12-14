@@ -243,3 +243,4 @@ Mensagens benignas que podem aparecer no `journalctl` e não indicam regressão 
 - **IBus** — `Two services allocated for the same bus name org.freedesktop.IBus`: conflito de ativação D-Bus entre serviços de sessão; inofensivo.
 - **`tailscaled`** — `PollNetMap: unexpected EOF` e `logtail: ... 429`: reconexão/limite transitório do control plane.
 - **Brave/Chromium** — `'--ozone-platform=wayland' is not compatible with Vulkan`: caso configure flags Wayland manualmente, o navegador faz fallback; o aviso é inofensivo.
+- **`KSplash`** — `dbus-:1.3-org.kde.KSplash@0.service: Failed with result 'exit-code'` uma vez por login (presente em todos os boots verificados); serviço transitório do splash screen do KDE — a sessão abre normalmente logo em seguida, sem relação com o projeto.
