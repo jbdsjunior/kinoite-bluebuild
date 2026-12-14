@@ -95,6 +95,7 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
 | [`files/nvidia/`](files/nvidia/) | CUDA-flavor NVIDIA overlays (MOK certificate, headless compute isolation guards, and CUDA NoCOW cache) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
+| [`scripts/`](scripts/) | Tracked local validation entry point ([`validate.sh`](scripts/validate.sh)) and the shared check module ([`lib/audit-checks.sh`](scripts/lib/audit-checks.sh)) |
 | [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 1h) and registry cleanup |
 
 ## Builds
@@ -102,25 +103,35 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
 or `cuda`) or are dispatched by `check-updates.yml`. Every hour the check
 compares the base image name/digest labels published to GHCR against the
-recipes, forces a rebuild when the published image is older than 14 days, and
-holds the `cuda` flavor until the akmods kernel (`ostree.linux`) matches the
-base kernel. Validation is local-only by policy: no workflow validates on
-push/PR.
+current upstream tag resolution, forces a rebuild when the published image
+is older than 14 days, and holds the `cuda` flavor until the akmods kernel
+(`ostree.linux`) matches the base kernel. Validation is local-only by
+policy: no workflow validates on push/PR.
 
 ### Local validation
 
 Validation is local-only by policy (no CI workflow validates on push/PR).
-Run the full local audit script — the operational source of truth, kept
-local-only under `.agents/skills/kinoite-audit-clean/scripts/`:
+The stable, tracked entry point is [`scripts/validate.sh`](scripts/validate.sh):
 
 ```bash
-./.agents/skills/kinoite-audit-clean/scripts/audit-repo-and-host.sh
+./scripts/validate.sh
 ```
 
-For a token-efficient routine check, add `--summary` (only `[FAIL]`/`[WARN]` lines, per-section counts and the final verdict; exit code preserved) — use the full output above when investigating a failure.
+It execs the local auditor (`.agents/skills/kinoite-audit-clean/scripts/audit-repo-and-host.sh`,
+kept local-only by `.gitignore`) when that file is present, passing the
+arguments through. On a clean clone it instead runs the tracked embedded
+audit, which shares the check module
+[`scripts/lib/audit-checks.sh`](scripts/lib/audit-checks.sh) with the local
+auditor, so sections [1/5]-[3/5] are byte-for-byte the same code in both
+modes. The local auditor adds [4/5] read-only host baseline inspection and
+[5/5] unit-reference checks, which need the booted host view.
+
+For a token-efficient routine check, add `--summary` (only `[FAIL]`/`[WARN]` lines, per-section counts and the final verdict; exit code preserved) — use the full output when investigating a failure.
 
 It checks, without building an image: shell syntax and executable bits;
 YAML/JSON/JSONC/TOML/XML syntax; `bluebuild validate` on both recipes;
+the base-image pin guard (`base-image` must stay a bare repository name
+with a numeric `image-version` — see the pin bump routine below);
 existence of every `from-file` module reference in the recipes and of
 every `files/<source>/` directory used by `type: files` modules (plus
 `dnf` repo files resolved by basename under `files/`); cross-domain
@@ -169,9 +180,61 @@ Two pins are bumped manually; Dependabot covers only GitHub Actions
   that line, then run the local audit (`bluebuild validate` on both
   recipes). The build itself re-verifies the installer via the existing
   `verify_install: true` (SLSA/Cosign) — do not disable it to bump.
-- **Base image (`image-version` in both recipes):** no routine manual
-  bump within a major version. `check-updates.yml` (hourly) compares
-  the upstream base name/digest against the
+  `cli_version` is a tag-only input of `blue-build/github-action` (the
+  action ref itself is SHA-pinned), so the installer cannot be pinned by
+  digest here — open item. To read the digest of the currently pinned
+  installer tag:
+
+  ```bash
+  skopeo inspect --format '{{.Digest}}' \
+    "docker://ghcr.io/blue-build/cli:${CLI_VERSION}-installer"
+  ```
+- **Base image (`image-version` in both recipes):** the recipes
+  deliberately keep a bare repository name plus a numeric `image-version`.
+  BlueBuild resolves `base-image:image-version` to a digest once per build
+  and pins it in the generated Containerfile
+  (`ARG BASE_IMAGE="...@sha256:<digest>"`) and in the
+  `org.opencontainers.image.base.digest` label, so every build is already
+  digest-pinned. Never add `@sha256:` or a tag to `base-image`: recipe v1
+  appends `:image-version`, and `bluebuild generate`/`build` then abort
+  with `invalid reference format` (while `bluebuild validate` still
+  reports the recipe as valid), so the local audit fails on it; a pinned
+  digest would also freeze the hourly gate below, which would keep
+  reporting "up to date" forever. The only real exception is a recipe v2
+  migration (`base.image.digest`), which would trade automatic upstream
+  tracking for a frozen base and is out of scope here.
+
+  Read the amd64 manifest digest currently published for the tag
+  (anonymous quay access, no credentials needed):
+
+  ```bash
+  TAG="$(sed -nE 's/^image-version:[[:space:]]*//p' recipes/recipe-amd.yml)"
+  curl -fsSL -H 'Accept: application/vnd.oci.image.index.v1+json' \
+    "https://quay.io/v2/fedora-ostree-desktops/kinoite/manifests/${TAG}" \
+    | jq -r '.manifests[]
+        | select(.platform.os == "linux" and .platform.architecture == "amd64")
+        | .digest'
+  ```
+
+  The digest of the tag itself (the value written to
+  `org.opencontainers.image.base.digest`, i.e. what `check-updates.yml`
+  compares) is the `Docker-Content-Digest` header of that same request:
+
+  ```bash
+  curl -fsSI -H 'Accept: application/vnd.oci.image.index.v1+json' \
+    "https://quay.io/v2/fedora-ostree-desktops/kinoite/manifests/${TAG}" \
+    | grep -i '^docker-content-digest'
+
+  # equivalent, resolved by skopeo for linux/amd64:
+  skopeo inspect --override-os linux --override-arch amd64 \
+    "docker://quay.io/fedora-ostree-desktops/kinoite:${TAG}" | jq -r .Digest
+  ```
+
+  Bumping the base means changing `image-version` in both recipes (never a
+  digest) and following the Fedora migration checklist below.
+
+  `check-updates.yml` (hourly, no routine manual bump within a major
+  version) compares the upstream base name/digest against the
   `org.opencontainers.image.base.digest` label of the published GHCR
   image and dispatches a rebuild on drift (or at 14 days of age; the
   `cuda` flavor additionally waits for the akmods kernel gate). The
@@ -198,11 +261,15 @@ in both recipes (`recipes/recipe-amd.yml:7`, `recipes/recipe-cuda.yml:7`),
 the `kinoite:45` base references in `README.md:18-19`, and the stock
 rollback commands in `README.md:75` and `docs/POST_INSTALL.md:161`.
 Doc/comment mentions to update in the same pass: `README.md:10`,
-`README.md:26` (diagram label), `README.md:166` (old upgrade note,
-superseded by this section), `PROJECTS.md:38`, `PROJECTS.md:55`,
+`README.md:26` (diagram label), `PROJECTS.md:40`, `PROJECTS.md:58`,
 `SECURITY.md:12`, and the comment in
-`files/base/usr/lib/sysctl.d/90-memory.conf:6`. False positive, do
-not touch: `timeout-minutes: 45` in `.github/workflows/build.yml:65`.
+`files/base/usr/lib/sysctl.d/90-memory.conf:6`. False positives, do
+not touch: `timeout-minutes: 45` in `.github/workflows/build.yml:65`,
+and the illustrative `repo@sha256:...:45` / "such as 45" mentions added
+after the snapshot by the base-image pin guard (`PROJECTS.md:41`,
+`scripts/lib/audit-checks.sh`). Re-run the grep before acting on this
+checklist: only the points above (and any new `image-version: 45`) are
+migration targets.
 
 **Assumptions to revalidate on F46 before switching:**
 

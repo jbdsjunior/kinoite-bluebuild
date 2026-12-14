@@ -24,6 +24,8 @@
 - `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
 - `files/nvidia/` contém exclusivamente os arquivos de suporte e isolamento da GPU NVIDIA.
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
+- `scripts/validate.sh` é o ponto de entrada rastreado da validação local: executa o auditor local quando `.agents/` está presente e, em clone limpo, roda a auditoria embutida (seções 1 a 3) com os mesmos módulos de checagem.
+- `scripts/lib/audit-checks.sh` concentra as seções 1 a 3 (sintaxe e permissões, integridade de receitas e overlays, cobertura do `PROJECTS.md`), incluindo o guard de `base-image`, e é carregado tanto pelo `scripts/validate.sh` quanto pelo auditor local.
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
 - `SECURITY.md` documenta a política de verificação Cosign e permissões mínimas do CI/CD em inglês.
@@ -35,7 +37,8 @@
 
 ## Receitas BlueBuild
 
-- Ambas as receitas usam `base-image: quay.io/fedora-ostree-desktops/kinoite` com `image-version: 45`, o mesmo compose OSTree acompanhado pelo Universal Blue akmods, mantendo o kernel da base alinhado aos kmods NVIDIA.
+- Ambas as receitas usam `base-image: quay.io/fedora-ostree-desktops/kinoite` (nome de repositório puro, sem tag ou digest) com `image-version: 45`, o mesmo compose OSTree acompanhado pelo Universal Blue akmods, mantendo o kernel da base alinhado aos kmods NVIDIA.
+- O digest da imagem base é resolvido pelo próprio BlueBuild a cada `generate`/build e fixado no `ARG BASE_IMAGE="...@sha256:..."` e no label `org.opencontainers.image.base.digest`; adicionar `@sha256:` ou tag em `base-image` gera referência inválida (`repo@sha256:...:45`) e aborta o build, por isso o guard da seção 2 da auditoria local rejeita esse formato.
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-cuda.yml`: compila a imagem `kinoite-cuda` para estações AMD + NVIDIA headless (CUDA/compute).
 - `recipes/modules/common-files.yml`: aplica os overlays de domínio compartilhados (`base`, `desktop`, `shell`, `rclone`, `virt`, `rocm`, `tailscale`).
@@ -127,7 +130,7 @@
 ## CI/CD e Assinatura
 
 - `.github/workflows/build.yml`: compila `amd`, `cuda` ou `all` via BlueBuild (`chunkah: true`, com opção `use_cache` no `workflow_dispatch`, checagem prévia de `SIGNING_SECRET`, limpeza de disco do runner e verificação SLSA/Cosign do CLI BlueBuild via `verify_install: true`) e assina com Cosign.
-- `.github/workflows/check-updates.yml`: verifica a cada 1 hora se o nome ou digest da imagem base upstream mudou em relação ao GHCR (sem verificar o repositório local), força rebuild quando a imagem publicada passa de 14 dias (mudanças em receitas/`files/` e repos externos não esperam o próximo digest da base), valida alinhamento de kernel (`ostree.linux`) com `ublue-os/akmods-nvidia-open` sem abortar `amd` em falhas transitórias de inspeção (labels de kernel ausentes bloqueiam o dispatch `cuda`: fail-closed), suporta `dry_run` no `workflow_dispatch` e aplica backoff de 4 horas após falhas.
+- `.github/workflows/check-updates.yml`: verifica a cada 1 hora se o nome ou digest da imagem base upstream mudou em relação ao GHCR (sem verificar o repositório local; o digest comparado é o da tag resolvida por `skopeo inspect --override-arch amd64`, o mesmo valor que o build grava em `org.opencontainers.image.base.digest`), força rebuild quando a imagem publicada passa de 14 dias (mudanças em receitas/`files/` e repos externos não esperam o próximo digest da base), valida alinhamento de kernel (`ostree.linux`) com `ublue-os/akmods-nvidia-open` sem abortar `amd` em falhas transitórias de inspeção (labels de kernel ausentes bloqueiam o dispatch `cuda`: fail-closed), suporta `dry_run` no `workflow_dispatch` e aplica backoff de 4 horas após falhas.
 - `.github/workflows/cleanup.yml`: remove versões antigas das imagens mantendo 15 e limpa históricos de runs diariamente em horário off-peak (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
@@ -135,6 +138,7 @@
 ## Invariantes e Critérios de Software
 
 - É proibido adicionar `nvidia-drm.modeset=1` ou permitir render nodes DRM na GPU secundária NVIDIA.
+- É proibido fixar tag ou digest (`@sha256:`) em `base-image` nas receitas: a versão vem de `image-version` e o digest é fixado pelo BlueBuild no build.
 - É proibido desativar `sulogin` em modos de resgate ou emergência.
 - É proibido adicionar kargs obsoletos ou redundantes (`preempt=full`, `nowatchdog`, `tsc=reliable`, `amd_iommu=on`, `iommu=pt`, `amd_pstate=active`).
 - É proibido codificar endereços PCI estáticos (`pci-0000:..`) em regras `udev`, specs CDI ou scripts quando houver detecção por driver.

@@ -2,9 +2,17 @@ name: check-updates
 
 # Scheduled freshness check (every 1 hour, off-peak minute :23), stateless by design:
 #
-#   upstream digest = linux/amd64 digest of the base image declared by the recipe
+#   upstream digest = digest of the tag the recipe declares (`base-image` +
+#                     `image-version`), resolved by skopeo for linux/amd64
 #   current digest  = `org.opencontainers.image.base.digest` label of the image
 #                     already published to GHCR (written by the build)
+#
+# The recipes deliberately stay tag-based (`base-image` is a bare repository
+# name, no tag/digest): BlueBuild resolves the tag to a digest once per build
+# and pins it in the generated Containerfile, so both sides of this comparison
+# are the same tag-level digest. Pinning `@sha256:` in a recipe would make
+# `bluebuild generate`/`build` fail (invalid reference) and would freeze this
+# gate at "up to date" forever.
 #
 # A build is dispatched only when a published image is missing, was built from
 # another base, or is behind the upstream digest. Transient registry errors abort
