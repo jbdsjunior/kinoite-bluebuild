@@ -186,6 +186,9 @@ jobs:
                 if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
                   if AKMODS_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
                     AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
+                    # KIN2-04 (Onda C V3): digest visivel por run (ref main-* e
+                    # mutavel; alerta cross-run exige persistir o anterior).
+                    echo "INFO: ${AKMODS_REF} digest=$(jq -r '.Digest // "?"' <<<"$AKMODS_META") kernel=${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
                   else
                     echo "WARNING: failed to inspect ${AKMODS_REF}: $(cat "$ERR_FILE")" >&2
                     AKMODS_KERNEL_CACHE[$AKMODS_REF]="__INSPECT_ERROR__"
