@@ -9,17 +9,12 @@ modules:
           # Application & Package Management
           - it.mijorus.gearlever
 
-          # Desktop Theme Integration
-          # - org.gtk.Gtk3theme.Breeze
 
           # Browsers & Web
           - com.brave.Browser
-          # - com.google.Chrome
-          # - org.mozilla.firefox
 
           # Development & Containers
           - com.visualstudio.code
-          # - io.github.DenysMb.Kontainer
           - com.ranfdev.DistroShelf
           - io.github.mfat.sshpilot
 
@@ -40,11 +35,3 @@ modules:
           - org.kde.gwenview
           - org.qbittorrent.qBittorrent
 
-          # Optional Apps (uncomment as needed)
-          # - ai.jan.Jan
-          # - com.bitwarden.desktop
-          # - io.anytype.anytype
-          # - io.github.alainm23.planify
-          # - md.obsidian.Obsidian
-          # - org.gnome.World.PikaBackup
-          # - org.onlyoffice.desktopeditors

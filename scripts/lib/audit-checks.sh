@@ -22,6 +22,15 @@
 # validation"): git, python3+PyYAML, systemd-analyze and the BlueBuild CLI
 # are MANDATORY (absence is a hard failure, never a silent skip); udevadm
 # and visudo are OPTIONAL (absence is a [WARN]).
+#
+# Sub-check map inside audit_core_checks() (line numbers at time of writing;
+# re-grep 'echo "=== [' after edits that move blocks):
+#   [1/5] syntax & permissions            L35
+#   [2/5] parsed references (i)+(ii)      L168-169
+#   [2/5] overlay collisions (iii)        L287
+#   [2/5] podman greeter guards (iv)      L299
+#   [2/5] NVIDIA kargs asserts (v)        L326
+#   [3/5] PROJECTS.md coverage            L365
 
 audit_core_checks() {
 # Fundamental tools: without these no check below can run at all.
