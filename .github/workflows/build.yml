@@ -20,10 +20,10 @@ on:
           - cuda
         default: all
       use_cache:
-        description: "Use BuildKit/DNF cache (uncheck for clean rebuild)"
+        description: "Use registry layer cache when rechunking is disabled (ignored while chunkah is enabled)"
         required: false
         type: boolean
-        default: true
+        default: false
 
 permissions: {}
 
@@ -108,10 +108,8 @@ jobs:
           use_unstable_cli: false
           skip_checkout: true
           max_layers: 256
-          # Rebuild layers from the final filesystem so removed packages do not
-          # stay inside base-image layers. The previous build is kept as the
-          # layer-plan baseline (rechunk_clear_plan is off): unchanged files
-          # land in the same layer digests, so updates only pull what changed.
-          build_chunked_oci: true
+          # Content-based OCI rechunking via CoreOS chunkah: keeps debloated files
+          # out of base layers and minimizes bootc upgrade download deltas.
+          chunkah: true
           # zstd decompresses faster than gzip during installs and updates.
           build_opts: --compression-format zstd

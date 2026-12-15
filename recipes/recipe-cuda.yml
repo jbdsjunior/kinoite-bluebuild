@@ -10,9 +10,6 @@ platforms:
   - linux/amd64
 
 modules:
-  # Domain-layered configuration overlays (base, desktop, shell, rclone, virt, rocm, tailscale)
-  - from-file: modules/common-files.yml
-
   # Debloat, modular RPM package layers (DNF) and fonts
   - from-file: modules/common-debloat.yml
   - from-file: modules/common-multimedia.yml
@@ -22,6 +19,9 @@ modules:
 
   # NVIDIA/akmods layer: must precede initramfs and follow the AMD drivers
   - from-file: modules/cuda-nvidia.yml
+
+  # Domain-layered configuration overlays (precede systemd unit enablement)
+  - from-file: modules/common-files.yml
 
   # Systemd units and Flatpaks
   - from-file: modules/common-systemd.yml

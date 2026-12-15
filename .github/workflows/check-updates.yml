@@ -85,6 +85,7 @@ jobs:
           declare -A BASE_KERNEL_CACHE=()
           declare -A AKMODS_KERNEL_CACHE=()
           STALE_FLAVORS=()
+          OLD_FLAVORS=()
           ERR_FILE="$(mktemp)"
           trap 'rm -f "$ERR_FILE"' EXIT
 
@@ -216,6 +217,7 @@ jobs:
                   STATUS="stale (missing)"
                 elif [[ "$IMAGE_TOO_OLD" -eq 1 ]]; then
                   STATUS="stale (age > 14d)"
+                  OLD_FLAVORS+=("$flavor")
                 else
                   STATUS="stale"
                 fi
@@ -229,6 +231,7 @@ jobs:
           done
 
           echo "stale_flavors=${STALE_FLAVORS[*]:-}" >> "$GITHUB_OUTPUT"
+          echo "old_flavors=${OLD_FLAVORS[*]:-}" >> "$GITHUB_OUTPUT"
 
       - name: Dispatch build if stale
         if: steps.compare.outputs.stale_flavors != ''
@@ -237,6 +240,7 @@ jobs:
           REPO: ${{ github.repository }}
           REPO_REF: ${{ github.ref_name }}
           STALE_FLAVORS: ${{ steps.compare.outputs.stale_flavors }}
+          OLD_FLAVORS: ${{ steps.compare.outputs.old_flavors }}
           DRY_RUN: ${{ inputs.dry_run }}
           # After a failed build, wait this many hours before retrying a flavor.
           BACKOFF_HOURS: "4"
@@ -291,12 +295,20 @@ jobs:
             TARGET_FLAVOR="${DISPATCH_FLAVORS[0]}"
           fi
 
+          USE_CACHE="true"
+          for flavor in "${DISPATCH_FLAVORS[@]}"; do
+            if [[ " ${OLD_FLAVORS} " == *" ${flavor} "* ]]; then
+              USE_CACHE="false"
+              break
+            fi
+          done
+
           if [[ "$DRY_RUN" == "true" ]]; then
-            echo "Dry run enabled; skipping dispatch for: ${DISPATCH_FLAVORS[*]}."
-            echo "- Dry run: would dispatch \`build.yml\` with \`flavor=${TARGET_FLAVOR}\`." >> "$GITHUB_STEP_SUMMARY"
+            echo "Dry run enabled; skipping dispatch for: ${DISPATCH_FLAVORS[*]} (use_cache=${USE_CACHE})."
+            echo "- Dry run: would dispatch \`build.yml\` with \`flavor=${TARGET_FLAVOR}\`, \`use_cache=${USE_CACHE}\`." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
-          echo "Dispatching build.yml with flavor=${TARGET_FLAVOR}..."
-          gh workflow run build.yml --repo "$REPO" --ref "$REPO_REF" -f flavor="$TARGET_FLAVOR"
-          echo "- Dispatched \`build.yml\` with \`flavor=${TARGET_FLAVOR}\`." >> "$GITHUB_STEP_SUMMARY"
+          echo "Dispatching build.yml with flavor=${TARGET_FLAVOR}, use_cache=${USE_CACHE}..."
+          gh workflow run build.yml --repo "$REPO" --ref "$REPO_REF" -f flavor="$TARGET_FLAVOR" -f use_cache="$USE_CACHE"
+          echo "- Dispatched \`build.yml\` with \`flavor=${TARGET_FLAVOR}\`, \`use_cache=${USE_CACHE}\`." >> "$GITHUB_STEP_SUMMARY"

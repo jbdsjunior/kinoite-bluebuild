@@ -10,15 +10,15 @@ platforms:
   - linux/amd64
 
 modules:
-  # Domain-layered configuration overlays (base, desktop, shell, rclone, virt, rocm, tailscale)
-  - from-file: modules/common-files.yml
-
   # Debloat, modular RPM package layers (DNF) and fonts
   - from-file: modules/common-debloat.yml
   - from-file: modules/common-multimedia.yml
   - from-file: modules/common-virt.yml
   - from-file: modules/common-tools.yml
   - from-file: modules/common-fonts.yml
+
+  # Domain-layered configuration overlays (precede systemd unit enablement)
+  - from-file: modules/common-files.yml
 
   # Systemd units and Flatpaks
   - from-file: modules/common-systemd.yml
