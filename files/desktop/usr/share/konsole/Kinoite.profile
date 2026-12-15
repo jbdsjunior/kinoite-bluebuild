@@ -5,7 +5,7 @@ LineSpacing=2
 UseFontLineCharacters=true
 
 [Cursor Options]
-CursorShape=1
+CursorShape=2
 UseCustomCursorColor=false
 
 [General]
@@ -28,6 +28,5 @@ HistorySize=10000
 ScrollBarPosition=2
 
 [Terminal Features]
-BlinkingCursorEnabled=false
 BlinkingTextEnabled=true
 FlowControlEnabled=false
