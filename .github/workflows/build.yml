@@ -103,7 +103,7 @@ jobs:
           retry_push_count: 3
           # Pinned CLI release — SINGLE SOURCE OF TRUTH for the BlueBuild CLI
           # version: Dependabot does not cover this input, so bump it here
-          # manually with action updates. README.md derives the installer
+          # manually with action updates. docs/BUILDING.md derives the installer
           # image tag from this value (never hard-code it there); the local
           # audit script fails on drift between the two.
           cli_version: v0.9.42

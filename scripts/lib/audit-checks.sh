@@ -18,7 +18,7 @@
 #   MANDATORY_MISSING=""
 #   OPTIONAL_MISSING=""
 #
-# Tool classification is part of the contract (see README.md "Local
+# Tool classification is part of the contract (see docs/BUILDING.md "Local
 # validation"): git, python3+PyYAML, systemd-analyze and the BlueBuild CLI
 # are MANDATORY (absence is a hard failure, never a silent skip); udevadm
 # and visudo are OPTIONAL (absence is a [WARN]).
@@ -171,7 +171,7 @@ else
     # MANDATORY: recipe schema validation is a core local check; the CLI
     # version is pinned via cli_version in build.yml (single source).
     MANDATORY_MISSING="${MANDATORY_MISSING} bluebuild;"
-    fail "Mandatory tool missing: bluebuild CLI (bluebuild validate cannot run; install the version pinned as cli_version in .github/workflows/build.yml, see README.md)"
+    fail "Mandatory tool missing: bluebuild CLI (bluebuild validate cannot run; install the version pinned as cli_version in .github/workflows/build.yml, see docs/BUILDING.md)"
 fi
 
 echo "=== [2/5] Recipe & Overlay Integrity (ex-validate.yml, local-only) ==="
@@ -268,7 +268,7 @@ for recipe in sorted(Path("recipes").glob("recipe-*.yml")):
             f"UNSUPPORTED base-image pin in {recipe}: '{base}' carries a tag/digest; "
             "recipe v1 appends ':image-version', which makes the reference invalid "
             "for bluebuild generate/build. Keep the bare repository and pin the "
-            "digest via image-version bump (see README.md 'Manual pin bump routine')."
+            "digest via image-version bump (see docs/BUILDING.md 'Manual pin bump routine')."
         )
     if not re.fullmatch(r"[0-9]+", version):
         errors.append(
@@ -367,8 +367,8 @@ else
 fi
 
 # BlueBuild CLI version single-source guard: cli_version in build.yml is the
-# SSOT; README.md derives the installer tag from it. Any literal
-# blue-build/cli:<tag>-installer in README.md must match that version.
+# SSOT; docs/BUILDING.md derives the installer tag from it. Any literal
+# blue-build/cli:<tag>-installer in README.md or docs/BUILDING.md must match that version.
 cli_version="$(sed -nE 's/^[[:space:]]*cli_version:[[:space:]]*//p' .github/workflows/build.yml | head -n 1)"
 if [[ -z "$cli_version" ]]; then
     fail "Could not determine BlueBuild CLI version: no cli_version in .github/workflows/build.yml"
@@ -376,15 +376,15 @@ else
     version_drift=0
     while IFS= read -r installer_ref; do
         [[ -n "$installer_ref" ]] || continue
-        # Derived references (e.g. ${CLI_VERSION}-installer in README.md)
+        # Derived references (e.g. ${CLI_VERSION}-installer in docs/BUILDING.md)
         # are the recommended form and cannot drift.
         [[ "$installer_ref" == *'$'* ]] && continue
         if [[ "$installer_ref" != "blue-build/cli:${cli_version}-installer" ]]; then
-            fail "BlueBuild CLI version drift: README.md references $installer_ref but build.yml cli_version is $cli_version (SSOT)"
+            fail "BlueBuild CLI version drift: docs/BUILDING.md references $installer_ref but build.yml cli_version is $cli_version (SSOT)"
             version_drift=1
         fi
-    done < <(grep -oE 'blue-build/cli:[^`[:space:]]+-installer' README.md || true)
-    [[ "$version_drift" -eq 0 ]] && echo "[OK] BlueBuild CLI version source: build.yml cli_version=$cli_version (README.md must derive, not duplicate)."
+    done < <(grep -hoE 'blue-build/cli:[^`[:space:]]+-installer' README.md docs/BUILDING.md 2>/dev/null || true)
+    [[ "$version_drift" -eq 0 ]] && echo "[OK] BlueBuild CLI version source: build.yml cli_version=$cli_version (docs/BUILDING.md must derive, not duplicate)."
 fi
 
 echo "=== [3/5] Documentation Coverage (PROJECTS.md) ==="
@@ -413,7 +413,7 @@ fi
 audit_tool_status() {
     if [[ -n "$MANDATORY_MISSING" ]]; then
         echo "[TOOL-STATUS] Mandatory tools missing (validation incomplete; above checks failed):$MANDATORY_MISSING"
-        echo "[TOOL-STATUS] Install the mandatory tools listed above (see README.md 'Local validation') and re-run."
+        echo "[TOOL-STATUS] Install the mandatory tools listed above (see docs/BUILDING.md 'Local validation') and re-run."
     fi
     if [[ -n "$OPTIONAL_MISSING" ]]; then
         echo "[TOOL-STATUS] Optional checks skipped (tool unavailable, not a failure):$OPTIONAL_MISSING"

@@ -16,7 +16,7 @@
 
 - `recipes/` reúne os manifestos principais (`recipe-*.yml`) e `recipes/modules/` reúne os módulos compartilhados (`common-*.yml`, exceto `cuda-nvidia.yml`, exclusivo do flavor `kinoite-cuda`).
 - `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
-- Decisão (KIN-07): manter `files/base/` como domínio catch-all por destino (não por função), misturando sysctl, systemd, sudoers, tmpfiles, udev, TPM (`kinoite-setup-tpm`) e helpers de bootc (`kinoite-check-kargs`, `kinoite-update-notify`) sob o mesmo overlay; reavaliar se `files/base/` passar de 40 arquivos (hoje 24) ou se um novo domínio emergir dessas funções.
+- Decisão (KIN-07): manter `files/base/` como domínio catch-all por destino (não por função), misturando sysctl, systemd, sudoers, tmpfiles, udev, TPM (`kinoite-setup-tpm`) e helpers de bootc (`kinoite-check-kargs`, `kinoite-update-notify`) sob o mesmo overlay; reavaliar se `files/base/` passar de 40 arquivos (hoje 26) ou se um novo domínio emergir dessas funções.
 - `files/desktop/` contém as configurações de ambiente desktop KDE Plasma, fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `files/rclone/` contém as definições de montagem automática em nuvem via Rclone.
@@ -29,7 +29,8 @@
 - `scripts/lib/audit-checks.sh` concentra as seções 1 a 3 (sintaxe e permissões, integridade de receitas e overlays, cobertura do `PROJECTS.md`), incluindo o guard de `base-image`, e é carregado tanto pelo `scripts/validate.sh` quanto pelo auditor local.
 - `scripts/compare-image-delta.sh` compara duas tags publicadas via `skopeo` (só manifests, sem pull) e reporta camadas totais, compartilhadas e bytes do delta, tornando auditável o custo do rechunk e o efeito do baseline do plano de camadas depois de cada build.
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
-- `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
+- `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês, delegando build e validação ao `docs/BUILDING.md`.
+- `docs/BUILDING.md` documenta pipeline de build, validação local, rotina manual de pin bump e checklist de migração Fedora 45 → 46 em inglês.
 - `SECURITY.md` documenta a política de verificação Cosign e permissões mínimas do CI/CD em inglês.
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone, manutenção, recuperação e ruído conhecido de log em português do Brasil.
 - `LICENSE` declara a licença Apache 2.0 do projeto.
