@@ -20,7 +20,7 @@ name: check-updates
 
 on:
   schedule:
-    - cron: "23 */6 * * *"
+    - cron: "23 */2 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
