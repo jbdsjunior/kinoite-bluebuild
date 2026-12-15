@@ -26,7 +26,7 @@
 - `files/nvidia/` contém exclusivamente os arquivos de suporte e isolamento da GPU NVIDIA.
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `scripts/validate.sh` é o ponto de entrada rastreado da validação local: executa o auditor local quando `.agents/` está presente e, em clone limpo, roda a auditoria embutida (seções 1 a 3) com os mesmos módulos de checagem.
-- `scripts/lib/audit-checks.sh` concentra as seções 1 a 3 (sintaxe e permissões, integridade de receitas e overlays, cobertura do `PROJECTS.md`), incluindo o guard de `base-image`, e é carregado tanto pelo `scripts/validate.sh` quanto pelo auditor local.
+- `scripts/lib/audit-checks.sh` concentra as seções 1 a 3 (sintaxe e permissões, integridade de receitas e overlays, cobertura do `PROJECTS.md`), incluindo o guard de `base-image` e o guard de consistência de `HSA_OVERRIDE_GFX_VERSION` entre `environment.d` e a spec CDI, e é carregado tanto pelo `scripts/validate.sh` quanto pelo auditor local.
 - `scripts/compare-image-delta.sh` compara duas tags publicadas via `skopeo` (só manifests, sem pull) e reporta camadas totais, compartilhadas e bytes do delta, tornando auditável o custo do rechunk e o efeito do baseline do plano de camadas depois de cada build.
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês, delegando build e validação ao `docs/BUILDING.md`.

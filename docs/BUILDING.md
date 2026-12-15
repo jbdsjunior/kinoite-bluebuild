@@ -41,7 +41,9 @@ every `files/<source>/` directory used by `type: files` modules (plus
 target-path collisions between the `files/` overlays; byte-identity of
 the five `podman*.d/60-greeter-guard.conf` guards; the NVIDIA kargs
 asserts (exactly one `kargs =` key and no `nvidia-drm.modeset` in
-`00-bluebuild-nvidia-kargs.toml`); `systemd-analyze verify` on shipped
+`00-bluebuild-nvidia-kargs.toml`); consistency of `HSA_OVERRIDE_GFX_VERSION`
+between `files/rocm/usr/lib/environment.d/60-rocm.conf` and every CDI device
+entry in `files/rocm/etc/cdi/amdgpu.yaml`; `systemd-analyze verify` on shipped
 units; and 100% coverage of tracked files in `PROJECTS.md`. Host
 inspection is read-only and degrades to a warning when `/run/host` is
 absent (e.g. in a container).

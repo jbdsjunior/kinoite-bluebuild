@@ -293,6 +293,43 @@ then
     FAILURES=$((FAILURES + 1))
 fi
 
+# (ii-quater) ROCm HSA override consistency guard: the RX 6600 XT needs
+# HSA_OVERRIDE_GFX_VERSION=10.3.0 (gfx1032 -> gfx1030) on the host
+# (environment.d) AND on every CDI device entry (amdgpu.yaml); a drift
+# between those copies silently breaks ROCm/HIP in containers.
+if ! python3 - <<'PY'
+import re, sys
+from pathlib import Path
+
+env_file = Path("files/rocm/usr/lib/environment.d/60-rocm.conf")
+cdi_file = Path("files/rocm/etc/cdi/amdgpu.yaml")
+errors = []
+if not env_file.is_file():
+    errors.append(f"MISSING ROCm env file: {env_file}")
+if not cdi_file.is_file():
+    errors.append(f"MISSING ROCm CDI spec: {cdi_file}")
+if not errors:
+    env_vals = re.findall(r'^HSA_OVERRIDE_GFX_VERSION=([^\s#]+)', env_file.read_text(encoding="utf-8"), re.M)
+    cdi_text = cdi_file.read_text(encoding="utf-8")
+    cdi_vals = re.findall(r'HSA_OVERRIDE_GFX_VERSION=([^"\s\\]+)', cdi_text)
+    device_count = len(re.findall(r'^\s*-\s+name:', cdi_text, re.M))
+    if len(env_vals) != 1:
+        errors.append(f"HSA_OVERRIDE_GFX_VERSION in {env_file}: expected exactly 1 assignment, found {len(env_vals)}")
+    if len(cdi_vals) != device_count or device_count == 0:
+        errors.append(f"HSA_OVERRIDE_GFX_VERSION in {cdi_file}: expected one entry per CDI device ({device_count}), found {len(cdi_vals)}")
+    values = set(env_vals) | set(cdi_vals)
+    if len(values) > 1:
+        errors.append(f"HSA_OVERRIDE_GFX_VERSION drift across {env_file} and {cdi_file}: {sorted(values)}")
+if errors:
+    for err in errors:
+        print(f"[FAIL] {err}")
+    sys.exit(1)
+print(f"[OK] ROCm HSA_OVERRIDE_GFX_VERSION consistent ({env_vals[0]}) across environment.d and {device_count} CDI devices.")
+PY
+then
+    FAILURES=$((FAILURES + 1))
+fi
+
 # (ii-ter) repo_gpgcheck guard (KIN2-01, Onda B V3): metadata unsigned is an
 # accepted, documented risk (SECURITY.md) for exactly two third-party repos
 # in the allowlist below (review at each Fedora major bump; next: F46,
