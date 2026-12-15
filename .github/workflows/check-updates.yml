@@ -58,17 +58,10 @@ jobs:
         run: |
           set -euo pipefail
           # Explicit installs: do not assume runner-preinstalled yq/jq.
-          # KIN-03: floor pins only (skopeo>=1.13.3+ds1-2build2, yq>=3.1.0-3, jq>=1.7.1-3build1, confirmed in the noble index); runs-on is pinned ubuntu-24.04.
-          # Residual risk: tools can still drift above the floor (incl. yq flavour); downstream inspect failures fail closed (waiting/abort, no blind dispatch), so drift stalls rather than corrupts the gate.
-          declare -A floor_pin=(
-            [skopeo]="skopeo>=1.13.3+ds1-2build2"
-            [yq]="yq>=3.1.0-3"
-            [jq]="jq>=1.7.1-3build1"
-          )
           missing=()
-          command -v skopeo >/dev/null 2>&1 || missing+=("${floor_pin[skopeo]}")
-          command -v yq >/dev/null 2>&1 || missing+=("${floor_pin[yq]}")
-          command -v jq >/dev/null 2>&1 || missing+=("${floor_pin[jq]}")
+          for tool in skopeo yq jq; do
+            command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+          done
           if (( ${#missing[@]} )); then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends "${missing[@]}"
@@ -199,8 +192,6 @@ jobs:
                 if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
                   if AKMODS_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
                     AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
-                    # KIN2-04 (Onda C V3): digest visivel por run (ref main-* e
-                    # mutavel; alerta cross-run exige persistir o anterior).
                     echo "INFO: ${AKMODS_REF} digest=$(jq -r '.Digest // "?"' <<<"$AKMODS_META") kernel=${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
                   else
                     echo "WARNING: failed to inspect ${AKMODS_REF}: $(cat "$ERR_FILE")" >&2

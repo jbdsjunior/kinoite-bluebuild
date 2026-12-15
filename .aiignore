@@ -11,6 +11,7 @@
 .agents/
 AGENTS.md
 PROMPT.md
+scripts/
 
 # Not useful as LLM code context (license text, binary certificates, VCS metadir)
 LICENSE
@@ -20,7 +21,6 @@ LICENSE
 # Cold context: only relevant to CI/audit/install tasks; keep out of broad
 # indexation (reading on demand for the specific task remains allowed).
 .github/workflows/check-updates.yml
-scripts/lib/audit-checks.sh
 docs/POST_INSTALL.md
 files/**/64-font-aliases.conf
 cosign.pub

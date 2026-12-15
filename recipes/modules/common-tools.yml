@@ -12,6 +12,9 @@ modules:
 
     install:
       packages:
+        # Localization
+        - langpacks-pt_BR
+
         # Containers & Development
         - distrobox
         - git-credential-libsecret

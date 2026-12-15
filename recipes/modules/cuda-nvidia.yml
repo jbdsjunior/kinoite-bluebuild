@@ -22,7 +22,6 @@ modules:
       enabled:
         - nvidia-persistenced.service
         - nvidia-power-limit.service
-        - nvidia-power-limit-resume.service
         # CDI spec generation is explicit here (defense in depth); do not
         # rely on the akmods package preset alone.
         - nvidia-cdi-refresh.service

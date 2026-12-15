@@ -19,7 +19,7 @@ Immutable OCI image based on **Fedora Kinoite 45 (KDE Plasma 6 / Wayland)**, bui
 | `kinoite-cuda` | `quay.io/fedora-ostree-desktops/kinoite:45` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | AMD display (RDNA2) + NVIDIA compute (CUDA/akmods) + 64 GB DDR4      |
 
 > [!WARNING]
-> This profile is calibrated for workstations with **64 GB RAM** (32 GB ZRAM `zstd` swap, Btrfs NoCOW rules, and Zen 3/RDNA2 tuning). A LUKS2-encrypted installation is required for TPM2 unlock (see `docs/POST_INSTALL.md` §2). See [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md).
+> This profile is calibrated for workstations with **64 GB RAM** (32 GB ZRAM `zstd` swap, Btrfs NoCOW rules, and Zen 3/RDNA2 tuning). A LUKS2-encrypted installation is required for TPM2 unlock. See [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md).
 
 ---
 
@@ -74,11 +74,10 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 | Path | Purpose |
 | :--- | :--- |
 | [`PROJECTS.md`](PROJECTS.md) | Complete linear catalog of project architecture, hardware, and per-file directives |
-| [`docs/BUILDING.md`](docs/BUILDING.md) | Build pipeline, local validation, pin bump routine and Fedora 45 → 46 migration checklist |
 | [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) | Operational post-install guide (TPM 2.0, Rclone FUSE, maintenance, recovery, default behaviors) |
 | [`SECURITY.md`](SECURITY.md) | Cosign signature verification policy, workflow permissions and vulnerability reporting |
 | [`cosign.pub`](cosign.pub) | Public Cosign verification key (the signing key lives in `SIGNING_SECRET`) |
-| [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-cuda.yml`, `modules/*.yml` — 10 modules) |
+| [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-cuda.yml`, `modules/*.yml` — 9 modules) |
 | [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security) and `kinoite-*` utilities |
 | [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma KWin placement, fonts, Konsole, Flatpak timers) |
 | [`files/shell/`](files/shell/) | Shell & CLI overlays (`profile.d` prompt/aliases, Starship, Fastfetch, Topgrade) |
@@ -88,20 +87,16 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
 | [`files/nvidia/`](files/nvidia/) | CUDA-flavor NVIDIA overlays (MOK certificate, headless compute isolation guards, and CUDA NoCOW cache) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
-| [`scripts/`](scripts/) | Tracked local validation entry point ([`validate.sh`](scripts/validate.sh)), the shared check module ([`lib/audit-checks.sh`](scripts/lib/audit-checks.sh)) and the image-delta report ([`compare-image-delta.sh`](scripts/compare-image-delta.sh)) |
 | [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 6h) and registry cleanup |
 
 ## Builds
 
 Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
-or `cuda`) or are dispatched by `check-updates.yml`. Local validation is
-local-only by policy (no CI validation on push/PR). See
-[`docs/BUILDING.md`](docs/BUILDING.md) for the build pipeline, local
-validation, manual pin bump routine, and the Fedora 45 → 46 migration
-checklist.
+or `cuda`) or are dispatched every 6 hours by `check-updates.yml` when the
+upstream base digest changes (or after 14 days; `cuda` waits until the akmods
+kernel matches the base kernel).
 
-Convention: `README.md`/`SECURITY.md`/`docs/BUILDING.md` in English; `PROJECTS.md` and
-`docs/POST_INSTALL.md` in pt-BR; code/CI/assets in English.
+Convention: `README.md`/`SECURITY.md` in English; `PROJECTS.md` and `docs/POST_INSTALL.md` in pt-BR; code/CI/assets in English.
 
 ## License
 

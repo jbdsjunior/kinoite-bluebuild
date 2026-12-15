@@ -82,3 +82,6 @@ Thumbs.db
 AGENTS.md
 *.local.md
 PROMPT.md
+
+# Local validation & diagnostic scripts (kept local-only)
+scripts/

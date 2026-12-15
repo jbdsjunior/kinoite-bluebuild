@@ -16,7 +16,6 @@
 
 - `recipes/` reúne os manifestos principais (`recipe-*.yml`) e `recipes/modules/` reúne os módulos compartilhados (`common-*.yml`, exceto `cuda-nvidia.yml`, exclusivo do flavor `kinoite-cuda`).
 - `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
-- Decisão (KIN-07): manter `files/base/` como domínio catch-all por destino (não por função), misturando sysctl, systemd, sudoers, tmpfiles, udev, TPM (`kinoite-setup-tpm`) e helpers de bootc (`kinoite-check-kargs`, `kinoite-update-notify`) sob o mesmo overlay; reavaliar se `files/base/` passar de 40 arquivos (hoje 26) ou se um novo domínio emergir dessas funções.
 - `files/desktop/` contém as configurações de ambiente desktop KDE Plasma, fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `files/rclone/` contém as definições de montagem automática em nuvem via Rclone.
@@ -25,12 +24,8 @@
 - `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
 - `files/nvidia/` contém exclusivamente os arquivos de suporte e isolamento da GPU NVIDIA.
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
-- `scripts/validate.sh` é o ponto de entrada rastreado da validação local: executa o auditor local quando `.agents/` está presente e, em clone limpo, roda a auditoria embutida (seções 1 a 3) com os mesmos módulos de checagem.
-- `scripts/lib/audit-checks.sh` concentra as seções 1 a 3 (sintaxe e permissões, integridade de receitas e overlays, cobertura do `PROJECTS.md`), incluindo o guard de `base-image` e o guard de consistência de `HSA_OVERRIDE_GFX_VERSION` entre `environment.d` e a spec CDI, e é carregado tanto pelo `scripts/validate.sh` quanto pelo auditor local.
-- `scripts/compare-image-delta.sh` compara duas tags publicadas via `skopeo` (só manifests, sem pull) e reporta camadas totais, compartilhadas e bytes do delta, tornando auditável o custo do rechunk e o efeito do baseline do plano de camadas depois de cada build.
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
-- `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês, delegando build e validação ao `docs/BUILDING.md`.
-- `docs/BUILDING.md` documenta pipeline de build, validação local, rotina manual de pin bump e checklist de migração Fedora 45 → 46 em inglês.
+- `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
 - `SECURITY.md` documenta a política de verificação Cosign e permissões mínimas do CI/CD em inglês.
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone, manutenção, recuperação e ruído conhecido de log em português do Brasil.
 - `LICENSE` declara a licença Apache 2.0 do projeto.
@@ -47,13 +42,12 @@
 - `recipes/modules/common-files.yml`: aplica os overlays de domínio compartilhados (`base`, `desktop`, `shell`, `rclone`, `virt`, `rocm`, `tailscale`).
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da imagem base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`) via módulo `dnf` com `auto-remove: true`.
-- `recipes/modules/common-core.yml`: instala localização essencial (`langpacks-pt_BR`).
-- `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (uma única vez, com `cleanup: true`) e instala a pilha multimídia completa, codecs proprietários (`ffmpeg`, `libheif-freeworld`, GStreamer plugins extras, freeworld e ugly) e a aceleração gráfica/computacional AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
+- `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `libvirt-nss`, `gnome-boxes`, excluindo `virt-viewer`).
-- `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (com `cleanup: true`) e instala ferramentas CLI, monitoramento, containers, sync, credenciais e rede (`lm_sensors`, `topgrade`, `starship`, `fastfetch`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) além da pilha FUSE2 de AppImage (`fuse` e `fuse-libs`, ausentes na Kinoite upstream, que só traz `fuse3`; fornecem `libfuse.so.2` e o helper setuid `/usr/bin/fusermount`).
-- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` via akmods (`MULTILIB=0`), aplica os arquivos de `files/nvidia/` (ordem `akmods` → `files` é estrutural: o TOML de kargs do repositório sobrescreve o gerado, removendo `nvidia-drm.modeset=1`), habilita `nvidia-persistenced.service`, `nvidia-power-limit.service`, `nvidia-power-limit-resume.service`, `nvidia-cdi-refresh.service` e `nvidia-cdi-refresh.path` (geração explícita da spec CDI NVIDIA, sem depender só do preset do akmods) e mascara `nvidia-powerd.service`.
+- `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`) e instala `langpacks-pt_BR`, ferramentas CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e suporte FUSE2 para AppImage (`fuse`, `fuse-libs`).
+- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` via akmods (`MULTILIB=0`), aplica `files/nvidia/` (sobrescrevendo o TOML de kargs), habilita `nvidia-persistenced.service`, `nvidia-power-limit.service`, `nvidia-cdi-refresh.service` e `nvidia-cdi-refresh.path` e mascara `nvidia-powerd.service`.
 - `recipes/modules/common-flatpaks.yml`: declara os 15 aplicativos Flatpak de sistema ativos via módulo `default-flatpaks` v2 (`Gearlever`, `Brave`, `VS Code`, `DistroShelf`, `sshpilot`, `Kate`, `Calculator`, `kclock`, `okular`, `MissionCenter`, `Stremio`, `Decibels`, `Showtime`, `Gwenview` e `qBittorrent`).
-- `recipes/modules/common-systemd.yml`: habilita `bootc-fetch-apply-updates.timer`, `bootc-fstab-daemon-reload.service` e `bootc-update-crypto-policies.service`, `flatpak-nuke-fedora.service`, `flatpak-system-update.timer`, `tailscaled.service` e `tuned.service` (reaplicação de `/run/sysctl.d` pelo TuneD) no sistema, mascara `flatpak-add-fedora-repos.service`, `NetworkManager-wait-online.service`, `dnf-makecache.timer`, `intel_lpmd.service`, `thermald.service`, `mcelog.service`, `mdmonitor.service`, `vboxservice.service` e `vmtoolsd.service`, e habilita `flatpak-user-update.timer`, `podman.socket`, `podman-auto-update.timer` e `podman-restart.service` no usuário, mascara `grub-boot-success.timer` no usuário (deixando `systemd-resolved`, `firewalld`, `fstrim.timer`, `smartd.service`, `systemd-oomd.service` e sockets modulares do `libvirt` aos presets upstream e mantendo `ModemManager.service` desmascarado para evitar erros D-Bus).
+- `recipes/modules/common-systemd.yml`: habilita timers/serviços de atualização (`bootc-fetch-apply-updates.timer`, `bootc-fstab-daemon-reload.service`, `bootc-update-crypto-policies.service`, `flatpak-nuke-fedora.service`, `flatpak-system-update.timer`, `tailscaled.service`, `tuned.service` no sistema; `flatpak-user-update.timer`, `podman.socket`, `podman-auto-update.timer`, `podman-restart.service` no usuário) e mascara `flatpak-add-fedora-repos.service`, `NetworkManager-wait-online.service` e `grub-boot-success.timer`.
 
 ## Kernel Arguments e Isolamento NVIDIA
 
@@ -66,14 +60,12 @@
 - `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: força `__EGL_VENDOR_LIBRARY_FILENAMES`, `__GLX_VENDOR_LIBRARY_NAME=mesa` e `VK_LOADER_DRIVERS_DISABLE=*nvidia*`, fixa `CUDA_DEVICE_ORDER=PCI_BUS_ID` e amplia `CUDA_CACHE_MAXSIZE` para 2 GiB mantendo a RTX 3080 Ti reservada para CUDA/CDI.
 - `files/nvidia/usr/lib/tmpfiles.d/60-nvidia-headless.conf`: prioriza Mesa EGL via symlink `/etc/glvnd/egl_vendor.d/00_mesa.json` para daemons com ambiente limpo (`virtqemud`/`qemu`) preservando `10_nvidia.json` para CDI.
 - `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
-- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica limite declarativo de potência de `200 W` via `nvidia-smi -pl 200` no boot (`ConditionPathExists=/dev/nvidiactl`).
-- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica os `200 W` após o retorno de suspensão/hibernação pelo padrão `sleep.target` do `systemd.special` (`WantedBy=sleep.target`, `RemainAfterExit=yes`, `StopWhenUnneeded=yes`, comando no `ExecStop=`).
+- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica limite declarativo de potência de `200 W` via `nvidia-smi -pl 200` no boot e após retorno de suspensão/hibernação (`ConditionPathExists=/dev/nvidiactl`).
 - `files/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
 
 ## Armazenamento, ZRAM, Memória e Segurança
 
 - `files/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
-- `files/base/usr/bin/kinoite-btrfs-compression` e `files/base/usr/lib/systemd/system/kinoite-btrfs-compression.service`: aplicam a propriedade `compression=zstd:1` nas subvolumes Btrfs sob `/var` no boot, porque o ostree monta o superbloco (`rootflags=subvol=root`) antes do `systemd-fstab-generator` e o `compress=` do `/etc/fstab` é ignorado; a propriedade persiste no subvolume, não depende de opção de montagem e só afeta dados escritos depois (dados existentes exigem desfragmentação manual).
 - `files/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
 - `files/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
 - `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: registra symlinks efêmeros dos sysctls em `/run/sysctl.d/` para prevalecer sobre o TuneD (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`; o TuneD é habilitado explicitamente em `common-systemd.yml` para não depender apenas do preset upstream.
@@ -101,8 +93,7 @@
 - `files/desktop/usr/lib/systemd/user/flatpak-user-update.timer`: dispara atualização de Flatpaks de usuário após 12m do login e a cada 6h (`ConditionUser=!@system`, sem `Persistent=true` para o atraso pós-login valer também após logout).
 - `files/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf` e `files/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para impedir que o greeter `plasmalogin` (sem faixas `subuid`/`subgid`) execute Podman rootless e gere erros no journal a cada login.
 - `files/base/usr/bin/kinoite-setup-tpm`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
-- `files/base/usr/bin/kinoite-check-kargs`: compara os kargs de `/usr/lib/bootc/kargs.d/*.toml` com `rpm-ostree kargs`, lista os ausentes e imprime o comando `rpm-ostree kargs --append=...` para aplicá-los; essencial no `kinoite-cuda` após `bootc switch`/rebase para preservar o isolamento headless.
-- `files/base/usr/bin/kinoite-update-notify`: lê `bootc status --json`, extrai o digest do deployment staged e envia `notify-send` às sessões gráficas locais ativas (`Type=wayland|x11`, `Remote=no`), gravando o digest em `/var/lib/kinoite-update-notify/staged-digest` para avisar uma vez por imagem; sem sessão ativa não grava nada e tenta no próximo ciclo.
+- `files/base/usr/bin/kinoite-update-notify`: lê `bootc status --json` e envia `notify-send` às sessões gráficas ativas uma vez por digest staged.
 
 ## Desktop KDE, Navegadores e Terminal
 
@@ -116,7 +107,7 @@
 - `files/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda.
 - `files/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado diretamente por `50-shell-prompt.sh` quando o usuário não tiver configuração própria.
 - `files/shell/etc/profile.d/50-shell-prompt.sh`: inicializa Starship (`/usr/share/starship/starship.toml`) e exibe Fastfetch (`/usr/share/fastfetch/config.jsonc`) uma única vez por sessão gráfica (marcador `$XDG_RUNTIME_DIR/kinoite-fastfetch-shown`, apagado no logout) fora de terminais embutidos de IDE, sem copiar arquivos para `$HOME`.
-- `files/shell/etc/profile.d/60-shell-aliases.sh`: define aliases de terminal, proteção interativa (`cp -i`, `mv -i`, `rm -i`), wrapper `_kinoite_topgrade` (priorizando sempre `/usr/share/topgrade/topgrade.toml`) e atalhos de diagnóstico/manutenção (incluindo `check-kargs`, `gpu-status` e `gpu-watch`).
+- `files/shell/etc/profile.d/60-shell-aliases.sh`: define aliases de terminal, proteção interativa (`cp -i`, `mv -i`, `rm -i`), wrapper `_kinoite_topgrade` e atalhos de diagnóstico/manutenção (`gpu-status` e `gpu-watch`).
 - `files/shell/usr/share/topgrade/topgrade.toml`: desabilita passos conflitantes (`toolbx`, `tailscale`), usa `bootc = true` (`rpm_ostree = false`, sem senha via `60-bootc-nopasswd`) e execução não interativa (`assume_yes`, `cleanup`, `auto_retry`) no Topgrade, passado sempre via `--config` por `60-shell-aliases.sh`.
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem
@@ -134,8 +125,8 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`, `cuda` ou `all` via BlueBuild (`build_chunked_oci: true` com `max_layers: 256` para reconstruir camadas a partir do filesystem final mantendo a build anterior como baseline do plano (`rechunk_clear_plan` ausente, preservando digests de camada e reduzindo o download de atualização), `build_opts: --compression-format zstd` (o CLI do BlueBuild expõe `--compression-format` mas não `--compression-level`; passar o nível em `build_opts` aborta o build), opção `use_cache` no `workflow_dispatch`, checagem prévia de `SIGNING_SECRET`, limpeza de disco embutida do BlueBuild via `maximize_build_space: true` e verificação SLSA/Cosign do CLI BlueBuild via `verify_install: true`) e assina com Cosign.
-- `.github/workflows/check-updates.yml`: verifica a cada 6 horas se o nome ou digest da imagem base upstream mudou em relação ao GHCR (lê nome/base/versão diretamente das receitas, sem verificar o repositório local; o digest comparado é o da tag resolvida por `skopeo inspect --override-arch amd64`, o mesmo valor que o build grava em `org.opencontainers.image.base.digest`), força rebuild quando a imagem publicada passa de 14 dias (mudanças em receitas/`files/` e repos externos não esperam o próximo digest da base), aplica debounce de 24 horas quando a imagem publicada é recente (digest novo ainda aguarda; imagem ausente dispacha na hora; dispatch manual nunca é debounced), valida alinhamento de kernel (`ostree.linux`) com `ublue-os/akmods-nvidia-open` sem abortar `amd` em falhas transitórias de inspeção (labels de kernel ausentes bloqueiam o dispatch `cuda`: fail-closed), suporta `dry_run` no `workflow_dispatch` e aplica backoff de 4 horas após falhas.
+- `.github/workflows/build.yml`: compila `amd`, `cuda` ou `all` via BlueBuild (`build_chunked_oci: true`, `max_layers: 256`, `zstd`, `verify_install: true`, `maximize_build_space: true`) e assina com Cosign.
+- `.github/workflows/check-updates.yml`: verifica a cada 6 horas o digest base no GHCR (rebuild após 14 dias, debounce de 24h, backoff de 4h e gate `ostree.linux` com `ublue-os/akmods-nvidia-open` para `cuda`).
 - `.github/workflows/cleanup.yml`: remove versões antigas das imagens mantendo 15 e limpa históricos de runs diariamente em horário off-peak (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.

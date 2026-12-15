@@ -101,11 +101,7 @@ jobs:
           maximize_build_space: true
           use_cache: ${{ inputs.use_cache }}
           retry_push_count: 3
-          # Pinned CLI release — SINGLE SOURCE OF TRUTH for the BlueBuild CLI
-          # version: Dependabot does not cover this input, so bump it here
-          # manually with action updates. docs/BUILDING.md derives the installer
-          # image tag from this value (never hard-code it there); the local
-          # audit script fails on drift between the two.
+          # Pinned BlueBuild CLI release (Dependabot does not cover this input).
           cli_version: v0.9.42
           # Verify the BlueBuild CLI/modules installer images via SLSA/cosign before building.
           verify_install: true

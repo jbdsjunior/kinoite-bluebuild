@@ -9,7 +9,6 @@ modules:
           # Application & Package Management
           - it.mijorus.gearlever
 
-
           # Browsers & Web
           - com.brave.Browser
 
@@ -34,4 +33,3 @@ modules:
           - org.gnome.Showtime
           - org.kde.gwenview
           - org.qbittorrent.qBittorrent
-
