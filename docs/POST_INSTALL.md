@@ -234,6 +234,7 @@ A imagem não depende de endereços PCI estáticos: permissões DRM são resolvi
 | Desbloqueio TPM não acontece | Re-execute `sudo kinoite-setup-tpm --pin` (§2.2) após atualizar firmware/MOK; o token é confirmado no header LUKS2 |
 | `--device amd.com/gpu=all` / `nvidia.com/gpu=all` not found | CDI gerado? `ls /run/cdi` (AMD: imagem; NVIDIA: `nvidia-cdi-refresh`) |
 | Update de SO não aplicou | Fica **staged**: reinicie (`pending-updates` para conferir) |
+| AppImage aborta com "AppImages require FUSE to run" | A imagem já traz FUSE2 (`rpm -q fuse fuse-libs`, `ldconfig -p \| grep libfuse.so.2`, `ls -l /usr/bin/fusermount` deve estar `-rwsr-xr-x`); se o binário ainda reclamar, rode com `./app.AppImage --appimage-extract-and-run` |
 | Remote Rclone não monta | Token expirado: reconecte o remote (§5) |
 
 ## 9. Ruído Conhecido de Log (Upstream)

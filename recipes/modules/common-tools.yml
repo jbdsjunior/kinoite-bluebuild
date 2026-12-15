@@ -27,3 +27,9 @@ modules:
         # Networking, VPN & Cloud Sync
         - rclone
         - tailscale
+
+        # Desktop integration: FUSE2 runtime required by AppImage type 2
+        # (Kinoite ships only fuse3; AppImages dlopen libfuse.so.2 and need
+        # the setuid /usr/bin/fusermount helper)
+        - fuse
+        - fuse-libs
