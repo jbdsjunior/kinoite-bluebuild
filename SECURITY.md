@@ -2,7 +2,7 @@
 
 ## Supported Images and Releases
 
-This project builds customized Fedora Kinoite container images using BlueBuild. Security updates are tracked automatically via 6-hourly upstream base image checks and applied through triggered or manual image builds.
+This project builds customized Fedora Kinoite container images using BlueBuild. Security updates are tracked automatically via 2-hourly upstream base image checks and applied through triggered or manual image builds.
 
 | Variant                    | Reference Target                              |     Supported      |
 | :------------------------- | :-------------------------------------------- | :----------------: |

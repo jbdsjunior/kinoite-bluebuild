@@ -87,12 +87,12 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
 | [`files/nvidia/`](files/nvidia/) | CUDA-flavor NVIDIA overlays (MOK certificate, headless compute isolation guards, and CUDA NoCOW cache) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
-| [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 6h) and registry cleanup |
+| [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 2h) and registry cleanup |
 
 ## Builds
 
 Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
-or `cuda`) or are dispatched every 6 hours by `check-updates.yml` when the
+or `cuda`) or are dispatched every 2 hours by `check-updates.yml` when the
 upstream base digest changes (or after 14 days; `cuda` waits until the akmods
 kernel matches the base kernel).
 
