@@ -95,7 +95,7 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
 | [`files/nvidia/`](files/nvidia/) | CUDA-flavor NVIDIA overlays (MOK certificate, headless compute isolation guards, and CUDA NoCOW cache) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
-| [`scripts/`](scripts/) | Tracked local validation entry point ([`validate.sh`](scripts/validate.sh)) and the shared check module ([`lib/audit-checks.sh`](scripts/lib/audit-checks.sh)) |
+| [`scripts/`](scripts/) | Tracked local validation entry point ([`validate.sh`](scripts/validate.sh)), the shared check module ([`lib/audit-checks.sh`](scripts/lib/audit-checks.sh)) and the image-delta report ([`compare-image-delta.sh`](scripts/compare-image-delta.sh)) |
 | [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 6h) and registry cleanup |
 
 ## Builds
