@@ -30,13 +30,13 @@
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone, manutenção, recuperação e ruído conhecido de log em português do Brasil.
 - `LICENSE` declara a licença Apache 2.0 do projeto.
 - `.gitignore` exclui artefatos locais e temporários mantendo regras, documentação e chaves públicas rastreados.
-- `.aiignore` espelha a seção de agente do `.gitignore` para indexadores de IA (acrescenta `LICENSE`, `*.der`, `.git/` e os arquivos de contexto frio de CI/auditoria/instalação); não substitui o `.gitignore`. O symlink rastreado `.ignore` aponta para `.aiignore`, expondo o mesmo contrato às ferramentas que leem `.ignore` (ripgrep).
+- `.aiignore` espelha a seção de agente do `.gitignore` para indexadores de IA (acrescentando `LICENSE`, `*.der`, `.git/` e contexto frio); o symlink `.ignore` aponta para `.aiignore` (ripgrep).
 - `.gitattributes` padroniza finais de linha LF para arquivos de texto e preserva binários `.der`.
 
 ## Receitas BlueBuild
 
-- Ambas as receitas usam `base-image: quay.io/fedora-ostree-desktops/kinoite` (nome de repositório puro, sem tag ou digest) com `image-version: 45`, o mesmo compose OSTree acompanhado pelo Universal Blue akmods, mantendo o kernel da base alinhado aos kmods NVIDIA.
-- O digest da imagem base é resolvido pelo próprio BlueBuild a cada `generate`/build e fixado no `ARG BASE_IMAGE="...@sha256:..."` e no label `org.opencontainers.image.base.digest`; adicionar `@sha256:` ou tag em `base-image` gera referência inválida (`repo@sha256:...:45`) e aborta o build, por isso o guard da seção 2 da auditoria local rejeita esse formato.
+- Ambas as receitas usam `base-image: quay.io/fedora-ostree-desktops/kinoite` (nome puro, sem tag/digest) e `image-version: 45`, alinhado aos kmods do Universal Blue.
+- O digest da base é resolvido pelo BlueBuild no build (`org.opencontainers.image.base.digest`); nunca adicione `@sha256:` ou tag em `base-image`.
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-cuda.yml`: compila a imagem `kinoite-cuda` para estações AMD + NVIDIA headless (CUDA/compute).
 - `recipes/modules/common-files.yml`: aplica os overlays de domínio compartilhados (`base`, `desktop`, `shell`, `rclone`, `virt`, `rocm`, `tailscale`).
@@ -44,20 +44,20 @@
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da imagem base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`) via módulo `dnf` com `auto-remove: true`.
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `libvirt-nss`, `gnome-boxes`, excluindo `virt-viewer`).
-- `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`) e instala `langpacks-pt_BR`, ferramentas CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e suporte FUSE2 para AppImage (`fuse`, `fuse-libs`).
-- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` via akmods (`MULTILIB=0`), aplica `files/nvidia/` (sobrescrevendo o TOML de kargs), habilita `nvidia-persistenced.service`, `nvidia-power-limit.service`, `nvidia-cdi-refresh.service` e `nvidia-cdi-refresh.path` e mascara `nvidia-powerd.service`.
-- `recipes/modules/common-flatpaks.yml`: declara os 15 aplicativos Flatpak de sistema ativos via módulo `default-flatpaks` v2 (`Gearlever`, `Brave`, `VS Code`, `DistroShelf`, `sshpilot`, `Kate`, `Calculator`, `kclock`, `okular`, `MissionCenter`, `Stremio`, `Decibels`, `Showtime`, `Gwenview` e `qBittorrent`).
-- `recipes/modules/common-systemd.yml`: habilita timers/serviços de atualização (`bootc-fetch-apply-updates.timer`, `bootc-fstab-daemon-reload.service`, `bootc-update-crypto-policies.service`, `flatpak-nuke-fedora.service`, `flatpak-system-update.timer`, `tailscaled.service`, `tuned.service` no sistema; `flatpak-user-update.timer`, `podman.socket`, `podman-auto-update.timer`, `podman-restart.service` no usuário) e mascara `flatpak-add-fedora-repos.service`, `NetworkManager-wait-online.service` e `grub-boot-success.timer`.
+- `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, ferramentas CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`) e FUSE2.
+- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/` (sobrescrevendo kargs), habilita `nvidia-persistenced`, `nvidia-power-limit`, `nvidia-cdi-refresh.service`/`.path` e mascara `nvidia-powerd`.
+- `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Gearlever`, `Brave`, `VS Code`, `DistroShelf`, `sshpilot`, `Kate`, `Calculator`, `kclock`, `okular`, `MissionCenter`, `Stremio`, `Decibels`, `Showtime`, `Gwenview`, `qBittorrent`).
+- `recipes/modules/common-systemd.yml`: habilita timers de update (`bootc-fetch-apply-updates`, `flatpak-*-update`), serviços `bootc`, `flatpak-nuke-fedora`, `tailscaled` e `tuned`, e mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online` e `grub-boot-success`.
 
 ## Kernel Arguments e Isolamento NVIDIA
 
-- `initcall_blacklist=simpledrm_platform_driver_init` é aplicado exclusivamente na variante `kinoite-cuda` via `00-bluebuild-nvidia-kargs.toml` para evitar conflito de framebuffer em dual-GPU (deixando `kinoite-amd` usar `simpledrm` nativo com `kmscon` no Fedora 45).
+- `initcall_blacklist=simpledrm_platform_driver_init` aplica-se só à `kinoite-cuda` via `00-bluebuild-nvidia-kargs.toml`, evitando conflito de framebuffer em dual-GPU.
 - `rd.driver.blacklist=nouveau` e `modprobe.blacklist=nouveau` bloqueiam `nouveau` no initramfs e userspace da imagem `kinoite-cuda`.
 - `rd.driver.blacklist=nvidia-drm` e `modprobe.blacklist=nvidia-drm` impedem nó gráfico DRM na NVIDIA preservando nós CUDA (`/dev/nvidia*`).
 - `files/nvidia/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml`: sobrescreve os kargs do akmods eliminando `nvidia-drm.modeset=1`, aplicando `initcall_blacklist=simpledrm_platform_driver_init` e blacklist de `nouveau` e `nvidia-drm`.
 - `files/nvidia/usr/lib/dracut/dracut.conf.d/99-nvidia.conf`: mantém apenas `amdgpu` em `force_drivers` e omite `nvidia_drm`/`nvidia-drm` do initramfs para carregar módulos NVIDIA sob demanda no userspace.
 - `files/nvidia/usr/lib/modprobe.d/zz-nvidia-headless.conf`: sobrescreve `nvidia.conf` por precedência alfabética (`zz-`) e bloqueia `nvidia-drm`/`nvidia_drm` redirecionando para `/usr/bin/true`.
-- `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: força `__EGL_VENDOR_LIBRARY_FILENAMES`, `__GLX_VENDOR_LIBRARY_NAME=mesa` e `VK_LOADER_DRIVERS_DISABLE=*nvidia*`, fixa `CUDA_DEVICE_ORDER=PCI_BUS_ID` e amplia `CUDA_CACHE_MAXSIZE` para 2 GiB mantendo a RTX 3080 Ti reservada para CUDA/CDI.
+- `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: fixa Mesa para EGL/GLX, desabilita ICD Vulkan NVIDIA (`VK_LOADER_DRIVERS_DISABLE=*nvidia*`), ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
 - `files/nvidia/usr/lib/tmpfiles.d/60-nvidia-headless.conf`: prioriza Mesa EGL via symlink `/etc/glvnd/egl_vendor.d/00_mesa.json` para daemons com ambiente limpo (`virtqemud`/`qemu`) preservando `10_nvidia.json` para CDI.
 - `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
 - `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica limite declarativo de potência de `200 W` via `nvidia-smi -pl 200` no boot e após retorno de suspensão/hibernação (`ConditionPathExists=/dev/nvidiactl`).
@@ -68,9 +68,9 @@
 - `files/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
 - `files/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
 - `files/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
-- `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: registra symlinks efêmeros dos sysctls em `/run/sysctl.d/` para prevalecer sobre o TuneD (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`; o TuneD é habilitado explicitamente em `common-systemd.yml` para não depender apenas do preset upstream.
+- `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: vincula sysctls em `/run/sysctl.d/` para prevalecer sobre `TuneD` (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
 - `files/base/usr/lib/sysctl.d/90-network.conf`: aplica bloqueio de redirects ICMP.
-- `files/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DNS-over-TLS oportunista (`DNSOverTLS=opportunistic`) com Control D (`p2`), fallback Cloudflare, compatibilidade com MagicDNS da Tailscale e `MulticastDNS=no` (delegando mDNS ao `avahi-daemon`).
+- `files/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), compatível com MagicDNS e `MulticastDNS=no` (`avahi-daemon`).
 - `files/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
 - `files/dnf/tailscale.repo`: configura o repositório oficial da Tailscale com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (mesma justificativa do Terra: evitando falhas transitórias de CDN em `repomd.xml.asc`).
 - `files/dnf/terra.repo`: configura o repositório Terra da Fyra Labs com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (evitando falhas transitórias de CDN em `repomd.xml.asc`).
@@ -80,18 +80,20 @@
 
 ## Serviços, Timers e Manutenção
 
-- Os timers de atualização rodam em prioridade ociosa (`Nice=19`, `CPUSchedulingPolicy=idle`, `IOSchedulingClass=idle`) com jitter de `10m`–`15m` e `ExecCondition=/usr/bin/nm-online -q -t 60`; units de usuário incluem `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
-- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/override.conf`: executa `bootc upgrade --quiet` (`Type=oneshot`, `nm-online`) em prioridade ociosa e, via `ExecStartPost`, chama `kinoite-update-notify` com `StateDirectory=kinoite-update-notify` para avisar sessões gráficas ativas quando há deployment staged.
+- Timers de atualização rodam com prioridade ociosa (`Nice=19`, `CPUSchedulingPolicy=idle`, `IOSchedulingClass=idle`), jitter e `nm-online`; units de usuário usam `ConditionUser=!@system`.
+- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/override.conf`: executa `bootc upgrade --quiet` em prioridade ociosa e chama `kinoite-update-notify` (`ExecStartPost`).
 - `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/override.conf`: agenda busca de updates do SO após 15m do boot e a cada 6h (`Persistent=true`).
-- `files/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: executa `systemctl daemon-reload` após `bootc-fstab-edit.service` e `local-fs.target` quando `/etc/fstab` estiver mais novo que `/run/systemd/generator`, evitando avisos de `fstab` desatualizado no `mount`.
-- `files/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera os backends de `crypto-policies` apenas quando `/etc` está desatualizado (`ConditionNeedsUpdate=/etc`, antes de `systemd-update-done.service`) após atualizações Bootc; a confiança CA (`ca-trust`) é responsabilidade do `atomic-update-ca-trust.service` upstream da imagem base (não duplicar: os dois sem lock brigam na regeneração).
+- `files/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: recarrega o systemd (`daemon-reload`) se `/etc/fstab` estiver mais novo que `/run/systemd/generator`.
+- `files/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera `crypto-policies` quando `/etc` precisa de atualização (`ConditionNeedsUpdate=/etc`); `ca-trust` fica com o `atomic-update-ca-trust` upstream.
 - `files/base/usr/lib/systemd/system/flatpak-nuke-fedora.service`: remove remotes Flatpak residuais `fedora`/`fedora-testing` na primeira inicialização (`ConditionPathExists=!/var/lib/flatpak/.fedora-initialized`) mantendo apenas Flathub.
-- `files/base/usr/lib/systemd/system/systemd-remount-fs.service.d/60-composefs.conf`: aplica `ConditionPathIsReadWrite=/` para pular a remontagem quando o root já está `ro` no composefs, eliminando a falha recorrente do `systemd-remount-fs.service` (workaround upstream Bugzilla 2348934 até a correção do bootc).
+- `files/base/usr/lib/systemd/system/systemd-remount-fs.service.d/60-composefs.conf`: aplica `ConditionPathIsReadWrite=/` para pular a remontagem em root composefs `ro` (Bugzilla 2348934).
 - `files/desktop/usr/lib/systemd/system/flatpak-system-update.service`: atualiza Flatpaks de sistema e remove runtimes órfãos apenas com rede online.
 - `files/desktop/usr/lib/systemd/system/flatpak-system-update.timer`: dispara atualização de Flatpaks de sistema após 10m do boot e a cada 6h (sem `Persistent=true`, para o atraso pós-boot valer também após períodos desligado).
 - `files/desktop/usr/lib/systemd/user/flatpak-user-update.service`: atualiza Flatpaks de usuário e limpa runtimes sem uso apenas com rede online (`ConditionUser=!@system`).
 - `files/desktop/usr/lib/systemd/user/flatpak-user-update.timer`: dispara atualização de Flatpaks de usuário após 12m do login e a cada 6h (`ConditionUser=!@system`, sem `Persistent=true` para o atraso pós-login valer também após logout).
-- `files/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf` e `files/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para impedir que o greeter `plasmalogin` (sem faixas `subuid`/`subgid`) execute Podman rootless e gere erros no journal a cada login.
+- `files/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf` e `files/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
+- `files/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf`: `ConditionUser=!@system`.
+- `files/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplica `ConditionUser=!@system` ao timer de auto-update do Podman.
 - `files/base/usr/bin/kinoite-setup-tpm`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
 - `files/base/usr/bin/kinoite-update-notify`: lê `bootc status --json` e envia `notify-send` às sessões gráficas ativas uma vez por digest staged.
 
@@ -106,9 +108,9 @@
 - `files/desktop/usr/share/konsole/Kinoite.colorscheme`: define paleta escura Tokyo Night com vidro fosco (`Opacity=0.92`, `Blur=true`).
 - `files/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda.
 - `files/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado diretamente por `50-shell-prompt.sh` quando o usuário não tiver configuração própria.
-- `files/shell/etc/profile.d/50-shell-prompt.sh`: inicializa Starship (`/usr/share/starship/starship.toml`) e exibe Fastfetch (`/usr/share/fastfetch/config.jsonc`) uma única vez por sessão gráfica (marcador `$XDG_RUNTIME_DIR/kinoite-fastfetch-shown`, apagado no logout) fora de terminais embutidos de IDE, sem copiar arquivos para `$HOME`.
+- `files/shell/etc/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por sessão gráfica (`$XDG_RUNTIME_DIR/kinoite-fastfetch-shown`), fora de IDEs embutidas.
 - `files/shell/etc/profile.d/60-shell-aliases.sh`: define aliases de terminal, proteção interativa (`cp -i`, `mv -i`, `rm -i`), wrapper `_kinoite_topgrade` e atalhos de diagnóstico/manutenção (`gpu-status` e `gpu-watch`).
-- `files/shell/usr/share/topgrade/topgrade.toml`: desabilita passos conflitantes (`toolbx`, `tailscale`), usa `bootc = true` (`rpm_ostree = false`, sem senha via `60-bootc-nopasswd`) e execução não interativa (`assume_yes`, `cleanup`, `auto_retry`) no Topgrade, passado sempre via `--config` por `60-shell-aliases.sh`.
+- `files/shell/usr/share/topgrade/topgrade.toml`: configura execução não interativa do Topgrade com `bootc = true` (`rpm_ostree = false`), sem passos conflitantes (`toolbx`, `tailscale`).
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem
 
@@ -118,7 +120,7 @@
 - `files/base/usr/lib/udev/rules.d/70-hardware.rules`: aplica `uaccess` aos periféricos USB e interfaces Android ADB/Fastboot (`ff4201`/`ff4203`, incluindo OPPO `22d9`); render nodes já são cobertos pelo upstream (`renderD*` 0666).
 - `files/virt/usr/share/user-tmpfiles.d/60-virt-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) em imagens de VMs de usuário (`libvirt` e `gnome-boxes`).
 - `files/virt/usr/share/polkit-1/rules.d/60-libvirt.rules`: permite ao grupo `wheel` gerenciar libvirt/KVM localmente sem prompt de senha.
-- `files/rclone/usr/lib/systemd/user/rclone@.service`: monta remotos Rclone em `/run/user/%U/cloud/%i` com cache VFS completo, limites de I/O e `EnvironmentFile` herdado diretamente de `/usr/share/rclone/env/%i.env` com override opcional em `~/.config/rclone/env/%i.local.env` (`ConditionUser=!@system`).
+- `files/rclone/usr/lib/systemd/user/rclone@.service`: monta remotos Rclone em `/run/user/%U/cloud/%i` com cache VFS e `EnvironmentFile` de `/usr/share/rclone/env/%i.env` (`ConditionUser=!@system`).
 - `files/rclone/usr/share/rclone/env/GoogleDrive.env`: configura rate limits (12 TPS), chunks de 64M, lixeira e ocultação de Google Docs.
 - `files/rclone/usr/share/rclone/env/OneDrive.env`: configura rate limits (5 TPS), Delta API e chunks de 50M para Microsoft Graph.
 - `files/rclone/usr/share/user-tmpfiles.d/60-rclone-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache VFS do Rclone (`~/.cache/rclone`).
@@ -142,4 +144,4 @@
 - É proibido fazer downgrade de pacotes base ou usar `type: script` nas receitas quando houver solução declarativa.
 - Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceção: `gnome-boxes` RPM para integração direta com libvirt/virgl/SPICE).
 - Linguagens, SDKs e CLIs de desenvolvimento devem rodar isolados em contêineres Distrobox ou Podman.
-- Configurações padrão devem ser herdadas de `/usr/share/` e `/etc/xdg/` sempre que possível; quando um sandbox (como Flatpak) exigir arquivo em `$HOME`, o projeto provisiona e sobrescreve sempre as configurações locais de forma determinística via `user-tmpfiles.d` (`C+`).
+- Configurações padrão devem ser herdadas de `/usr/share/` e `/etc/xdg/`; quando um sandbox exigir arquivo em `$HOME`, provisiona-se de forma determinística via `user-tmpfiles.d` (`C+`).
