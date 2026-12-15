@@ -71,6 +71,7 @@
 ## Armazenamento, ZRAM, Memória e Segurança
 
 - `files/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
+- `files/base/usr/bin/kinoite-btrfs-compression` e `files/base/usr/lib/systemd/system/kinoite-btrfs-compression.service`: aplicam a propriedade `compression=zstd:1` nas subvolumes Btrfs sob `/var` no boot, porque o ostree monta o superbloco (`rootflags=subvol=root`) antes do `systemd-fstab-generator` e o `compress=` do `/etc/fstab` é ignorado; a propriedade persiste no subvolume, não depende de opção de montagem e só afeta dados escritos depois (dados existentes exigem desfragmentação manual).
 - `files/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
 - `files/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
 - `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: registra symlinks efêmeros dos sysctls em `/run/sysctl.d/` para prevalecer sobre o TuneD (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`; o TuneD é habilitado explicitamente em `common-systemd.yml` para não depender apenas do preset upstream.

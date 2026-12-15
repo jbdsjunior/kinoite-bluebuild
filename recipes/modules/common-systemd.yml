@@ -25,6 +25,10 @@ modules:
         # pin the upstream preset dependency explicitly
         - tuned.service
 
+        # Btrfs zstd compression property on data subvolumes (fstab
+        # compress= is ignored because ostree mounts the filesystem first)
+        - kinoite-btrfs-compression.service
+
       masked:
         # Prevent Fedora Flatpak remote from being re-added on boot
         - flatpak-add-fedora-repos.service
