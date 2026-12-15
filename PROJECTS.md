@@ -28,7 +28,6 @@
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
 - `SECURITY.md` documenta a política de verificação Cosign e permissões mínimas do CI/CD em inglês.
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone, manutenção, recuperação e ruído conhecido de log em português do Brasil.
-- `docs/plano-diretivas-agents-2026-12-15.md` documenta a arquitetura de diretivas do agente (sempre carregado vs sob demanda).
 - `LICENSE` declara a licença Apache 2.0 do projeto.
 - `.gitignore` exclui artefatos locais e temporários mantendo regras, documentação e chaves públicas rastreados.
 - `.aiignore` espelha a seção de agente do `.gitignore` para indexadores de IA (acrescentando `LICENSE`, `*.der`, `.git/` e contexto frio); o symlink `.ignore` aponta para `.aiignore` (ripgrep).
