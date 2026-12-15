@@ -108,7 +108,7 @@
 - `files/desktop/usr/share/konsole/Kinoite.colorscheme`: define paleta escura Tokyo Night com vidro fosco (`Opacity=0.92`, `Blur=true`).
 - `files/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda.
 - `files/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado diretamente por `50-shell-prompt.sh` quando o usuário não tiver configuração própria.
-- `files/shell/etc/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por sessão gráfica (`$XDG_RUNTIME_DIR/kinoite-fastfetch-shown`), fora de IDEs embutidas.
+- `files/shell/etc/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa (sem repetir em subshells), fora de IDEs embutidas.
 - `files/shell/etc/profile.d/60-shell-aliases.sh`: define aliases de terminal, proteção interativa (`cp -i`, `mv -i`, `rm -i`), wrapper `_kinoite_topgrade` e atalhos de diagnóstico/manutenção (`gpu-status` e `gpu-watch`).
 - `files/shell/usr/share/topgrade/topgrade.toml`: configura execução não interativa do Topgrade com `bootc = true` (`rpm_ostree = false`), sem passos conflitantes (`toolbx`, `tailscale`).
 
