@@ -196,11 +196,11 @@ Estes padrões são aplicados pela própria imagem e não exigem ação no pós-
 
 | Área | Padrão aplicado | Como reverter |
 | :--- | :--- | :--- |
-| DNS | `systemd-resolved` com Control D P2 (bloqueio de malware/ads) + `DNSOverTLS=opportunistic` (compatível com Tailscale MagicDNS), DNSSEC desativado de propósito | Drop-in vazio em `/etc/systemd/resolved.conf.d/60-dns.conf` (sobrescreve o de `/usr/lib/`) + `sudo systemctl restart systemd-resolved` |
+| DNS | `systemd-resolved` com Control D P2 (malware/ads) + `DNSOverTLS=opportunistic` (compatível com Tailscale MagicDNS), DNSSEC desativado | `sudo ln -sf /dev/null /etc/systemd/resolved.conf.d/60-dns.conf` + `sudo systemctl restart systemd-resolved` |
 | Firewall | Zona `tailscale` (target `ACCEPT`) para a interface `tailscale0` | `sudo firewall-cmd --permanent --delete-zone=tailscale` |
-| Atualizações | `bootc upgrade` e Flatpak (sistema e usuário) a cada 6 horas (`10m`–`15m` após boot/login, com jitter), aguardando rede online (`nm-online`); SO fica **staged** — reinicie para aplicar (`pending-updates` mostra o staged) e um `notify-send` avisa a sessão gráfica uma vez por imagem staged | `sudo systemctl edit bootc-fetch-apply-updates.timer` (intervalo) ou `sudo systemctl edit bootc-fetch-apply-updates.service` (remover o `ExecStartPost` de aviso) |
+| Atualizações | `bootc upgrade` e Flatpak a cada 6 horas (`nm-online`), deixando o SO **staged** e notificando a sessão gráfica uma vez por digest | `sudo systemctl edit bootc-fetch-apply-updates.timer` ou `bootc-fetch-apply-updates.service` |
 | `fstab` / `bootc` | `bootc-fstab-daemon-reload.service` executa `systemctl daemon-reload` após `bootc-fstab-edit.service` quando `/etc/fstab` é regravado no boot | `sudo systemctl disable --now bootc-fstab-daemon-reload.service` |
-| KDE | Centralização de novas janelas (`Placement=Centered` + script `kinoite-window-center` em `kwinrc`) e Konsole translúcido (`Kinoite.profile`) | Preferências do sistema (configuração de usuário prevalece sobre `/etc/xdg`) |
+| KDE | Centralização de novas janelas (script `kinoite-window-center` em `kwinrc`) e Konsole translúcido (`Kinoite.profile`) | Preferências do sistema (configuração de usuário prevalece sobre `/etc/xdg`) |
 
 ### 8.1 Detecção Dinâmica de GPUs (Agnóstica a Slot PCI)
 
@@ -217,7 +217,7 @@ A imagem não depende de endereços PCI estáticos: permissões DRM são resolvi
   - `Power Supply Idle Control` = **`Typical Current Idle`** (*Advanced → AMD CBS → CPU Common Options*), evitando quedas de tensão em estados C6 de baixa corrente no Linux sem penalizar o *single-core boost*. Caso utilize PBO / Curve Optimizer, evite *offsets* negativos agressivos nos núcleos principais.
   - `Above 4G Decoding` = **`Enabled`** e `Re-Size BAR Support` = **`Auto`/`Enabled`**, garantindo abertura BAR1 completa de 16 GiB na RTX 3080 Ti.
   - `Global C-state Control` = **`Enabled`**, `CPPC` = **`Enabled`** e `CPPC Preferred Cores` = **`Enabled`**, permitindo o escalonamento fino via `amd-pstate-epp`.
-  - **Verificação no host:** `cat /proc/driver/nvidia/params | grep EnableResizableBar` deve retornar `1`; `cat /sys/devices/system/cpu/cpufreq/policy0/scaling_driver` deve retornar `amd-pstate-epp`. Sem `CPPC` na UEFI o kernel registra `amd_pstate: the _CPC object is not present` e não cria políticas de frequência (nenhum diretório `cpufreq/policy*`), deixando o CPU sem governador gerenciável.
+  - **Verificação no host:** `cat /sys/devices/system/cpu/cpufreq/policy0/scaling_driver` deve retornar `amd-pstate-epp` (sem `CPPC` na UEFI o kernel registra `amd_pstate: the _CPC object is not present` e não cria políticas em `cpufreq/policy*`) e `nvidia-smi` deve listar a RTX 3080 Ti (ReBAR verificado pelo tamanho da barra em `lspci -v`).
 - **Limite de Potência NVIDIA (`nvidia-power-limit.service`):** aplica automaticamente `200 W` (`nvidia-smi -pl 200`) no boot e reaplica após retorno de suspensão/hibernação. Para verificar ou sobrescrever localmente:
   ```bash
   nvidia-smi -q -d POWER | grep -E "Power Limit|Default Power Limit"
@@ -247,5 +247,4 @@ Mensagens benignas que podem aparecer no `journalctl` e não indicam regressão 
 - **`smartd`** — `Device: /dev/sda [SAT], no ATA CHECK POWER STATUS support`: o HDD não suporta o comando; o `-n standby` é ignorado e o smartd segue ativo.
 - **IBus** — `Two services allocated for the same bus name org.freedesktop.IBus`: conflito de ativação D-Bus entre serviços de sessão; inofensivo.
 - **`tailscaled`** — `PollNetMap: unexpected EOF` e `logtail: ... 429`: reconexão/limite transitório do control plane.
-- **Brave/Chromium** — `'--ozone-platform=wayland' is not compatible with Vulkan`: caso configure flags Wayland manualmente, o navegador faz fallback; o aviso é inofensivo.
 - **`KSplash`** — `dbus-:1.3-org.kde.KSplash@0.service: Failed with result 'exit-code'` uma vez por login (presente em todos os boots verificados); serviço transitório do splash screen do KDE — a sessão abre normalmente logo em seguida, sem relação com o projeto.
