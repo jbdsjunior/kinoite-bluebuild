@@ -5,10 +5,10 @@ description: "Customized Fedora Kinoite image optimized for AMD-only systems"
 
 base-image: quay.io/fedora-ostree-desktops/kinoite
 image-version: 45
-# Pin the in-image BlueBuild CLI installer (default floats on latest-installer;
-# the CLI appends "-installer" to this tag). Keep in sync with cli_version in
-# .github/workflows/build.yml.
-blue-build-tag: v0.9.42
+# No blue-build-tag: the in-image BlueBuild CLI installer floats on
+# latest-installer by design (latest preferred wherever available; see
+# AGENTS.md). Setting the field to "<version>-installer" breaks the build:
+# the CLI appends "-installer" itself.
 
 platforms:
   - linux/amd64
