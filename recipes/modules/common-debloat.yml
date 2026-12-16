@@ -8,6 +8,8 @@ modules:
         # Redundant Base GUI Apps (replaced by Flatpaks)
         - firefox
 
-        # Conflicting System Package Managers (replaced by bootc / topgrade)
+        # Conflicting System Package Managers (replaced by bootc / topgrade;
+        # the plasma-discover GUI stays as a Flatpak-only store, without the
+        # rpm-ostree backend or update notifier)
         - plasma-discover-notifier
         - plasma-discover-rpm-ostree

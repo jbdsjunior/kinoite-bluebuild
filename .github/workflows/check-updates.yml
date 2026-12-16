@@ -236,6 +236,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           REPO_REF: ${{ github.ref_name }}
+          REPO_REF_TYPE: ${{ github.ref_type }}
           STALE_FLAVORS: ${{ steps.compare.outputs.stale_flavors }}
           DRY_RUN: ${{ inputs.dry_run }}
           # After a failed build, wait this many hours before retrying a flavor.
@@ -243,7 +244,14 @@ jobs:
         run: |
           set -euo pipefail
 
-          RUNS="$(gh run list --repo "$REPO" --workflow=build.yml --limit 50 \
+          # --branch only for branch refs: a tag ref would match nothing and
+          # silently disable the running/backoff guards below.
+          BRANCH_ARGS=()
+          if [[ "$REPO_REF_TYPE" == "branch" ]]; then
+            BRANCH_ARGS=(--branch "$REPO_REF")
+          fi
+
+          RUNS="$(gh run list --repo "$REPO" --workflow=build.yml "${BRANCH_ARGS[@]}" --limit 50 \
             --json status,conclusion,createdAt,completedAt,displayTitle)"
 
           DISPATCH_FLAVORS=()
@@ -253,7 +261,7 @@ jobs:
               first(
                 .[]
                 | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting" or .status == "requested")
-                | select((.displayTitle | contains("(" + $f + ")")) or (.displayTitle | contains("(all)")))
+                | select(((.displayTitle // "") | contains("(" + $f + ")")) or ((.displayTitle // "") | contains("(all)")))
                 | .status
               ) // empty' <<<"$RUNS")"
 
@@ -266,11 +274,11 @@ jobs:
             RECENT_FAILURE="$(jq -r --arg f "$flavor" --argjson hours "$BACKOFF_HOURS" '
               (now - ($hours * 3600)) as $cutoff
               | {
-                  last_failure: (map(select(.status == "completed" and .conclusion == "failure"
-                    and ((.displayTitle | contains("(" + $f + ")")) or (.displayTitle | contains("(all)"))))
+                  last_failure: (map(select(.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure")
+                    and (((.displayTitle // "") | contains("(" + $f + ")")) or ((.displayTitle // "") | contains("(all)"))))
                     | (.completedAt // .createdAt)) | max),
                   last_success: (map(select(.status == "completed" and .conclusion == "success"
-                    and ((.displayTitle | contains("(" + $f + ")")) or (.displayTitle | contains("(all)"))))
+                    and (((.displayTitle // "") | contains("(" + $f + ")")) or ((.displayTitle // "") | contains("(all)"))))
                     | (.completedAt // .createdAt)) | max)
                 }
               | select(.last_failure != null

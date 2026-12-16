@@ -63,8 +63,8 @@ Full operational guide (partitioning, TPM 2.0 PCR 7+14 unlock with optional PIN,
 # Atomic rollback to previous deployment
 sudo bootc rollback
 
-# Revert to upstream stock Fedora Kinoite
-sudo bootc switch quay.io/fedora-ostree-desktops/kinoite
+# Revert to upstream stock Fedora Kinoite (same release train as this image)
+sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 ```
 
 ---

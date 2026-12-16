@@ -7,9 +7,10 @@
 # `.gitignore`: git keeps tracking LICENSE and the public akmods .der cert;
 # this only keeps them out of AI context/indexing.
 
-# Agent local overrides and skills (mirror of .gitignore agent section)
+# Agent local overrides and skills (mirrors the local/agent ignores in .gitignore)
 .agents/
 AGENTS.md
+*.local.md
 PROMPT.md
 scripts/
 
