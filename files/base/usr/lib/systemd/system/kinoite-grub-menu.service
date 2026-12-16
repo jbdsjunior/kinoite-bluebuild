@@ -1,0 +1,17 @@
+[Unit]
+Description=Install Kinoite GRUB hidden-menu drop-in
+Documentation=https://github.com/coreos/bootupd
+ConditionPathExists=/boot/grub2
+RequiresMountsFor=/boot
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+PrivateMounts=yes
+ProtectHome=yes
+NoNewPrivileges=yes
+ExecStart=-/usr/bin/kinoite-grub-menu
+
+[Install]
+WantedBy=multi-user.target

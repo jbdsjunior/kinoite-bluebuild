@@ -47,7 +47,7 @@
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors` p/ `sensors` manual, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/` (sobrescrevendo kargs), habilita `nvidia-persistenced`, `nvidia-power-limit`, `nvidia-power-limit-resume`, `nvidia-cdi-refresh.service`/`.path` e mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Gearlever`, `Brave`, `VS Code`, `DistroShelf`, `sshpilot`, `Kate`, `Calculator`, `kclock`, `okular`, `MissionCenter`, `Stremio`, `Decibels`, `Showtime`, `Gwenview`, `qBittorrent`).
-- `recipes/modules/common-systemd.yml`: habilita timers de update (`bootc-fetch-apply-updates`, `flatpak-*-update`), `bootc-*`, `flatpak-nuke-fedora`, `tailscaled`, `tuned`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online` e o timer `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers (`bootc-fetch-apply-updates`, `flatpak-*-update`), `bootc-*`, `flatpak-nuke-fedora`, `kinoite-grub-menu`, `tailscaled`, `tuned`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online` e `grub-boot-success.timer`.
 
 ## Kernel Arguments e Isolamento NVIDIA
 
@@ -55,6 +55,7 @@
 - `rd.driver.blacklist=nouveau` e `modprobe.blacklist=nouveau` bloqueiam `nouveau` no initramfs e userspace da imagem `kinoite-cuda`.
 - `rd.driver.blacklist=nvidia-drm` e `modprobe.blacklist=nvidia-drm` impedem nó gráfico DRM na NVIDIA preservando nós CUDA (`/dev/nvidia*`).
 - `files/nvidia/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml`: kargs do akmods sem `nvidia-drm.modeset=1`: `initcall_blacklist=simpledrm_platform_driver_init`, blacklist `nouveau`/`nvidia-drm`, `pcie_port_pm=off`.
+- `files/base/usr/lib/bootc/kargs.d/10-kinoite-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
 - `files/nvidia/usr/lib/dracut/dracut.conf.d/99-nvidia.conf`: mantém apenas `amdgpu` em `force_drivers` e omite `nvidia_drm`/`nvidia-drm` do initramfs para carregar módulos NVIDIA sob demanda no userspace.
 - `files/nvidia/usr/lib/modprobe.d/zz-nvidia-headless.conf`: sobrescreve `nvidia.conf` por precedência alfabética (`zz-`) e bloqueia `nvidia-drm`/`nvidia_drm` redirecionando para `/usr/bin/true`.
 - `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: fixa Mesa para EGL/GLX, desabilita ICD Vulkan NVIDIA (`VK_LOADER_DRIVERS_DISABLE=*nvidia*`), ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
@@ -97,6 +98,10 @@
 - `files/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplica `ConditionUser=!@system` ao timer de auto-update do Podman.
 - `files/base/usr/bin/kinoite-setup-tpm`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
 - `files/base/usr/bin/kinoite-update-notify`: lê `bootc status --json` e envia `notify-send` às sessões gráficas ativas uma vez por digest staged.
+- `files/base/usr/bin/kinoite-grub-menu`: instala/atualiza `/boot/grub2/custom.cfg` de forma idempotente, remontando `/boot` rw apenas no namespace privado da unidade.
+- `files/base/usr/share/kinoite/grub-custom.cfg`: drop-in lido pelo `41_custom.cfg` do bootupd que oculta o menu do GRUB com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), respeitando `menu_auto_hide=0` e `menu_show_once_timeout`.
+- `files/base/usr/lib/bootupd/grub2-static/configs.d/12-kinoite-menu-hidden.cfg`: aplica o menu oculto de 1s em instalações novas/regeneração do `grub.cfg` estático antes do `14_menu_show_once.cfg`.
+- `files/base/usr/lib/systemd/system/kinoite-grub-menu.service`: oneshot `PrivateMounts=yes` habilitada em `common-systemd.yml` para instalar o `custom.cfg` em instalações existentes a cada boot.
 
 ## Desktop KDE, Navegadores e Terminal
 

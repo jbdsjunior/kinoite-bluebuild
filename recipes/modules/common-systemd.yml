@@ -12,6 +12,9 @@ modules:
         - bootc-fstab-daemon-reload.service
         - bootc-update-crypto-policies.service
 
+        # Install bootupd custom.cfg so the GRUB menu stays hidden (1s wait)
+        - kinoite-grub-menu.service
+
         # Remove residual Fedora Flatpak remotes in favor of Flathub
         - flatpak-nuke-fedora.service
 

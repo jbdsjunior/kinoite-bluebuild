@@ -1,0 +1,4 @@
+# Boot gráfico silencioso: suprime linhas de status do systemd entre o
+# Plymouth e o login. Com "quiet", systemd ainda exibe status quando um job
+# demora (show_status=auto); "error" mantém falhas visíveis e o journal completo.
+kargs = ["rd.systemd.show_status=error", "systemd.show_status=error"]

@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+# kinoite-grub-menu: install/update /boot/grub2/custom.cfg so bootupd's static
+# GRUB config hides the boot menu with a 1s interruptible wait. Runs as root
+# in the private mount namespace of kinoite-grub-menu.service; /boot is
+# remounted read-write only there, leaving the host mount read-only.
+set -euo pipefail
+
+src=/usr/share/kinoite/grub-custom.cfg
+dst=/boot/grub2/custom.cfg
+
+[[ -d /boot/grub2 ]] || exit 0
+if cmp -s "$src" "$dst" 2>/dev/null; then
+    exit 0
+fi
+mount -o remount,rw /boot
+install -m 0644 "$src" "$dst"
+restorecon "$dst" 2>/dev/null || true
+sync -f "$dst" 2>/dev/null || sync

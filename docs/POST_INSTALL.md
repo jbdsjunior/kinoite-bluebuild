@@ -201,6 +201,9 @@ Estes padrões são aplicados pela própria imagem e não exigem ação no pós-
 | Atualizações | `bootc upgrade` e Flatpak a cada 6 horas (`nm-online`), deixando o SO **staged** e notificando a sessão gráfica uma vez por digest | `sudo systemctl edit bootc-fetch-apply-updates.timer` ou `bootc-fetch-apply-updates.service` |
 | `fstab` / `bootc` | `bootc-fstab-daemon-reload.service` executa `systemctl daemon-reload` após `bootc-fstab-edit.service` quando `/etc/fstab` é regravado no boot | `sudo systemctl disable --now bootc-fstab-daemon-reload.service` |
 | KDE | Centralização de novas janelas (script `kinoite-window-center` em `kwinrc`) e Konsole translúcido (`Kinoite.profile`) | Preferências do sistema (configuração de usuário prevalece sobre `/etc/xdg`) |
+| GRUB | Menu oculto com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), instalado em `/boot/grub2/custom.cfg` pelo `kinoite-grub-menu.service`; `systemd.show_status=error` suprime linhas `[ OK ]` entre Plymouth e login | `sudo mount -o remount,rw /boot && sudo grub2-editenv - set menu_auto_hide=0 && sudo mount -o remount,ro /boot` (ou remover `/boot/grub2/custom.cfg`) |
+
+> No primeiro boot após o deploy da imagem que adiciona o `kinoite-grub-menu.service`, o serviço grava o `custom.cfg`; o menu já fica oculto a partir do boot seguinte (instalações novas usam o drop-in `12-kinoite-menu-hidden.cfg` desde o primeiro boot).
 
 ### 8.1 Detecção Dinâmica de GPUs (Agnóstica a Slot PCI)
 
