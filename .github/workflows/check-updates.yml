@@ -1,6 +1,6 @@
 name: check-updates
 
-# Scheduled freshness check (every 6 hours, off-peak minute :23), stateless by design:
+# Scheduled freshness check (every 2 hours, off-peak minute :23), stateless by design:
 #
 #   upstream digest = digest of the tag the recipe declares (`base-image` +
 #                     `image-version`), resolved by skopeo for linux/amd64
