@@ -45,7 +45,7 @@
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `libvirt-nss`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, ferramentas CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`) e FUSE2.
-- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/` (sobrescrevendo kargs), habilita `nvidia-persistenced`, `nvidia-power-limit`, `nvidia-cdi-refresh.service`/`.path` e mascara `nvidia-powerd`.
+- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/` (sobrescrevendo kargs), habilita `nvidia-persistenced`, `nvidia-power-limit`, `nvidia-power-limit-resume`, `nvidia-cdi-refresh.service`/`.path` e mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Gearlever`, `Brave`, `VS Code`, `DistroShelf`, `sshpilot`, `Kate`, `Calculator`, `kclock`, `okular`, `MissionCenter`, `Stremio`, `Decibels`, `Showtime`, `Gwenview`, `qBittorrent`).
 - `recipes/modules/common-systemd.yml`: habilita timers de update (`bootc-fetch-apply-updates`, `flatpak-*-update`), serviços `bootc`, `flatpak-nuke-fedora`, `tailscaled` e `tuned`, e mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online` e `grub-boot-success`.
 
@@ -60,7 +60,8 @@
 - `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: fixa Mesa para EGL/GLX, desabilita ICD Vulkan NVIDIA (`VK_LOADER_DRIVERS_DISABLE=*nvidia*`), ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
 - `files/nvidia/usr/lib/tmpfiles.d/60-nvidia-headless.conf`: prioriza Mesa EGL via symlink `/etc/glvnd/egl_vendor.d/00_mesa.json` para daemons com ambiente limpo (`virtqemud`/`qemu`) preservando `10_nvidia.json` para CDI.
 - `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
-- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica limite declarativo de potência de `200 W` via `nvidia-smi -pl 200` no boot e após retorno de suspensão/hibernação (`ConditionPathExists=/dev/nvidiactl`).
+- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica limite declarativo de potência de `200 W` via `nvidia-smi -pl 200` no boot (`ConditionPathExists=/dev/nvidiactl`).
+- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica o limite de `200 W` após o retorno de suspensão/hibernação (padrão `systemd.special`: `ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target` em unit separada da de boot).
 - `files/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
 
 ## Armazenamento, ZRAM, Memória e Segurança
@@ -70,7 +71,7 @@
 - `files/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
 - `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: vincula sysctls em `/run/sysctl.d/` para prevalecer sobre `TuneD` (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
 - `files/base/usr/lib/sysctl.d/90-network.conf`: aplica bloqueio de redirects ICMP.
-- `files/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), compatível com MagicDNS e `MulticastDNS=no` (`avahi-daemon`).
+- `files/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), `DNSSEC=no` (validação quebraria nos resolvedores com bloqueio) e `MulticastDNS=no` (`avahi-daemon`), compatível com MagicDNS.
 - `files/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
 - `files/dnf/tailscale.repo`: configura o repositório oficial da Tailscale com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (mesma justificativa do Terra: evitando falhas transitórias de CDN em `repomd.xml.asc`).
 - `files/dnf/terra.repo`: configura o repositório Terra da Fyra Labs com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (evitando falhas transitórias de CDN em `repomd.xml.asc`).
@@ -129,7 +130,7 @@
 
 - `.github/workflows/build.yml`: compila `amd`, `cuda` ou `all` via BlueBuild (`chunkah: true`, `max_layers: 256`, `zstd`, `verify_install: true`, `maximize_build_space: true`) e assina com Cosign.
 - `.github/workflows/check-updates.yml`: verifica a cada 2 horas (cron `23 */2 * * *`) o digest base no GHCR (rebuild após 14 dias, debounce de 24h, backoff de 4h e gate `ostree.linux` com `ublue-os/akmods-nvidia-open` para `cuda`).
-- `.github/workflows/cleanup.yml`: remove versões antigas das imagens mantendo 15 e limpa históricos de runs diariamente em horário off-peak (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
+- `.github/workflows/cleanup.yml`: remove versões antigas das imagens mantendo as 15 mais recentes (`latest` isenta) e limpa históricos de runs diariamente em horário off-peak (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
 

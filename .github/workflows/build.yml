@@ -19,12 +19,6 @@ on:
           - amd
           - cuda
         default: all
-      use_cache:
-        description: "Use registry layer cache when rechunking is disabled (ignored while chunkah is enabled)"
-        required: false
-        type: boolean
-        default: false
-
 permissions: {}
 
 concurrency:
@@ -99,7 +93,6 @@ jobs:
           pr_event_number: ${{ github.event.number || 0 }}
           # Built-in runner disk cleanup (replaces the old manual rm -rf step)
           maximize_build_space: true
-          use_cache: ${{ inputs.use_cache }}
           retry_push_count: 3
           # Pinned BlueBuild CLI release (Dependabot does not cover this input).
           cli_version: v0.9.42

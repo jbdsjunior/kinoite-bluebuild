@@ -11,6 +11,7 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=-/usr/bin/flatpak remote-delete --system fedora
 ExecStart=-/usr/bin/flatpak remote-delete --system fedora-testing
+ExecStart=/usr/bin/mkdir -p /var/lib/flatpak
 ExecStart=/usr/bin/touch /var/lib/flatpak/.fedora-initialized
 
 [Install]

@@ -93,7 +93,8 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 
 Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
 or `cuda`) or are dispatched every 2 hours by `check-updates.yml` when the
-upstream base digest changes (or after 14 days; `cuda` waits until the akmods
+upstream base digest changes (subject to a 24h debounce and a 4h backoff
+after a failed build, or after 14 days; `cuda` waits until the akmods
 kernel matches the base kernel).
 
 Convention: `README.md`/`SECURITY.md` in English; `PROJECTS.md` and `docs/POST_INSTALL.md` in pt-BR; code/CI/assets in English.

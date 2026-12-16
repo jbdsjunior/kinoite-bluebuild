@@ -52,7 +52,10 @@ while read -r sid; do
     name="$(loginctl show-session "$sid" -p Name --value 2>/dev/null)"
     uid="$(loginctl show-session "$sid" -p User --value 2>/dev/null)"
     [[ -n "$name" && -n "$uid" && -S "/run/user/$uid/bus" ]] || continue
+    user_home="$(getent passwd "$name" | cut -d: -f6)"
+    [[ -n "$user_home" ]] || continue
     if runuser -u "$name" -- env \
+        HOME="$user_home" \
         XDG_RUNTIME_DIR="/run/user/$uid" \
         DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
         notify-send --app-name="Kinoite" --icon=system-software-update "$title" "$body" 2>/dev/null; then
