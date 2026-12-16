@@ -35,7 +35,7 @@
 
 ## Receitas BlueBuild
 
-- Ambas as receitas usam `base-image: quay.io/fedora-ostree-desktops/kinoite` (nome puro, sem tag/digest) e `image-version: 45`, alinhado aos kmods do Universal Blue. `blue-build-tag: v0.9.42-installer` pina o CLI in-image, sincronizado com `cli_version` do CI.
+- Ambas as receitas usam `base-image: quay.io/fedora-ostree-desktops/kinoite` (nome puro, sem tag/digest) e `image-version: 45`, alinhado aos kmods do Universal Blue. `blue-build-tag: v0.9.42` pina o CLI in-image (CLI acrescenta `-installer`), sincronizado ao `cli_version`.
 - O digest da base é resolvido pelo BlueBuild no build (`org.opencontainers.image.base.digest`); nunca adicione `@sha256:` ou tag em `base-image`.
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-cuda.yml`: compila a imagem `kinoite-cuda` para estações AMD + NVIDIA headless (CUDA/compute).
