@@ -8,7 +8,7 @@ StartLimitBurst=20
 
 [Service]
 Type=notify
-TimeoutStartSec=90s
+TimeoutStartSec=180s
 Environment=RCLONE_REMOTE=%i:
 Environment=RCLONE_MOUNT=/run/user/%U/cloud/%i
 Environment=RCLONE_CACHE=%h/.cache/rclone/%i
@@ -34,7 +34,9 @@ Environment=RCLONE_FLAGS=
 EnvironmentFile=-/usr/share/rclone/env/%i.env
 EnvironmentFile=-%h/.config/rclone/env/%i.local.env
 
-ExecCondition=/usr/bin/nm-online -q -t 60
+# Best-effort wait (not ExecCondition: a condition failure skips the unit
+# with no Restart retry, leaving the mount absent until logout/login).
+ExecStartPre=-/usr/bin/nm-online -q -t 60
 ExecStartPre=-/usr/bin/fusermount3 -uzq ${RCLONE_MOUNT}
 ExecStartPre=/usr/bin/mkdir -p ${RCLONE_MOUNT}
 ExecStartPre=/usr/bin/mkdir -p ${RCLONE_CACHE}

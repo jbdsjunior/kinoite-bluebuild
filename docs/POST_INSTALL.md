@@ -241,7 +241,7 @@ A imagem não depende de endereços PCI estáticos: permissões DRM são resolvi
 Mensagens benignas que podem aparecer no `journalctl` e não indicam regressão do projeto:
 
 - **`systemd-remount-fs.service`** — `overlay: No changes allowed in reconfigure` no composefs. O root é `ro` por design e rejeita remount; o drop-in `60-composefs.conf` (`ConditionPathIsReadWrite=/`) evita a falha. Referências: [Bugzilla 2348934](https://bugzilla.redhat.com/show_bug.cgi?id=2348934) e [bootc #971](https://github.com/bootc-dev/bootc/issues/971).
-- **`grub-boot-success.service`** — unit de usuário do `grub2-tools` que tenta gravar `boot_success` em `/boot/grub2/grubenv`, inviável com `/boot` `ro` no bootc. O timer é mascarado por `common-systemd.yml`; o rollback é responsabilidade do bootc/bootupd. Referência: [Silverblue #625](https://github.com/fedora-silverblue/issue-tracker/issues/625).
+- **`grub-boot-success.timer`** — timer de usuário do `grub2-tools` que tenta gravar `boot_success` em `/boot/grub2/grubenv`, inviável com `/boot` `ro` no bootc. O timer é mascarado por `common-systemd.yml`; o rollback é responsabilidade do bootc/bootupd. Referência: [Silverblue #625](https://github.com/fedora-silverblue/issue-tracker/issues/625).
 - **`systemd-tmpfiles`** — `"/home" already exists and is not a directory` e `fchmod() of / failed: Read-only file system`: `/home` é symlink para `/var/home` e `/` é `ro` no composefs.
 - **udev no initramfs** — `Failed to resolve group 'lp'/'disk'/'kvm'`: o initramfs do dracut usa um `/etc/group` mínimo; as regras ignoram os grupos ausentes.
 - **`smartd`** — `Device: /dev/sda [SAT], no ATA CHECK POWER STATUS support`: o HDD não suporta o comando; o `-n standby` é ignorado e o smartd segue ativo.

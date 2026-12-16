@@ -8,6 +8,11 @@ Before=flatpak-add-fedora-repos.service
 
 [Service]
 Type=oneshot
+Environment=XDG_CACHE_HOME=/tmp
+ProtectSystem=full
+ReadWritePaths=/var/lib/flatpak /var/tmp -/run/flatpak
+ProtectHome=true
+PrivateTmp=true
 RemainAfterExit=yes
 ExecStart=-/usr/bin/flatpak remote-delete --system fedora
 ExecStart=-/usr/bin/flatpak remote-delete --system fedora-testing

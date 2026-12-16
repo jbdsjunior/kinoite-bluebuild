@@ -48,8 +48,11 @@ workspace.windowAdded.connect(function (w) {
     }
     function onGeometryChanged() {
         if (w.width > 0 && w.height > 0) {
-            w.frameGeometryChanged.disconnect(onGeometryChanged);
-            centerWindow(w);
+            // Disconnect only once centered (or no longer centerable);
+            // disconnecting unconditionally first would lose the retry.
+            if (centerWindow(w) || !isCenterable(w)) {
+                w.frameGeometryChanged.disconnect(onGeometryChanged);
+            }
         }
     }
     w.frameGeometryChanged.connect(onGeometryChanged);

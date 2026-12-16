@@ -7,6 +7,8 @@ modules:
       nonfree: rpmfusion
 
     install:
+      # Expected erasures: ffmpeg-free->ffmpeg and mesa-va-drivers->mesa-va-drivers-freeworld
+      # (RPM Fusion replacements of the Fedora freeworld-less builds).
       allow-erasing: true
       packages:
         # Core Audio/Video Framework (RPM Fusion)

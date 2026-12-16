@@ -47,8 +47,12 @@ jobs:
             cuda)
               echo 'matrix={"include":[{"flavor":"cuda","recipe":"recipe-cuda.yml"}]}' >> "$GITHUB_OUTPUT"
               ;;
-            *)
+            all)
               echo 'matrix={"include":[{"flavor":"amd","recipe":"recipe-amd.yml"},{"flavor":"cuda","recipe":"recipe-cuda.yml"}]}' >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "ERROR: unknown flavor: $FLAVOR" >&2
+              exit 1
               ;;
           esac
 

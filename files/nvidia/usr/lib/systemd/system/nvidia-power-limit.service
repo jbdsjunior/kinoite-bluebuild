@@ -6,6 +6,10 @@ ConditionPathExists=/dev/nvidiactl
 
 [Service]
 Type=oneshot
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
 ExecStart=-/usr/bin/nvidia-smi -pl 200
 
 [Install]

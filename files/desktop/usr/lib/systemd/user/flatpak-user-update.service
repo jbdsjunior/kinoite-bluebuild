@@ -7,6 +7,7 @@ ConditionUser=!@system
 
 [Service]
 Type=oneshot
+PrivateTmp=yes
 
 ExecCondition=/usr/bin/nm-online -q -t 60
 ExecStart=-/usr/bin/flatpak --user update -y --noninteractive

@@ -2,6 +2,7 @@
 
 modules:
   - type: akmods
+    base: main
     env:
       MULTILIB: "0"
     install: []

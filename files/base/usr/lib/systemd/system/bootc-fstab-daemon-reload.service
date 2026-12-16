@@ -1,11 +1,18 @@
 [Unit]
 Description=Reload systemd manager when bootc-fstab-edit updates /etc/fstab
 ConditionPathExists=/run/ostree-booted
-After=bootc-fstab-edit.service local-fs.target
+# DefaultDependencies=no: the implicit After=sysinit.target would cycle with
+# Before=local-fs-pre.target below.
+DefaultDependencies=no
+Wants=bootc-fstab-edit.service
+After=bootc-fstab-edit.service
+Before=local-fs-pre.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+ProtectHome=yes
+NoNewPrivileges=yes
 ExecCondition=/usr/bin/test /etc/fstab -nt /run/systemd/generator
 ExecStart=/usr/bin/systemctl daemon-reload
 

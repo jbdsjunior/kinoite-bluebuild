@@ -113,8 +113,8 @@ jobs:
                 echo "| \`${flavor}\` | \`${BASE_REF}\` | — | — | waiting (upstream inspect failed) |" >> "$GITHUB_STEP_SUMMARY"
                 continue
               fi
-              IFS=$'\t' read -r UPSTREAM_DIGEST BASE_KERNEL < <(
-                jq -r '[.Digest // "", .Labels["ostree.linux"] // ""] | @tsv' <<<"$BASE_META"
+              IFS='|' read -r UPSTREAM_DIGEST BASE_KERNEL < <(
+                jq -r '[.Digest // "", .Labels["ostree.linux"] // ""] | join("|")' <<<"$BASE_META"
               )
               if [[ -z "$UPSTREAM_DIGEST" ]]; then
                 echo "ERROR: could not resolve the digest of ${BASE_REF}" >&2
@@ -135,8 +135,8 @@ jobs:
             MISSING_PUBLISHED=0
 
             if IMAGE_META="$(skopeo inspect --creds "${GHCR_ACTOR}:${GHCR_TOKEN}" --override-os linux --override-arch amd64 --retry-times 3 "docker://${PUBLISHED}" 2>"$ERR_FILE")"; then
-              IFS=$'\t' read -r CURRENT_NAME CURRENT_DIGEST CURRENT_CREATED < <(
-                jq -r '[.Labels["org.opencontainers.image.base.name"] // "", .Labels["org.opencontainers.image.base.digest"] // "", .Created // ""] | @tsv' <<<"$IMAGE_META" 2>/dev/null || true
+              IFS='|' read -r CURRENT_NAME CURRENT_DIGEST CURRENT_CREATED < <(
+                jq -r '[.Labels["org.opencontainers.image.base.name"] // "", .Labels["org.opencontainers.image.base.digest"] // "", .Created // ""] | join("|")' <<<"$IMAGE_META" 2>/dev/null || true
               )
             else
               ERR_MSG="$(cat "$ERR_FILE")"
@@ -252,7 +252,7 @@ jobs:
             RUNNING="$(jq -r --arg f "$flavor" '
               first(
                 .[]
-                | select(.status == "queued" or .status == "in_progress")
+                | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting" or .status == "requested")
                 | select((.displayTitle | contains("(" + $f + ")")) or (.displayTitle | contains("(all)")))
                 | .status
               ) // empty' <<<"$RUNS")"
@@ -265,13 +265,18 @@ jobs:
 
             RECENT_FAILURE="$(jq -r --arg f "$flavor" --argjson hours "$BACKOFF_HOURS" '
               (now - ($hours * 3600)) as $cutoff
-              | first(
-                  .[]
-                  | select(.status == "completed")
-                  | select((.displayTitle | contains("(" + $f + ")")) or (.displayTitle | contains("(all)")))
-                )
-              | select(. != null and .conclusion == "failure" and (((.completedAt // .createdAt) | fromdateiso8601) > $cutoff))
-              | (.completedAt // .createdAt) // empty' <<<"$RUNS")"
+              | {
+                  last_failure: (map(select(.status == "completed" and .conclusion == "failure"
+                    and ((.displayTitle | contains("(" + $f + ")")) or (.displayTitle | contains("(all)"))))
+                    | (.completedAt // .createdAt)) | max),
+                  last_success: (map(select(.status == "completed" and .conclusion == "success"
+                    and ((.displayTitle | contains("(" + $f + ")")) or (.displayTitle | contains("(all)"))))
+                    | (.completedAt // .createdAt)) | max)
+                }
+              | select(.last_failure != null
+                  and ((.last_failure | fromdateiso8601) > $cutoff)
+                  and (.last_success == null or ((.last_failure | fromdateiso8601) > (.last_success | fromdateiso8601))))
+              | .last_failure' <<<"$RUNS")"
 
             if [[ -n "$RECENT_FAILURE" ]]; then
               echo "A ${flavor} build failed at ${RECENT_FAILURE}; backing off ${BACKOFF_HOURS}h."

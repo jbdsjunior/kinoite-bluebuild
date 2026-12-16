@@ -107,21 +107,6 @@ has_recovery_key() {
     grep -q 'systemd-recovery' <<<"$dump_text"
 }
 
-if [ "$SKIP_RECOVERY" -eq 0 ]; then
-    echo "=== [2/4] Generating Offline Recovery Key ==="
-    if has_recovery_key; then
-        echo "[SKIP] A systemd-recovery key is already enrolled; keeping the existing one."
-        echo "       (Delete it first if it was lost, or re-run with --skip-recovery-key.)"
-    else
-        echo "Notice: Save the printed recovery key in a secure offline location."
-        if ! systemd-cryptenroll --recovery-key "$DEVICE"; then
-            echo "[WARN] Recovery key enrollment failed; continuing with TPM 2.0 enrollment only." >&2
-        fi
-    fi
-else
-    echo "=== [2/4] Skipping Recovery Key Generation (--skip-recovery-key) ==="
-fi
-
 # Determine PIN policy (Apple Secure Enclave / FileVault model)
 if [ "$PIN_MODE" = "auto" ]; then
     if [ -t 0 ] && [ -t 1 ]; then
@@ -146,6 +131,21 @@ if [ "$PIN_MODE" = "auto" ]; then
     fi
 fi
 
+if [ "$SKIP_RECOVERY" -eq 0 ]; then
+    echo "=== [2/4] Generating Offline Recovery Key ==="
+    if has_recovery_key; then
+        echo "[SKIP] A systemd-recovery key is already enrolled; keeping the existing one."
+        echo "       (Delete it first if it was lost, or re-run with --skip-recovery-key.)"
+    else
+        echo "Notice: Save the printed recovery key in a secure offline location."
+        if ! systemd-cryptenroll --recovery-key "$DEVICE"; then
+            echo "[WARN] Recovery key enrollment failed; continuing with TPM 2.0 enrollment only." >&2
+        fi
+    fi
+else
+    echo "=== [2/4] Skipping Recovery Key Generation (--skip-recovery-key) ==="
+fi
+
 # --wipe-slot=tpm2 combined with --tpm2-device=auto enrolls first and only then
 # wipes older TPM2 enrollments (excluding the new one), so a failed enrollment
 # can never leave the volume without TPM unlock.
@@ -167,13 +167,13 @@ fi
 LUKS_UUID="$(cryptsetup luksUUID "$DEVICE" 2>/dev/null || true)"
 if [ -n "$LUKS_UUID" ] && [ -f /etc/crypttab ]; then
     # Match only non-comment lines, the same predicate used by the editor below.
-    uuid_line="$(grep -F "$LUKS_UUID" /etc/crypttab | grep -v '^[[:space:]]*#' || true)"
+    uuid_line="$(grep -E "(^|[[:space:]])UUID=${LUKS_UUID}([[:space:]]|$)" /etc/crypttab | grep -v '^[[:space:]]*#' || true)"
     if [ -n "$uuid_line" ]; then
         if ! grep -q "tpm2-device=" <<<"$uuid_line"; then
             local_tmp="$(mktemp /etc/crypttab.XXXXXX)"
             trap 'rm -f "$local_tmp"' EXIT
             if ! awk -v uuid="$LUKS_UUID" '
-                $0 !~ /^[[:space:]]*#/ && index($0, uuid) > 0 {
+                $0 !~ /^[[:space:]]*#/ && index($0, "UUID=" uuid) > 0 {
                     if (NF >= 4 && $4 != "" && $4 != "-") {
                         $4 = $4 ",tpm2-device=auto"; edited = 1
                     } else if (NF == 3) {
@@ -189,8 +189,9 @@ if [ -n "$LUKS_UUID" ] && [ -f /etc/crypttab ]; then
                 echo "ERROR: Failed to update /etc/crypttab entry for UUID $LUKS_UUID." >&2
                 exit 1
             fi
-            cat "$local_tmp" > /etc/crypttab
-            rm -f "$local_tmp"
+            # Atomic replace: local_tmp lives in /etc (same filesystem), so mv
+            # is a rename — a power loss can never leave a truncated crypttab.
+            mv "$local_tmp" /etc/crypttab
             trap - EXIT
             chmod 0600 /etc/crypttab 2>/dev/null || true
             if command -v restorecon >/dev/null 2>&1; then

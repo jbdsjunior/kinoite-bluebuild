@@ -6,4 +6,6 @@ kargs = [
   "modprobe.blacklist=nouveau",
   "rd.driver.blacklist=nvidia-drm",
   "modprobe.blacklist=nvidia-drm",
+  # Desliga PCIe PM globalmente (parâmetro por sistema, não por GPU): evita artefatos de resume/ASPM
+  "pcie_port_pm=off",
 ]

@@ -26,6 +26,9 @@ rclone.conf
 *.secret
 *.kdbx
 *.ovpn
+wg*.conf
+wireguard/
+*.nmconnection
 credentials*
 auth.json
 

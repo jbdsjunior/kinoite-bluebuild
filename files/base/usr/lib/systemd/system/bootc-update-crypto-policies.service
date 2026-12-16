@@ -9,11 +9,15 @@ DefaultDependencies=no
 Requires=local-fs.target
 After=local-fs.target
 Before=systemd-update-done.service
+Before=systemd-resolved.service
 Before=sysinit.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
 ExecStart=/bin/bash -ec 'policy=$(/usr/bin/update-crypto-policies --show); exec /usr/bin/update-crypto-policies --set "$$policy"'
 
 [Install]
