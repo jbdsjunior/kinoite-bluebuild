@@ -40,21 +40,23 @@ jobs:
         env:
           FLAVOR: ${{ inputs.flavor }}
         run: |
+          set -euo pipefail
+
           case "$FLAVOR" in
-            amd)
-              echo 'matrix={"include":[{"flavor":"amd","recipe":"recipe-amd.yml"}]}' >> "$GITHUB_OUTPUT"
-              ;;
-            cuda)
-              echo 'matrix={"include":[{"flavor":"cuda","recipe":"recipe-cuda.yml"}]}' >> "$GITHUB_OUTPUT"
-              ;;
-            all)
-              echo 'matrix={"include":[{"flavor":"amd","recipe":"recipe-amd.yml"},{"flavor":"cuda","recipe":"recipe-cuda.yml"}]}' >> "$GITHUB_OUTPUT"
-              ;;
+            amd|cuda) flavors=("$FLAVOR") ;;
+            all) flavors=(amd cuda) ;;
             *)
               echo "ERROR: unknown flavor: $FLAVOR" >&2
               exit 1
               ;;
           esac
+
+          items=()
+          for flavor in "${flavors[@]}"; do
+            items+=("{\"flavor\":\"${flavor}\",\"recipe\":\"recipe-${flavor}.yml\"}")
+          done
+          matrix="$(IFS=,; echo "${items[*]}")"
+          echo "matrix={\"include\":[${matrix}]}" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build Custom ${{ matrix.flavor == 'cuda' && 'CUDA' || 'AMD' }} Image
