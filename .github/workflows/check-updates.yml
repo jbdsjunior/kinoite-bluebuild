@@ -78,6 +78,10 @@ jobs:
           ERR_FILE="$(mktemp)"
           trap 'rm -f "$ERR_FILE"' EXIT
 
+          inspect_image() {
+            skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "$@"
+          }
+
           {
             echo "### Upstream Base Image Check"
             echo ""
@@ -100,7 +104,7 @@ jobs:
             BASE_REF="${BASE_IMAGE}:${IMAGE_VERSION}"
 
             if [[ -z "${UPSTREAM_CACHE[$BASE_REF]:-}" ]]; then
-              if ! BASE_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${BASE_REF}" 2>"$ERR_FILE")"; then
+              if ! BASE_META="$(inspect_image "docker://${BASE_REF}" 2>"$ERR_FILE")"; then
                 echo "ERROR: could not inspect ${BASE_REF}: $(cat "$ERR_FILE")" >&2
                 echo "| \`${flavor}\` | \`${BASE_REF}\` | — | — | waiting (upstream inspect failed) |" >> "$GITHUB_STEP_SUMMARY"
                 continue
@@ -126,7 +130,7 @@ jobs:
             CURRENT_CREATED=""
             MISSING_PUBLISHED=0
 
-            if IMAGE_META="$(skopeo inspect --creds "${GHCR_ACTOR}:${GHCR_TOKEN}" --override-os linux --override-arch amd64 --retry-times 3 "docker://${PUBLISHED}" 2>"$ERR_FILE")"; then
+            if IMAGE_META="$(inspect_image --creds "${GHCR_ACTOR}:${GHCR_TOKEN}" "docker://${PUBLISHED}" 2>"$ERR_FILE")"; then
               IFS='|' read -r CURRENT_NAME CURRENT_DIGEST CURRENT_CREATED < <(
                 jq -r '[.Labels["org.opencontainers.image.base.name"] // "", .Labels["org.opencontainers.image.base.digest"] // "", .Created // ""] | join("|")' <<<"$IMAGE_META" 2>/dev/null || true
               )
@@ -159,7 +163,7 @@ jobs:
               elif [[ "$flavor" == "cuda" ]]; then
                 AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${IMAGE_VERSION}"
                 if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
-                  if AKMODS_META="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
+                  if AKMODS_META="$(inspect_image "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
                     AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
                     echo "INFO: ${AKMODS_REF} digest=$(jq -r '.Digest // "?"' <<<"$AKMODS_META") kernel=${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
                   else
@@ -223,34 +227,29 @@ jobs:
           DISPATCH_FLAVORS=()
 
           for flavor in $STALE_FLAVORS; do
-            RUNNING="$(jq -r --arg f "$flavor" '
-              first(
-                .[]
-                | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting" or .status == "requested")
-                | select(((.displayTitle // "") | contains("(" + $f + ")")) or ((.displayTitle // "") | contains("(all)")))
-                | .status
-              ) // empty' <<<"$RUNS")"
+            GUARD="$(jq -r --arg f "$flavor" --argjson hours "$BACKOFF_HOURS" '
+              def matches:
+                (((.displayTitle // "") | contains("(" + $f + ")"))
+                  or ((.displayTitle // "") | contains("(all)")));
+              def ts: .updatedAt // .createdAt;
+              (now - ($hours * 3600)) as $cutoff
+              | (first(.[]
+                  | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting" or .status == "requested")
+                  | select(matches)
+                  | .status) // ""),
+                ((map(select(.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure") and matches) | ts) | max) as $last_failure
+                 | (map(select(.status == "completed" and .conclusion == "success" and matches) | ts) | max) as $last_success
+                 | select($last_failure != null
+                     and (($last_failure | fromdateiso8601) > $cutoff)
+                     and ($last_success == null or (($last_failure | fromdateiso8601) > ($last_success | fromdateiso8601))))
+                 | $last_failure) // ""' <<<"$RUNS")"
+            { IFS= read -r RUNNING; IFS= read -r RECENT_FAILURE; } <<<"$GUARD"
 
             if [[ -n "$RUNNING" ]]; then
               echo "build.yml is already ${RUNNING} for ${flavor}; skipping."
               echo "- \`${flavor}\`: skipped (build already \`${RUNNING}\`)" >> "$GITHUB_STEP_SUMMARY"
               continue
             fi
-
-            RECENT_FAILURE="$(jq -r --arg f "$flavor" --argjson hours "$BACKOFF_HOURS" '
-              (now - ($hours * 3600)) as $cutoff
-              | {
-                  last_failure: (map(select(.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure")
-                    and (((.displayTitle // "") | contains("(" + $f + ")")) or ((.displayTitle // "") | contains("(all)"))))
-                    | (.updatedAt // .createdAt)) | max),
-                  last_success: (map(select(.status == "completed" and .conclusion == "success"
-                    and (((.displayTitle // "") | contains("(" + $f + ")")) or ((.displayTitle // "") | contains("(all)"))))
-                    | (.updatedAt // .createdAt)) | max)
-                }
-              | select(.last_failure != null
-                  and ((.last_failure | fromdateiso8601) > $cutoff)
-                  and (.last_success == null or ((.last_failure | fromdateiso8601) > (.last_success | fromdateiso8601))))
-              | .last_failure' <<<"$RUNS")"
 
             if [[ -n "$RECENT_FAILURE" ]]; then
               echo "A ${flavor} build failed at ${RECENT_FAILURE}; backing off ${BACKOFF_HOURS}h."
