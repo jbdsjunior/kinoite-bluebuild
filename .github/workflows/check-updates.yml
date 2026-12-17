@@ -82,6 +82,15 @@ jobs:
             skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 "$@"
           }
 
+          row() {
+            echo "| \`$1\` | \`$2\` | $3 | $4 | $5 |" >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          waiting() {
+            STATUS="$1"
+            DISPATCH_READY=0
+          }
+
           {
             echo "### Upstream Base Image Check"
             echo ""
@@ -106,7 +115,7 @@ jobs:
             if [[ -z "${UPSTREAM_CACHE[$BASE_REF]:-}" ]]; then
               if ! BASE_META="$(inspect_image "docker://${BASE_REF}" 2>"$ERR_FILE")"; then
                 echo "ERROR: could not inspect ${BASE_REF}: $(cat "$ERR_FILE")" >&2
-                echo "| \`${flavor}\` | \`${BASE_REF}\` | — | — | waiting (upstream inspect failed) |" >> "$GITHUB_STEP_SUMMARY"
+                row "$flavor" "$BASE_REF" "—" "—" "waiting (upstream inspect failed)"
                 continue
               fi
               IFS='|' read -r UPSTREAM_DIGEST BASE_KERNEL < <(
@@ -114,7 +123,7 @@ jobs:
               )
               if [[ -z "$UPSTREAM_DIGEST" ]]; then
                 echo "ERROR: could not resolve the digest of ${BASE_REF}" >&2
-                echo "| \`${flavor}\` | \`${BASE_REF}\` | — | — | waiting (upstream digest missing) |" >> "$GITHUB_STEP_SUMMARY"
+                row "$flavor" "$BASE_REF" "—" "—" "waiting (upstream digest missing)"
                 continue
               fi
               UPSTREAM_CACHE[$BASE_REF]="$UPSTREAM_DIGEST"
@@ -157,30 +166,28 @@ jobs:
               # A published image without the base-digest label falls through
               # and dispatches: rebuilding rewrites the label. Waiting here
               # would deadlock, since only a rebuild sets it.
-              if [[ "$flavor" == "cuda" && -z "$BASE_KERNEL" ]]; then
-                STATUS="waiting (base kernel label missing)"
-                DISPATCH_READY=0
-              elif [[ "$flavor" == "cuda" ]]; then
-                AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${IMAGE_VERSION}"
-                if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
-                  if AKMODS_META="$(inspect_image "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
-                    AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
-                    echo "INFO: ${AKMODS_REF} digest=$(jq -r '.Digest // "?"' <<<"$AKMODS_META") kernel=${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
-                  else
-                    echo "WARNING: failed to inspect ${AKMODS_REF}: $(cat "$ERR_FILE")" >&2
-                    AKMODS_KERNEL_CACHE[$AKMODS_REF]="__INSPECT_ERROR__"
+              if [[ "$flavor" == "cuda" ]]; then
+                if [[ -z "$BASE_KERNEL" ]]; then
+                  waiting "waiting (base kernel label missing)"
+                else
+                  AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${IMAGE_VERSION}"
+                  if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
+                    if AKMODS_META="$(inspect_image "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
+                      AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
+                      echo "INFO: ${AKMODS_REF} digest=$(jq -r '.Digest // "?"' <<<"$AKMODS_META") kernel=${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
+                    else
+                      echo "WARNING: failed to inspect ${AKMODS_REF}: $(cat "$ERR_FILE")" >&2
+                      AKMODS_KERNEL_CACHE[$AKMODS_REF]="__INSPECT_ERROR__"
+                    fi
                   fi
-                fi
-                AKMODS_KERNEL="${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
-                if [[ "$AKMODS_KERNEL" == "__INSPECT_ERROR__" ]]; then
-                  STATUS="waiting (akmods inspect failed)"
-                  DISPATCH_READY=0
-                elif [[ -z "$AKMODS_KERNEL" ]]; then
-                  STATUS="waiting (akmods kernel label missing)"
-                  DISPATCH_READY=0
-                elif [[ "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
-                  STATUS="waiting (kernel ${BASE_KERNEL} != akmods ${AKMODS_KERNEL})"
-                  DISPATCH_READY=0
+                  AKMODS_KERNEL="${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
+                  if [[ "$AKMODS_KERNEL" == "__INSPECT_ERROR__" ]]; then
+                    waiting "waiting (akmods inspect failed)"
+                  elif [[ -z "$AKMODS_KERNEL" ]]; then
+                    waiting "waiting (akmods kernel label missing)"
+                  elif [[ "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
+                    waiting "waiting (kernel ${BASE_KERNEL} != akmods ${AKMODS_KERNEL})"
+                  fi
                 fi
               fi
 
@@ -196,7 +203,7 @@ jobs:
 
             echo "Status      : ${STATUS}"
             PUBLISHED_COL="${CURRENT_DIGEST:+\`${CURRENT_DIGEST:0:19}…\`}"
-            echo "| \`${flavor}\` | \`${BASE_REF}\` | \`${UPSTREAM_DIGEST:0:19}…\` | ${PUBLISHED_COL:-—} | ${STATUS} |" >> "$GITHUB_STEP_SUMMARY"
+            row "$flavor" "$BASE_REF" "${UPSTREAM_DIGEST:0:19}…" "${PUBLISHED_COL:-—}" "$STATUS"
           done
 
           echo "stale_flavors=${STALE_FLAVORS[*]:-}" >> "$GITHUB_OUTPUT"
@@ -213,6 +220,11 @@ jobs:
           BACKOFF_HOURS: "4"
         run: |
           set -euo pipefail
+
+          emit() {
+            echo "$1"
+            echo "$2" >> "$GITHUB_STEP_SUMMARY"
+          }
 
           # --branch only for branch refs: a tag ref would match nothing and
           # silently disable the running/backoff guards below.
@@ -246,14 +258,14 @@ jobs:
             { IFS= read -r RUNNING; IFS= read -r RECENT_FAILURE; } <<<"$GUARD"
 
             if [[ -n "$RUNNING" ]]; then
-              echo "build.yml is already ${RUNNING} for ${flavor}; skipping."
-              echo "- \`${flavor}\`: skipped (build already \`${RUNNING}\`)" >> "$GITHUB_STEP_SUMMARY"
+              emit "build.yml is already ${RUNNING} for ${flavor}; skipping." \
+                "- \`${flavor}\`: skipped (build already \`${RUNNING}\`)"
               continue
             fi
 
             if [[ -n "$RECENT_FAILURE" ]]; then
-              echo "A ${flavor} build failed at ${RECENT_FAILURE}; backing off ${BACKOFF_HOURS}h."
-              echo "- \`${flavor}\`: skipped (backoff ${BACKOFF_HOURS}h after failure at \`${RECENT_FAILURE}\`)" >> "$GITHUB_STEP_SUMMARY"
+              emit "A ${flavor} build failed at ${RECENT_FAILURE}; backing off ${BACKOFF_HOURS}h." \
+                "- \`${flavor}\`: skipped (backoff ${BACKOFF_HOURS}h after failure at \`${RECENT_FAILURE}\`)"
               continue
             fi
 
