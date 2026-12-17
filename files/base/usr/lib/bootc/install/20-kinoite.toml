@@ -1,3 +1,5 @@
 [install]
-root-fs-type = "btrfs"
 enforce-container-sigpolicy = true
+
+[install.filesystem.root]
+type = "btrfs"

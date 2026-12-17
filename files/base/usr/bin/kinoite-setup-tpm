@@ -213,7 +213,8 @@ KERNEL_VER="$(uname -r)"
 INITRAMFS_TARGET="/boot/initramfs-${KERNEL_VER}.img"
 
 if command -v bootc >/dev/null 2>&1; then
-    if cryptsetup luksDump --dump-json-metadata "$DEVICE" 2>/dev/null | grep -q '"systemd-tpm2"'; then
+    tpm2_dump="$(cryptsetup luksDump --dump-json-metadata "$DEVICE" 2>/dev/null || true)"
+    if grep -q '"systemd-tpm2"' <<<"$tpm2_dump"; then
         echo "[OK] TPM2 token confirmed in the LUKS2 header."
     else
         echo "ERROR: TPM2 token not found in the LUKS2 header after enrollment; check systemd-cryptenroll output above before rebooting." >&2

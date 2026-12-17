@@ -17,9 +17,10 @@ RemainAfterExit=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-NoNewPrivileges=yes
+# No NewPrivileges=yes triggers SELinux nnp_transition denial when executing
+# xserver_exec_t (nvidia-smi) directly from init_t; keep it unset.
 ExecStart=/usr/bin/true
-ExecStop=-/usr/bin/nvidia-smi -pl 200
+ExecStop=/usr/bin/nvidia-smi -pl 200
 
 [Install]
 WantedBy=sleep.target

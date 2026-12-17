@@ -2,7 +2,8 @@
 ColorScheme=Kinoite
 Font=JetBrainsMono Nerd Font,10.5,-1,5,50,0,0,0,0,0
 LineSpacing=2
-UseFontLineCharacters=true
+# Upstream on-disk key name (Konsole 26.12) has this spelling.
+UseFontLineChararacters=true
 
 [Cursor Options]
 CursorShape=2
@@ -12,9 +13,9 @@ UseCustomCursorColor=false
 Name=Kinoite
 Parent=FALLBACK/
 TerminalMargin=12
-WordCharacters=:@-./_~?&=%+#
 
-[Interaction]
+[Interaction Options]
+WordCharacters=:@-./_~?&=%+#
 AutoCopySelectedText=true
 UnderlineLinksEnabled=true
 UnderlineFilesEnabled=true

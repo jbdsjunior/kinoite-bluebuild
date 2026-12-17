@@ -13,6 +13,7 @@ AGENTS.md
 *.local.md
 PROMPT.md
 scripts/
+.bluebuild-scripts_*/
 
 # Not useful as LLM code context (license text, binary certificates, VCS metadir)
 LICENSE

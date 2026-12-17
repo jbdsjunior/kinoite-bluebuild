@@ -2,21 +2,21 @@
 # Lives in base/ (not desktop/) because it must run pre-graphical to drop
 # the Fedora remotes before any flatpak operation.
 Description=Remove Fedora flatpak repositories
-ConditionPathExists=!/var/lib/flatpak/.fedora-initialized
+ConditionPathExists=/usr/bin/flatpak
+ConditionPathExists=/var/lib/flatpak/repo/config
 Before=flatpak-system-helper.service
 
 [Service]
 Type=oneshot
 Environment=XDG_CACHE_HOME=/tmp
 ProtectSystem=full
-ReadWritePaths=/var/lib/flatpak /var/tmp -/run/flatpak
+ReadWritePaths=-/var/lib/flatpak /var/tmp -/run/flatpak
 ProtectHome=true
 PrivateTmp=true
 RemainAfterExit=yes
-ExecStart=-/usr/bin/flatpak remote-delete --system fedora
-ExecStart=-/usr/bin/flatpak remote-delete --system fedora-testing
-ExecStart=/usr/bin/mkdir -p /var/lib/flatpak
-ExecStart=/usr/bin/touch /var/lib/flatpak/.fedora-initialized
+# Re-checked every boot (idempotent): remove both remotes even when disabled
+# and fail visibly if deletion fails instead of touching a marker blindly.
+ExecStart=/bin/sh -ec 'remotes="$(/usr/bin/flatpak remotes --system --show-disabled --columns=name)"; for r in fedora fedora-testing; do if echo "$$remotes" | grep -qx "$$r"; then /usr/bin/flatpak remote-delete --system --force "$$r"; fi; done'
 
 [Install]
 WantedBy=multi-user.target

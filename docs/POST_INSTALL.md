@@ -196,7 +196,7 @@ Estes padrões são aplicados pela própria imagem e não exigem ação no pós-
 
 | Área | Padrão aplicado | Como reverter |
 | :--- | :--- | :--- |
-| DNS | `systemd-resolved` com Control D P2 (malware/ads) + `DNSOverTLS=opportunistic` (compatível com Tailscale MagicDNS), DNSSEC desativado | `sudo ln -sf /dev/null /etc/systemd/resolved.conf.d/60-dns.conf` + `sudo systemctl restart systemd-resolved` |
+| DNS | `systemd-resolved` com Control D P2 (malware/ads) + `DNSOverTLS=opportunistic` (compatível com Tailscale MagicDNS), DNSSEC desativado; em tailnets com **Override local DNS** ativo o `tailscale0` (`Default Route`) sombreia o servidor global — desative essa opção (mantendo o split DNS `~ts.net`) para usar Control D nas consultas gerais | `sudo ln -sf /dev/null /etc/systemd/resolved.conf.d/60-dns.conf` + `sudo systemctl restart systemd-resolved` |
 | Firewall | Zona `tailscale` (target `ACCEPT`) para a interface `tailscale0` | `sudo firewall-cmd --permanent --delete-zone=tailscale` |
 | Atualizações | `bootc upgrade` e Flatpak a cada 6 horas (`nm-online`), deixando o SO **staged** e notificando a sessão gráfica uma vez por digest | `sudo systemctl edit bootc-fetch-apply-updates.timer` ou `bootc-fetch-apply-updates.service` |
 | `fstab` / `bootc` | `bootc-fstab-daemon-reload.service` executa `systemctl daemon-reload` após `bootc-fstab-edit.service` quando `/etc/fstab` é regravado no boot | `sudo systemctl disable --now bootc-fstab-daemon-reload.service` |
@@ -221,9 +221,10 @@ A imagem não depende de endereços PCI estáticos: permissões DRM são resolvi
   - `Above 4G Decoding` = **`Enabled`** e `Re-Size BAR Support` = **`Auto`/`Enabled`**, garantindo abertura BAR1 completa de 16 GiB na RTX 3080 Ti.
   - `Global C-state Control` = **`Enabled`**, `CPPC` = **`Enabled`** e `CPPC Preferred Cores` = **`Enabled`**, permitindo o escalonamento fino via `amd-pstate-epp`.
   - **Verificação no host:** `cat /sys/devices/system/cpu/cpufreq/policy0/scaling_driver` deve retornar `amd-pstate-epp` (sem `CPPC` na UEFI o kernel registra `amd_pstate: the _CPC object is not present` e não cria políticas em `cpufreq/policy*`) e `nvidia-smi` deve listar a RTX 3080 Ti (ReBAR verificado pelo tamanho da barra em `lspci -v`).
-- **Limite de Potência NVIDIA (`nvidia-power-limit.service`):** aplica automaticamente `200 W` (`nvidia-smi -pl 200`) no boot e reaplica após retorno de suspensão/hibernação. Para verificar ou sobrescrever localmente:
+- **Limite de Potência NVIDIA (`nvidia-power-limit.service`):** aplica automaticamente `200 W` (`nvidia-smi -pl 200`) no boot e reaplica após retorno de suspensão/hibernação; falhas do `nvidia-smi` deixam a unit `failed` visível em `systemctl --failed`. Para verificar ou sobrescrever localmente:
   ```bash
   nvidia-smi -q -d POWER | grep -E "Power Limit|Default Power Limit"
+  systemctl status nvidia-power-limit.service
   sudo systemctl edit nvidia-power-limit.service
   ```
 - **Perfil de energia no KDE:** no uso diário, prefira o perfil **Equilibrado (`balanced`)** em vez de *Desempenho* (`throughput-performance`), evitando `dirty_bytes` elevados em cache Btrfs e `min_perf_pct` constantes.
