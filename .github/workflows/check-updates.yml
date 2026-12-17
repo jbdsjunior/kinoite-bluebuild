@@ -23,12 +23,6 @@ on:
   schedule:
     - cron: "23 */2 * * *"
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "Check only without dispatching build.yml"
-        required: false
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -211,7 +205,6 @@ jobs:
           REPO_REF: ${{ github.ref_name }}
           REPO_REF_TYPE: ${{ github.ref_type }}
           STALE_FLAVORS: ${{ steps.compare.outputs.stale_flavors }}
-          DRY_RUN: ${{ inputs.dry_run }}
           # After a failed build, wait this many hours before retrying a flavor.
           BACKOFF_HOURS: "4"
         run: |
@@ -275,12 +268,6 @@ jobs:
             TARGET_FLAVOR="all"
           else
             TARGET_FLAVOR="${DISPATCH_FLAVORS[0]}"
-          fi
-
-          if [[ "$DRY_RUN" == "true" ]]; then
-            echo "Dry run enabled; skipping dispatch for: ${DISPATCH_FLAVORS[*]}."
-            echo "- Dry run: would dispatch \`build.yml\` with \`flavor=${TARGET_FLAVOR}\`." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
           fi
 
           echo "Dispatching build.yml with flavor=${TARGET_FLAVOR}..."
