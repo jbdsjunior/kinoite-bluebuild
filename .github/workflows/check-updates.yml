@@ -14,9 +14,10 @@ name: check-updates
 # `bluebuild generate`/`build` fail (invalid reference) and would freeze this
 # gate at "up to date" forever.
 #
-# A build is dispatched only when a published image is missing, was built from
-# another base, or is behind the upstream digest. Transient registry errors abort
-# the check without triggering false rebuilds.
+# Each recipe is discovered dynamically. A build is dispatched only when the
+# published image (the last successful build) is missing or its recorded base
+# digest differs from the upstream digest; registry errors abort the check
+# without triggering false rebuilds.
 
 on:
   schedule:
@@ -76,11 +77,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          TARGETS=(
-            "amd:recipes/recipe-amd.yml"
-            "cuda:recipes/recipe-cuda.yml"
-          )
-
           declare -A UPSTREAM_CACHE=()
           declare -A BASE_KERNEL_CACHE=()
           declare -A AKMODS_KERNEL_CACHE=()
@@ -95,8 +91,10 @@ jobs:
             echo "| :--- | :--- | :--- | :--- | :--- |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for entry in "${TARGETS[@]}"; do
-            IFS=: read -r flavor recipe <<<"$entry"
+          for recipe in recipes/recipe-*.yml; do
+            [[ -f "$recipe" ]] || continue
+            flavor="${recipe#recipes/recipe-}"
+            flavor="${flavor%.yml}"
 
             BASE_IMAGE="$(yq -r '.["base-image"] // ""' "$recipe")"
             IMAGE_VERSION="$(yq -r '.["image-version"] // ""' "$recipe")"
@@ -154,37 +152,14 @@ jobs:
             echo "Image base  : ${CURRENT_NAME:-<none>}@${CURRENT_DIGEST:-<none>}"
             echo "Published created: ${CURRENT_CREATED:-<none>}"
 
-            # Force a periodic rebuild so recipe/files changes and external
-            # repos (RPMFusion/Terra/Tailscale) do not wait indefinitely for
-            # the next upstream base digest change.
-            IMAGE_TOO_OLD=0
-            IMAGE_AGE_SEC=""
-            if [[ -n "$CURRENT_CREATED" ]]; then
-              CREATED_EPOCH="$(date -d "$CURRENT_CREATED" +%s 2>/dev/null || echo 0)"
-              if [[ "$CREATED_EPOCH" -gt 0 ]]; then
-                IMAGE_AGE_SEC=$(( $(date +%s) - CREATED_EPOCH ))
-                if [[ "$IMAGE_AGE_SEC" -gt $((14 * 86400)) ]]; then
-                  IMAGE_TOO_OLD=1
-                fi
-              fi
-            fi
-
-            if [[ "$MISSING_PUBLISHED" -eq 0 && "$IMAGE_TOO_OLD" -eq 0 && "$CURRENT_NAME" == "$BASE_REF" && "$CURRENT_DIGEST" == "$UPSTREAM_DIGEST" ]]; then
+            if [[ "$MISSING_PUBLISHED" -eq 0 && "$CURRENT_NAME" == "$BASE_REF" && "$CURRENT_DIGEST" == "$UPSTREAM_DIGEST" ]]; then
               STATUS="up to date"
             else
               DISPATCH_READY=1
-              # Debounce 24h: Fedora publishes a new base digest roughly daily;
-              # rebuilding on every digest coalesces poorly (GHCR churn + host
-              # pulls). A recently published image waits even if the upstream
-              # digest already moved; a missing image dispatches immediately,
-              # and manual workflow_dispatch builds are never debounced.
-              if [[ "$MISSING_PUBLISHED" -eq 0 && -n "$IMAGE_AGE_SEC" && "$IMAGE_AGE_SEC" -lt $((24 * 3600)) ]]; then
-                STATUS="waiting (debounce: published ${IMAGE_AGE_SEC}s ago, <24h)"
-                DISPATCH_READY=0
-              # A published image without the base-digest label (pre-label era)
-              # falls through and dispatches: rebuilding rewrites the label.
-              # Waiting here would deadlock, since only a rebuild sets it.
-              elif [[ "$flavor" == "cuda" && -z "$BASE_KERNEL" ]]; then
+              # A published image without the base-digest label falls through
+              # and dispatches: rebuilding rewrites the label. Waiting here
+              # would deadlock, since only a rebuild sets it.
+              if [[ "$flavor" == "cuda" && -z "$BASE_KERNEL" ]]; then
                 STATUS="waiting (base kernel label missing)"
                 DISPATCH_READY=0
               elif [[ "$flavor" == "cuda" ]]; then
@@ -214,10 +189,8 @@ jobs:
               if [[ "$DISPATCH_READY" -eq 1 ]]; then
                 if [[ "$MISSING_PUBLISHED" -eq 1 ]]; then
                   STATUS="stale (missing)"
-                elif [[ "$IMAGE_TOO_OLD" -eq 1 ]]; then
-                  STATUS="stale (age > 14d)"
                 else
-                  STATUS="stale"
+                  STATUS="stale (base changed)"
                 fi
                 STALE_FLAVORS+=("$flavor")
               fi

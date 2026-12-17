@@ -31,7 +31,7 @@ sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-amd:l
 sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-cuda:latest
 ```
 
-Após a Etapa 2, reinicie e confirme com `sudo bootc status` (deployment em modo assinado). Não adie a Etapa 2: o timer de updates já está ativo na imagem (primeiro ciclo ~15 min após o boot), embora a política embarcada já exija assinatura para este repositório.
+Após a Etapa 2, reinicie e confirme com `sudo bootc status` (deployment em modo assinado). Não adie a Etapa 2: o timer de updates já está ativo na imagem (primeiro ciclo ~1 min após o boot), embora a política embarcada já exija assinatura para este repositório.
 
 > [!TIP]
 > **Confira os kernel args após o switch:** confirme com `rpm-ostree kargs` se os argumentos de `/usr/lib/bootc/kargs.d/` foram aplicados; no `kinoite-cuda` isso mantém `nouveau` e `nvidia-drm` bloqueados e preserva o isolamento headless da RTX 3080 Ti.
@@ -198,7 +198,7 @@ Estes padrões são aplicados pela própria imagem e não exigem ação no pós-
 | :--- | :--- | :--- |
 | DNS | `systemd-resolved` com Control D P2 (malware/ads) + `DNSOverTLS=opportunistic` (compatível com Tailscale MagicDNS), DNSSEC desativado; em tailnets com **Override local DNS** ativo o `tailscale0` (`Default Route`) sombreia o servidor global — desative essa opção (mantendo o split DNS `~ts.net`) para usar Control D nas consultas gerais | `sudo ln -sf /dev/null /etc/systemd/resolved.conf.d/60-dns.conf` + `sudo systemctl restart systemd-resolved` |
 | Firewall | Zona `tailscale` (target `ACCEPT`) para a interface `tailscale0` | `sudo firewall-cmd --permanent --delete-zone=tailscale` |
-| Atualizações | `bootc upgrade` e Flatpak a cada 6 horas (`nm-online`), deixando o SO **staged** e notificando a sessão gráfica uma vez por digest | `sudo systemctl edit bootc-fetch-apply-updates.timer` ou `bootc-fetch-apply-updates.service` |
+| Atualizações | `bootc upgrade` após 1 min do boot e a cada 1 hora, Flatpak a cada 6 horas (`nm-online`), deixando o SO **staged** | `sudo systemctl edit bootc-fetch-apply-updates.timer` ou `bootc-fetch-apply-updates.service` |
 | `fstab` / `bootc` | `bootc-fstab-daemon-reload.service` executa `systemctl daemon-reload` após `bootc-fstab-edit.service` quando `/etc/fstab` é regravado no boot | `sudo systemctl disable --now bootc-fstab-daemon-reload.service` |
 | KDE | Centralização de novas janelas (script `kinoite-window-center` em `kwinrc`) e Konsole translúcido (`Kinoite.profile`) | Preferências do sistema (configuração de usuário prevalece sobre `/etc/xdg`) |
 | GRUB | Menu oculto com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), instalado em `/boot/grub2/custom.cfg` pelo `kinoite-grub-menu.service`; `systemd.show_status=error` suprime linhas `[ OK ]` entre Plymouth e login | `sudo mount -o remount,rw /boot && sudo grub2-editenv - set menu_auto_hide=0 && sudo mount -o remount,ro /boot` (ou remover `/boot/grub2/custom.cfg`) |

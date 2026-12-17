@@ -78,7 +78,7 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 | [`SECURITY.md`](SECURITY.md) | Cosign signature verification policy, workflow permissions and vulnerability reporting |
 | [`cosign.pub`](cosign.pub) | Public Cosign verification key (the signing key lives in `SIGNING_SECRET`) |
 | [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-cuda.yml`, `modules/*.yml`) |
-| [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security, boot/kargs) and utilities (`kinoite-setup-tpm`, `kinoite-update-notify`, `kinoite-grub-menu`) |
+| [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security, boot/kargs) and utilities (`kinoite-setup-tpm`, `kinoite-grub-menu`) |
 | [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma KWin placement, fonts, Konsole, Flatpak timers) |
 | [`files/shell/`](files/shell/) | Shell & CLI overlays (`profile.d` prompt/aliases, Starship, Fastfetch, Topgrade) |
 | [`files/rclone/`](files/rclone/) | Cloud storage overlays (Rclone user service and Google Drive / OneDrive profiles) |
@@ -92,10 +92,10 @@ sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
 ## Builds
 
 Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
-or `cuda`) or are dispatched every 2 hours by `check-updates.yml` when the
-upstream base digest changes (subject to a 24h debounce and a 4h backoff
-after a failed build, or after 14 days; `cuda` waits until the akmods
-kernel matches the base kernel).
+or `cuda`) or are dispatched every 2 hours by `check-updates.yml` for each
+recipe whose upstream base digest differs from the last successful published
+image (with a 4h backoff after a failed build and a duplicate-run guard;
+`cuda` waits until the akmods kernel matches the base kernel).
 
 Convention: `README.md`/`SECURITY.md` in English; `PROJECTS.md` and `docs/POST_INSTALL.md` in pt-BR; code/CI/assets in English.
 
