@@ -252,7 +252,7 @@ jobs:
           fi
 
           RUNS="$(gh run list --repo "$REPO" --workflow=build.yml "${BRANCH_ARGS[@]}" --limit 50 \
-            --json status,conclusion,createdAt,completedAt,displayTitle)"
+            --json status,conclusion,createdAt,updatedAt,displayTitle)"
 
           DISPATCH_FLAVORS=()
 
@@ -276,10 +276,10 @@ jobs:
               | {
                   last_failure: (map(select(.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure")
                     and (((.displayTitle // "") | contains("(" + $f + ")")) or ((.displayTitle // "") | contains("(all)"))))
-                    | (.completedAt // .createdAt)) | max),
+                    | (.updatedAt // .createdAt)) | max),
                   last_success: (map(select(.status == "completed" and .conclusion == "success"
                     and (((.displayTitle // "") | contains("(" + $f + ")")) or ((.displayTitle // "") | contains("(all)"))))
-                    | (.completedAt // .createdAt)) | max)
+                    | (.updatedAt // .createdAt)) | max)
                 }
               | select(.last_failure != null
                   and ((.last_failure | fromdateiso8601) > $cutoff)
