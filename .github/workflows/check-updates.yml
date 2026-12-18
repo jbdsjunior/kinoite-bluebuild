@@ -141,7 +141,7 @@ jobs:
 
             if IMAGE_META="$(inspect_image --creds "${GHCR_ACTOR}:${GHCR_TOKEN}" "docker://${PUBLISHED}" 2>"$ERR_FILE")"; then
               IFS='|' read -r CURRENT_NAME CURRENT_DIGEST CURRENT_CREATED < <(
-                jq -r '[.Labels["org.opencontainers.image.base.name"] // "", .Labels["org.opencontainers.image.base.digest"] // "", .Created // ""] | join("|")' <<<"$IMAGE_META" 2>/dev/null || true
+                jq -r '[.Labels["org.opencontainers.image.base.name"] // "", .Labels["org.opencontainers.image.base.digest"] // "", .Created // ""] | join("|")' <<<"$IMAGE_META"
               )
             else
               ERR_MSG="$(cat "$ERR_FILE")"
