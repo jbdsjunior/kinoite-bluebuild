@@ -254,7 +254,7 @@ jobs:
                  | select($last_failure != null
                      and (($last_failure | fromdateiso8601) > $cutoff)
                      and ($last_success == null or (($last_failure | fromdateiso8601) > ($last_success | fromdateiso8601))))
-                 | $last_failure) // "")] | join("|")' <<<"$RUNS")"
+                 | $last_failure) // ""] | join("|")' <<<"$RUNS")"
             IFS='|' read -r RUNNING RECENT_FAILURE <<<"$GUARD"
 
             if [[ -n "$RUNNING" ]]; then
