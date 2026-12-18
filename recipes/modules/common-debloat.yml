@@ -13,3 +13,6 @@ modules:
         # rpm-ostree backend or update notifier)
         - plasma-discover-notifier
         - plasma-discover-rpm-ostree
+
+        # Unused Fedora Packager Online Accounts Integration (provides kaccounts-fedora-settings)
+        - kaccounts-fedora
