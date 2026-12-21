@@ -9,7 +9,7 @@ This project builds customized Fedora Kinoite container images using BlueBuild. 
 | `kinoite-amd:latest`       | `ghcr.io/jbdsjunior/kinoite-amd:latest`       | :white_check_mark: |
 | `kinoite-cuda:latest`      | `ghcr.io/jbdsjunior/kinoite-cuda:latest`      | :white_check_mark: |
 
-Fedora 45 reaches end-of-life on 2027-12-08; major-version upgrades bump `image-version` in both recipes under `recipes/`.
+Fedora 45 reaches end-of-life on 2027-12-08; `image-version: latest` floats with upstream in both recipes under `recipes/`, so supported releases follow the float until EOL.
 
 ## Image Verification and Integrity
 

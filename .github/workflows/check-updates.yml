@@ -170,23 +170,37 @@ jobs:
                 if [[ -z "$BASE_KERNEL" ]]; then
                   waiting "waiting (base kernel label missing)"
                 else
-                  AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${IMAGE_VERSION}"
-                  if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
-                    if AKMODS_META="$(inspect_image "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
-                      AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
-                      echo "INFO: ${AKMODS_REF} digest=$(jq -r '.Digest // "?"' <<<"$AKMODS_META") kernel=${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
+                  # image-version floats on 'latest': derive the Fedora major
+                  # from the base kernel label (…fc45…) for the akmods tag
+                  AKMODS_VERSION="${IMAGE_VERSION}"
+                  if [[ ! "${AKMODS_VERSION}" =~ ^[0-9]+$ ]]; then
+                    if [[ "${BASE_KERNEL}" =~ \.fc([0-9]+) ]]; then
+                      AKMODS_VERSION="${BASH_REMATCH[1]}"
                     else
-                      echo "WARNING: failed to inspect ${AKMODS_REF}: $(cat "$ERR_FILE")" >&2
-                      AKMODS_KERNEL_CACHE[$AKMODS_REF]="__INSPECT_ERROR__"
+                      AKMODS_VERSION=""
                     fi
                   fi
-                  AKMODS_KERNEL="${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
-                  if [[ "$AKMODS_KERNEL" == "__INSPECT_ERROR__" ]]; then
-                    waiting "waiting (akmods inspect failed)"
-                  elif [[ -z "$AKMODS_KERNEL" ]]; then
-                    waiting "waiting (akmods kernel label missing)"
-                  elif [[ "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
-                    waiting "waiting (kernel ${BASE_KERNEL} != akmods ${AKMODS_KERNEL})"
+                  if [[ -z "${AKMODS_VERSION}" ]]; then
+                    waiting "waiting (akmods version unknown)"
+                  else
+                    AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${AKMODS_VERSION}"
+                    if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
+                      if AKMODS_META="$(inspect_image "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
+                        AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
+                        echo "INFO: ${AKMODS_REF} digest=$(jq -r '.Digest // "?"' <<<"$AKMODS_META") kernel=${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
+                      else
+                        echo "WARNING: failed to inspect ${AKMODS_REF}: $(cat "$ERR_FILE")" >&2
+                        AKMODS_KERNEL_CACHE[$AKMODS_REF]="__INSPECT_ERROR__"
+                      fi
+                    fi
+                    AKMODS_KERNEL="${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
+                    if [[ "$AKMODS_KERNEL" == "__INSPECT_ERROR__" ]]; then
+                      waiting "waiting (akmods inspect failed)"
+                    elif [[ -z "$AKMODS_KERNEL" ]]; then
+                      waiting "waiting (akmods kernel label missing)"
+                    elif [[ "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
+                      waiting "waiting (kernel ${BASE_KERNEL} != akmods ${AKMODS_KERNEL})"
+                    fi
                   fi
                 fi
               fi

@@ -15,8 +15,8 @@ Immutable OCI image based on **Fedora Kinoite 45 (KDE Plasma 6 / Wayland)**, bui
 
 | Variant        | Base Image                      | Target                                   | Hardware Baseline                                                    |
 | :------------- | :------------------------------ | :--------------------------------------- | :------------------------------------------------------------------- |
-| `kinoite-amd`  | `quay.io/fedora-ostree-desktops/kinoite` | `ghcr.io/jbdsjunior/kinoite-amd:latest`  | AMD Ryzen 9 5950X + Radeon RX 6600 XT + 64 GB DDR4                   |
-| `kinoite-cuda` | `quay.io/fedora-ostree-desktops/kinoite` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | AMD display (RDNA2) + NVIDIA compute (CUDA/akmods) + 64 GB DDR4      |
+| `kinoite-amd`  | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-amd:latest`  | AMD Ryzen 9 5950X + Radeon RX 6600 XT + 64 GB DDR4                   |
+| `kinoite-cuda` | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | AMD display (RDNA2) + NVIDIA compute (CUDA/akmods) + 64 GB DDR4      |
 
 > [!WARNING]
 > This profile is calibrated for workstations with **64 GB RAM** (32 GB ZRAM `zstd` swap, Btrfs NoCOW rules, and Zen 3/RDNA2 workstation). A LUKS2-encrypted installation is required for TPM2 unlock. See [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md).
@@ -64,7 +64,7 @@ Full operational guide (partitioning, TPM 2.0 PCR 7+14 unlock with optional PIN,
 sudo bootc rollback
 
 # Revert to upstream stock Fedora Kinoite (same release train as this image)
-sudo bootc switch quay.io/fedora-ostree-desktops/kinoite:45
+sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 ```
 
 ---
