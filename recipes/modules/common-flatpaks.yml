@@ -6,30 +6,19 @@ modules:
       - notify: false
         scope: system
         install:
-          # Application & Package Management
-          - it.mijorus.gearlever
-
-          # Browsers & Web
-          - com.brave.Browser
-
-          # Development & Containers
-          - com.visualstudio.code
-          - com.ranfdev.DistroShelf
-          - io.github.mfat.sshpilot
-
-          - org.kde.kate
-
-          # Productivity & KDE Utilities
-          - org.gnome.Calculator
-          - org.kde.kclock
+          # KDE (Native)
+          - org.kde.gwenview
           - org.kde.okular
 
-          # System Monitoring
-          - io.missioncenter.MissionCenter
-
-          # Media & Streaming
-          - com.stremio.Stremio
-          - org.gnome.Decibels
+          # GNOME
+          - org.gnome.Calculator
           - org.gnome.Showtime
-          - org.kde.gwenview
+
+          # Third-party
+          - com.brave.Browser
+          - com.ranfdev.DistroShelf
+          - com.stremio.Stremio
+          - io.github.mfat.sshpilot
+          - io.missioncenter.MissionCenter
+          - it.mijorus.gearlever
           - org.qbittorrent.qBittorrent
