@@ -16,3 +16,6 @@ modules:
 
         # Unused Fedora Packager Online Accounts Integration (provides kaccounts-fedora-settings)
         - kaccounts-fedora
+
+        # Unused KDE debug-output settings module (KCM for qCDebug categories)
+        - kdebugsettings
