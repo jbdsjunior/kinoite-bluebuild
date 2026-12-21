@@ -115,7 +115,7 @@
 - `files/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado diretamente por `50-shell-prompt.sh` quando o usuário não tiver configuração própria.
 - `files/shell/etc/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa (sem repetir em subshells), fora de IDEs embutidas.
 - `files/shell/etc/profile.d/60-shell-aliases.sh`: define aliases de terminal, proteção interativa (`cp -i`, `mv -i`, `rm -i`), wrapper `_kinoite_topgrade` e atalhos de diagnóstico/manutenção (`gpu-status` e `gpu-watch`).
-- `files/shell/usr/share/topgrade/topgrade.toml`: configura execução não interativa do Topgrade com `bootc = true` (`rpm_ostree = false`), sem passos conflitantes (`toolbx`, `tailscale`).
+- `files/shell/usr/share/topgrade/topgrade.toml`: configura execução não interativa do Topgrade com `bootc = true` (`rpm_ostree = false`), sem passos conflitantes (`toolbx`, `tailscale`); o passo nativo `gearlever` é desabilitado e substituído por comando customizado com `--force` para atualizar AppImages em execução.
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem
 
