@@ -46,7 +46,7 @@
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors` p/ `sensors` manual, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/` (sobrescrevendo kargs), habilita `nvidia-persistenced`, `nvidia-power-limit`, `nvidia-power-limit-resume`, `nvidia-cdi-refresh.service`/`.path` e mascara `nvidia-powerd`.
-- `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Gearlever`, `Brave`, `VS Code`, `DistroShelf`, `sshpilot`, `Kate`, `Calculator`, `kclock`, `okular`, `MissionCenter`, `Stremio`, `Decibels`, `Showtime`, `Gwenview`, `qBittorrent`).
+- `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Gearlever`, `Brave`, `DistroShelf`, `sshpilot`, `MissionCenter`, `Stremio`, `Calculator`, `Decibels`, `Showtime`, `Gwenview`, `Okular`, `qBittorrent`).
 - `recipes/modules/common-systemd.yml`: habilita timers (`bootc-fetch-apply-updates`, `flatpak-*-update`), `bootc-*`, `flatpak-nuke-fedora`, `kinoite-grub-menu`, `tailscaled`, `tuned`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online` e `grub-boot-success.timer`.
 
 ## Kernel Arguments e Isolamento NVIDIA

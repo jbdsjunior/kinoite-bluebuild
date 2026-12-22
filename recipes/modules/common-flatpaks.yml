@@ -12,6 +12,7 @@ modules:
 
           # GNOME
           - org.gnome.Calculator
+          - org.gnome.Decibels
           - org.gnome.Showtime
 
           # Third-party
