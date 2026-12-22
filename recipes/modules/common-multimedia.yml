@@ -13,6 +13,7 @@ modules:
       packages:
         # Core Audio/Video Framework (RPM Fusion)
         - ffmpeg
+        - pipewire-codec-aptx
 
         # GStreamer Streaming & Codec Plugins
         - gstreamer1-plugins-bad-free-extras

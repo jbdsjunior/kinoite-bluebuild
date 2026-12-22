@@ -1,6 +1,7 @@
 # Peripheral access: VXE Mouse / Compx receivers (3554), MCHOSE X9 headset (3837),
-# BY Tech gaming keyboard (258a), ITE RGB motherboard and LED controller (048d)
-KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554|3837|258a|048d", MODE="0660", TAG+="uaccess"
+# BY Tech gaming keyboard (258a), ITE RGB motherboard and LED controller (048d),
+# Xenta/Beken gaming mouse and 2.4G receiver (1d57)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554|3837|258a|048d|1d57", MODE="0660", TAG+="uaccess"
 
 # Android ADB and Fastboot USB interfaces only (Google, OnePlus/OPPO, Samsung, Motorola, Xiaomi, Qualcomm, MediaTek)
 # Interface class filter prevents granting raw USB uaccess to unrelated mass-storage devices (e.g., Samsung external HDDs)
