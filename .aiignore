@@ -11,7 +11,9 @@
 .agents/
 AGENTS.md
 *.local.md
-PROMPT.md
+.kinoite-bluebuild/docs/PROMPT.md
+.kinoite-bluebuild/archive/
+.kinoite-bluebuild/tmp/
 scripts/
 .bluebuild-scripts_*/
 

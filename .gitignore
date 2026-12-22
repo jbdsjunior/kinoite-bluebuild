@@ -84,7 +84,9 @@ Thumbs.db
 .agents/
 AGENTS.md
 *.local.md
-PROMPT.md
+.kinoite-bluebuild/docs/PROMPT.md
+.kinoite-bluebuild/archive/
+.kinoite-bluebuild/tmp/
 
 # Local validation & diagnostic scripts (kept local-only)
 scripts/
