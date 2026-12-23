@@ -53,7 +53,7 @@ sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-cuda:
 
 ### 3) Post-installation & Maintenance
 
-Full operational guide (partitioning, TPM 2.0 PCR 7+14 unlock with optional PIN, Rclone FUSE, ROCm CDI, and recovery): [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md).
+Full operational guide (partitioning, TPM 2.0 PCR 7+14 unlock with optional PIN, Rclone FUSE, and recovery): [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md).
 
 ---
 

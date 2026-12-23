@@ -88,36 +88,7 @@ Atalhos no terminal (`files/shell/etc/profile.d/60-shell-aliases.sh`, lista comp
 - `setup-tpm`: `sudo kinoite-setup-tpm`.
 - `git-credential-libsecret` está instalado; ative o helper com `git config --global credential.helper libsecret`.
 
-## 4. IA local e contêineres ROCm / CUDA (CDI)
-
-A estação suporta aceleração na **RX 6600 XT** (variante `kinoite-amd` e base desktop da `kinoite-cuda`) e computação dedicada na **RTX 3080 Ti** (variante `kinoite-cuda`):
-
-1. **Host (`llamafile`, `llama.cpp`, GGUF) via Vulkan 1.4 (`radv` na RX 6600 XT):**
-   ```bash
-   ./seu-modelo.llamafile --gpu vulkan -ngl 99
-   ```
-   Em geral executa sem ajustes de SELinux; se houver denial, investigue com `ausearch -m avc -ts recent`.
-
-2. **Contêineres AMD ROCm/HIP (Ollama, PyTorch) via CDI (`/etc/cdi/amdgpu.yaml`):**
-   ```bash
-   podman run -d --device amd.com/gpu=all --ipc=host -v ollama:/root/.ollama:Z -p 11434:11434 --name ollama docker.io/ollama/ollama:rocm
-   ```
-
-3. **Contêineres NVIDIA CUDA na RTX 3080 Ti (`kinoite-cuda`) via CDI (`nvidia.com/gpu=all`):**
-   ```bash
-   # Ollama na GPU NVIDIA dedicada (Wayland/KDE permanecem na AMD):
-   podman run -d --device nvidia.com/gpu=all --security-opt=label=disable \
-     -v ollama:/root/.ollama -p 11434:11434 --name ollama-cuda docker.io/ollama/ollama:latest
-
-   # PyTorch / vLLM (cache JIT CUDA em `~/.nv/ComputeCache`, 2 GiB NoCOW):
-   podman run --rm -it --device nvidia.com/gpu=all --security-opt=label=disable \
-     -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
-     nvcr.io/nvidia/pytorch:25.02-py3
-   ```
-
-Pré-requisito: a spec CDI NVIDIA é gerada em runtime por `nvidia-cdi-refresh` (habilitado na imagem) em `/run/cdi/nvidia.yaml`; confirme com `ls /run/cdi` antes do `podman run`. Sem ela (ex.: MOK não inscrito), `nvidia.com/gpu=all` não é encontrado.
-
-## 5. Montagens FUSE de nuvem (Rclone)
+## 4. Montagens FUSE de nuvem (Rclone)
 
 Os remotes montam fora da home em `/run/user/$UID/cloud/<Remote>`, com cache VFS persistente em `~/.cache/rclone` (`0700`, NoCOW `+C`):
 
@@ -135,7 +106,7 @@ rclone config reconnect GoogleDrive:
 
 Os diretórios montados ficam em `/run/user/` (excluídos do indexador Baloo) e o `rclone@.service` bloqueia diretórios `.Trash-*` e `.Trash` na montagem.
 
-## 6. Rollback e recuperação
+## 5. Rollback e recuperação
 
 ```bash
 # Reverter para o deployment anterior
@@ -149,7 +120,7 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 journalctl -u bootc-fetch-apply-updates.service -n 50 --no-pager
 ```
 
-## 7. Senha do GRUB e do root
+## 6. Senha do GRUB e do root
 
 Para impedir edição da linha do kernel (`init=/bin/bash` ou parâmetros não autorizados) por quem tem acesso físico, defina as duas senhas:
 
@@ -167,7 +138,7 @@ Para impedir edição da linha do kernel (`init=/bin/bash` ou parâmetros não a
    ```
    Se o sistema entrar em modo `emergency` ou `rescue` (ex.: falha crítica de disco), o shell de manutenção exige a senha do root.
 
-## 8. Comportamentos padrão da imagem
+## 7. Comportamentos padrão da imagem
 
 Padrões aplicados pela imagem, sem ação no pós-instalação. Úteis antes de depurar comportamento inesperado:
 
@@ -182,7 +153,7 @@ Padrões aplicados pela imagem, sem ação no pós-instalação. Úteis antes de
 
 No primeiro boot após o deploy da imagem que adiciona o `kinoite-grub-menu.service`, o serviço grava o `custom.cfg` e o menu fica oculto a partir do boot seguinte (instalações novas usam o drop-in `12-kinoite-menu-hidden.cfg` desde o primeiro boot).
 
-### 8.1 Detecção de GPUs
+### 7.1 Detecção de GPUs
 
 A imagem não depende de endereços PCI estáticos: permissões DRM são resolvidas pelo driver (`amdgpu`), e o CDI AMD assume a AMD como primeira GPU (invariante do perfil headless, no qual `nvidia-drm` está bloqueado):
 
@@ -190,43 +161,3 @@ A imagem não depende de endereços PCI estáticos: permissões DRM são resolvi
 | :--- | :--- | :--- |
 | Permissões DRM | Upstream (`50-udev-default.rules`: `renderD*` 0666); `70-hardware.rules` concede `uaccess` apenas a periféricos USB/Android | [`files/base/usr/lib/udev/rules.d/70-hardware.rules`](../files/base/usr/lib/udev/rules.d/70-hardware.rules) |
 | CDI AMD (ROCm/HIP) | Estático por desenho do perfil: `/dev/dri/renderD128`, `/dev/dri/card0` e `/dev/kfd` (CDI não aceita symlink `hostPath`) | [`files/rocm/etc/cdi/amdgpu.yaml`](../files/rocm/etc/cdi/amdgpu.yaml) |
-
-### 8.2 UEFI/BIOS e energia (X570 + Ryzen 9 5950X + RTX 3080 Ti)
-
-Checklist de BIOS recomendado:
-
-- `Power Supply Idle Control` = **`Typical Current Idle`** (*Advanced → AMD CBS → CPU Common Options*); usar PBO/Curve Optimizer com cuidado, evitando offsets negativos agressivos nos núcleos principais.
-- `Above 4G Decoding` = **`Enabled`** e `Re-Size BAR Support` = **`Auto`/`Enabled`** (BAR1 de 16 GiB na RTX 3080 Ti).
-- `Global C-state Control`, `CPPC` e `CPPC Preferred Cores` = **`Enabled`**, para o `amd-pstate-epp` ter o `_CPC` que o kernel exige.
-- Verificação no host: `cat /sys/devices/system/cpu/cpufreq/policy0/scaling_driver` deve retornar `amd-pstate-epp`. Sem `CPPC` na UEFI, o kernel registra `amd_pstate: the _CPC object is not present` no journal e nenhum driver cpufreq sobe; confirme também que `nvidia-smi` lista a RTX 3080 Ti e que a barra ReBAR aparece em `lspci -v`.
-- Limite de potência NVIDIA: `nvidia-power-limit.service` aplica `200 W` (`nvidia-smi -pl 200`) no boot e após suspensão/hibernação; se o `nvidia-smi` falhar, a unit fica `failed` visível em `systemctl --failed`. Para verificar ou sobrescrever localmente:
-  ```bash
-  nvidia-smi -q -d POWER | grep -E "Power Limit|Default Power Limit"
-  systemctl status nvidia-power-limit.service
-  sudo systemctl edit nvidia-power-limit.service
-  ```
-- Perfil de energia no KDE: prefira **Equilibrado (`balanced`)** no dia a dia, em vez de *Desempenho* (`throughput-performance`), que mantém `dirty_bytes` elevados no cache Btrfs e `min_perf_pct` constantes.
-
-### 8.3 Troubleshooting por sintoma
-
-| Sintoma | Verificação |
-| :--- | :--- |
-| GPU NVIDIA invisível (`nvidia-smi` vazio) | Secure Boot/MOK (§1.1): `mokutil --sb-state`, `journalctl -u nvidia-cdi-refresh` |
-| Desbloqueio TPM não acontece | Re-execute `sudo kinoite-setup-tpm --pin` (§2.2) após atualizar firmware/MOK; o token é confirmado no header LUKS2 |
-| `--device amd.com/gpu=all` / `nvidia.com/gpu=all` not found | CDI gerado? `ls /run/cdi` (AMD: imagem; NVIDIA: `nvidia-cdi-refresh`) |
-| Update de SO não aplicou | Fica **staged**: reinicie (`pending-updates` para conferir) |
-| AppImage aborta com "AppImages require FUSE to run" | A imagem já traz FUSE2 (`rpm -q fuse fuse-libs`, `ldconfig -p \| grep libfuse.so.2`, `ls -l /usr/bin/fusermount` deve estar `-rwsr-xr-x`); se o binário ainda reclamar, rode com `./app.AppImage --appimage-extract-and-run` |
-| Remote Rclone não monta | Token expirado: reconecte o remote (§5) |
-
-## 9. Ruído conhecido de log (upstream)
-
-Mensagens benignas no `journalctl`, sem regressão do projeto:
-
-- **`systemd-remount-fs.service`** — `overlay: No changes allowed in reconfigure` no composefs. O root é `ro` por design e rejeita remount; o drop-in `60-composefs.conf` (`ConditionPathIsReadWrite=/`) evita a falha. Referências: [Bugzilla 2348934](https://bugzilla.redhat.com/show_bug.cgi?id=2348934) e [bootc #971](https://github.com/bootc-dev/bootc/issues/971).
-- **`grub-boot-success.timer`** — timer de usuário do `grub2-tools` que tenta gravar `boot_success` em `/boot/grub2/grubenv`, inviável com `/boot` `ro` no bootc. O timer é mascarado por `common-systemd.yml`; o rollback é responsabilidade do bootc/bootupd. Referência: [Silverblue #625](https://github.com/fedora-silverblue/issue-tracker/issues/625).
-- **`systemd-tmpfiles`** — `"/home"`, `"/srv"` e `"/root"`: "already exists and is not a directory", além de `fchmod() of / failed: Read-only file system`: `/home` é symlink para `/var/home`, `/srv` e `/root` já vêm da imagem como diretórios não gerenciáveis pelo tmpfiles e `/` é `ro` no composefs.
-- **udev no initramfs** — `Failed to resolve group 'lp'/'disk'/'kvm'`: o initramfs do dracut usa um `/etc/group` mínimo; as regras ignoram os grupos ausentes.
-- **`smartd`** — `Device: /dev/sda [SAT], no ATA CHECK POWER STATUS support`: o HDD não suporta o comando; o `-n standby` é ignorado e o smartd segue ativo.
-- **IBus** — `Two services allocated for the same bus name org.freedesktop.IBus`: conflito de ativação D-Bus entre serviços de sessão; inofensivo.
-- **`tailscaled`** — `PollNetMap: unexpected EOF` e `logtail: ... 429`: reconexão/limite transitório do control plane.
-- **`KSplash`** — `dbus-:1.3-org.kde.KSplash@0.service: Failed with result 'exit-code'` uma vez por login (presente em todos os boots verificados); serviço transitório do splash screen do KDE — a sessão abre normalmente logo em seguida, sem relação com o projeto.
