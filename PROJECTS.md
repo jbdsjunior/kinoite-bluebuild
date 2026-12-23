@@ -25,7 +25,7 @@
 - `files/nvidia/` contém exclusivamente os arquivos de suporte e isolamento da GPU NVIDIA.
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
-- `README.md` apresenta visão geral e ponteiros para este catálogo e o runbook, em inglês.
+- `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
 - `SECURITY.md` documenta a política de verificação Cosign e permissões mínimas do CI/CD em inglês.
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone e recuperação em português do Brasil.
 - `LICENSE` declara a licença Apache 2.0 do projeto.
