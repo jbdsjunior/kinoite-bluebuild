@@ -6,7 +6,7 @@
 - A árvore `/usr/lib/` e `/usr/share/` concentra as configurações do sistema para manter `/etc/` limpo.
 - O flavor `kinoite-amd` atende sistemas 100% AMD sem nenhum arquivo, driver ou karg NVIDIA.
 - O flavor `kinoite-cuda` herda toda a base AMD e adiciona a camada de drivers e isolamento headless NVIDIA para CUDA/compute.
-- A estação de referência usa Ryzen 9 5950X (escalonamento via `amd-pstate-epp` quando `CPPC`/`CPPC Preferred Cores` estão habilitados na UEFI), placa Gigabyte X570 AORUS PRO WIFI em UEFI com Secure Boot e fTPM 2.0, 64 GB DDR4 e 32 GB ZRAM zstd.
+- A estação de referência usa Ryzen 9 5950X, placa Gigabyte X570 AORUS PRO WIFI em UEFI com Secure Boot e fTPM 2.0, 64 GB DDR4 e 32 GB ZRAM zstd.
 - A GPU primária é a AMD Radeon RX 6600 XT (`amdgpu`), dedicada a display Wayland, KDE Plasma, Vulkan/VA-API e VMs.
 - A GPU secundária é a NVIDIA RTX 3080 Ti (`nvidia`), isolada em modo headless exclusivamente para CUDA, PyTorch e LLMs locais.
 - O armazenamento usa NVMe PCIe Gen4 de 1 TB em Btrfs e discos auxiliares de 1 TB; a rede usa Intel I211 GbE e Intel Wi-Fi 6E AX210.
@@ -25,7 +25,7 @@
 - `files/nvidia/` contém exclusivamente os arquivos de suporte e isolamento da GPU NVIDIA.
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
-- `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
+- `README.md` apresenta visão geral e ponteiros para este catálogo e o runbook, em inglês.
 - `SECURITY.md` documenta a política de verificação Cosign e permissões mínimas do CI/CD em inglês.
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone e recuperação em português do Brasil.
 - `LICENSE` declara a licença Apache 2.0 do projeto.

@@ -4,10 +4,10 @@
 
 This project builds customized Fedora Kinoite container images using BlueBuild. Security updates are tracked automatically via 2-hourly upstream base image checks and applied through triggered or manual image builds.
 
-| Variant                    | Reference Target                              |     Supported      |
-| :------------------------- | :-------------------------------------------- | :----------------: |
-| `kinoite-amd:latest`       | `ghcr.io/jbdsjunior/kinoite-amd:latest`       | :white_check_mark: |
-| `kinoite-cuda:latest`      | `ghcr.io/jbdsjunior/kinoite-cuda:latest`      | :white_check_mark: |
+| Variant              | Reference target                        | Supported |
+| :------------------- | :-------------------------------------- | :-------: |
+| `kinoite-amd:latest` | `ghcr.io/jbdsjunior/kinoite-amd:latest` | Yes |
+| `kinoite-cuda:latest` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | Yes |
 
 Fedora 45 reaches end-of-life on 2027-12-08; `image-version: latest` floats with upstream in both recipes under `recipes/`, so supported releases follow the float until EOL.
 
@@ -23,7 +23,6 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-cuda:latest
 
 ## Supply Chain and Secret Governance
 
-To protect both user workstation privacy and project infrastructure integrity:
 - **Zero Credentials in Code:** Secrets, OAuth tokens, SSH keys, and VPN profiles (WireGuard `wg*.conf`/`wireguard/`, OpenVPN `*.ovpn`, NetworkManager `*.nmconnection`) are excluded via `.gitignore`; review diffs before committing (no secret-scanning automation is configured).
 - **Least-Privilege Workflow Tokens:** each workflow declares the minimum scope it needs and third-party actions are pinned to commit SHAs:
 
@@ -33,8 +32,8 @@ To protect both user workstation privacy and project infrastructure integrity:
   | `check-updates.yml` | read | read | write |
   | `cleanup.yml` | – | write | write |
 
-  `packages: write` is required to publish signed images to GHCR (build) and delete old versions (cleanup); `actions: write` dispatches/deletes workflow runs. The Cosign private key is accessed securely via repository secret (`SIGNING_SECRET`).
-- **Public Key Only:** Only the public verification key (`cosign.pub`) is tracked in the repository. Signing keys remain secured within GitHub Actions Secrets (`SIGNING_SECRET`).
+  `packages: write` is required to publish signed images to GHCR (build) and delete old versions (cleanup); `actions: write` dispatches/deletes workflow runs.
+- **Public Key Only:** Only the public verification key (`cosign.pub`) is tracked in the repository; the Cosign private key stays in the `SIGNING_SECRET` repository secret.
 - **External RPM Repositories:** Terra and Tailscale are consumed with `gpgcheck=1` (RPM signatures are enforced) but `repo_gpgcheck=0`, to avoid transient CDN failures on `repomd.xml.asc`. Residual risk: repository metadata itself is unsigned, so a compromised or replayed metadata stream could attempt a downgrade/replay of otherwise validly signed packages.
 
 ## Reporting a Vulnerability
