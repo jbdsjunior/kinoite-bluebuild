@@ -110,6 +110,8 @@
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/etc/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`), impedindo que o `plasma-browser-integration` crie diretórios em `~/.var/app/` e overrides de navegadores Flatpak não instalados.
+- `files/desktop/usr/share/kinoite/browsers/brave-flags.conf`: flags declarativas do Brave Flatpak (Wayland nativo, rasterização GPU/zero-copy e decode VA-API `AcceleratedVideoDecodeLinuxGL` na AMD).
+- `files/desktop/usr/share/user-tmpfiles.d/60-browser-flags.conf`: copia à força (`C+`) as flags para `~/.var/app/com.brave.Browser/config/brave-flags.conf` a cada login.
 - `files/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
 - `files/desktop/etc/xdg/konsolerc`: define `Kinoite.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
 - `files/desktop/usr/share/konsole/Kinoite.profile`: fonte JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, barra de rolagem oculta e interação (`AutoCopySelectedText`, sublinhado de links/arquivos, `UseFontLineChararacters` do upstream).
