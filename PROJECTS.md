@@ -15,9 +15,9 @@
 
 ## Estrutura do Repositório e Documentação
 
-- `recipes/` reúne os manifestos principais (`recipe-*.yml`) e `recipes/modules/` reúne os módulos compartilhados (`common-*.yml`, exceto `cuda-nvidia.yml`, exclusivo do flavor `kinoite-cuda`, e `nvidia-display.yml`, exclusivo do flavor `kinoite-nvidia`).
+- `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; exclusivos por flavor: `amd-cleanup.yml` (só `kinoite-amd`), `cuda-nvidia.yml` (só `kinoite-cuda`) e `nvidia-display.yml` (só `kinoite-nvidia`).
 - `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
-- `files/desktop/` contém as configurações de ambiente desktop KDE Plasma, fontes, Konsole e timers Flatpak.
+- `files/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `files/rclone/` contém as definições de montagem automática em nuvem via Rclone.
 - `files/virt/` contém as configurações de autorização e Btrfs NoCOW de usuário da pilha de virtualização KVM/Libvirt.
@@ -26,6 +26,7 @@
 - `files/nvidia/` contém exclusivamente os arquivos de isolamento headless da GPU NVIDIA do flavor `kinoite-cuda`.
 - `files/nvidia-common/` contém o suporte NVIDIA compartilhado pelos flavors `kinoite-cuda` e `kinoite-nvidia` (certificado MOK, power limit, cache CUDA).
 - `files/nvidia-display/` contém o delta de display do flavor `kinoite-nvidia` (kargs com modeset e dracut com a pilha DRM NVIDIA); a ausência de blacklist/Pin Mesa é o ponto do teste.
+- `files/amd-cleanup/` contém a limpeza espelhada aplicada só à `kinoite-amd` (resíduo de `$HOME` deixado pelos flavors NVIDIA).
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
@@ -40,10 +41,11 @@
 
 - As receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); installer in-image fixado em `v0.9.43` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave do `cli_version` e rotações do tag flutuante quebram.
 - O digest da base é resolvido pelo BlueBuild no build (`org.opencontainers.image.base.digest`); nunca adicione `@sha256:` ou tag em `base-image`.
-- `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
+- `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD e aplica a limpeza de resíduo dos flavors NVIDIA.
 - `recipes/recipe-cuda.yml`: compila a imagem `kinoite-cuda` para estações AMD + NVIDIA headless (CUDA/compute).
 - `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` de teste A/B com NVIDIA como GPU primária de display e AMD secundária.
 - `recipes/modules/common-files.yml`: aplica os overlays de domínio compartilhados (`base`, `desktop`, `shell`, `rclone`, `virt`, `rocm`, `tailscale`).
+- `recipes/modules/amd-cleanup.yml`: aplica `files/amd-cleanup/` (user-tmpfiles que remove `~/.nv` residual) somente na `kinoite-amd`.
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
@@ -66,15 +68,16 @@
 - `files/nvidia/usr/lib/modprobe.d/zz-nvidia-headless.conf`: sobrescreve `nvidia.conf` por precedência alfabética (`zz-`) e bloqueia `nvidia-drm`/`nvidia_drm` redirecionando para `/usr/bin/true`.
 - `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: fixa Mesa para EGL/GLX e desabilita o ICD Vulkan NVIDIA (`VK_LOADER_DRIVERS_DISABLE=*nvidia*`) só no flavor headless.
 - `files/nvidia-common/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648` nos dois flavors NVIDIA.
-- `files/nvidia/usr/lib/tmpfiles.d/60-nvidia-headless.conf`: prioriza Mesa EGL via symlink `/etc/glvnd/egl_vendor.d/00_mesa.json` para daemons com ambiente limpo (`virtqemud`/`qemu`) preservando `10_nvidia.json` para CDI.
+- `files/nvidia/usr/share/glvnd/egl_vendor.d/00_mesa.json`: prioriza Mesa EGL para daemons com ambiente limpo (`virtqemud`/`qemu`) pelo scan default de `/usr/share/glvnd/egl_vendor.d` (`00_` antes de `10_nvidia.json`), preservando `10_nvidia.json` para CDI e sem tocar em `/etc`.
 - `files/nvidia-common/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
+- `files/amd-cleanup/usr/share/user-tmpfiles.d/60-nvidia-residue.conf`: remove `~/.nv/ComputeCache` (e `~/.nv` se vazio) no login da `kinoite-amd`, limpando resíduo dos flavors NVIDIA após troca de imagem.
 - `files/nvidia-common/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `200 W` via `nvidia-smi -pl 200` no boot (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
 - `files/nvidia-common/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `200 W` após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
 - `files/nvidia/etc/xdg/autostart/nvidia-settings-load.desktop`: oculta o autostart do `nvidia-settings` na GPU headless, evitando unidade de usuário falha por ausência de display X.
 - `files/nvidia-common/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
 - `files/nvidia-display/usr/lib/bootc/kargs.d/10-bluebuild-nvidia-kargs.toml`: kargs de display da `kinoite-nvidia`, blacklist `nouveau` e `nvidia-drm.modeset=1`, sem blacklist de `nvidia-drm`.
 - `files/nvidia-display/usr/lib/dracut/dracut.conf.d/99-nvidia-display.conf`: força `nvidia`/`nvidia_drm`/`nvidia_modeset`/`nvidia_uvm` no initramfs para modeset precoce da GPU primária.
-- `files/nvidia-display/usr/lib/tmpfiles.d/60-nvidia-display.conf`: remove do `/etc` persistente o resíduo do flavor headless (pin EGL Mesa-first) após troca de imagem.
+- `files/nvidia-display/usr/lib/tmpfiles.d/60-nvidia-display.conf`: remove do `/etc` persistente o pin EGL Mesa-first legado deixado pelo flavor headless antigo (limpeza transitória no flavor display).
 
 ## Armazenamento, ZRAM, Memória e Segurança
 
@@ -116,14 +119,14 @@
 ## Desktop KDE, Navegadores e Terminal
 
 - `files/desktop/etc/fonts/conf.d/64-font-aliases.conf`: define aliases de fontes (`Inter Variable`, `JetBrainsMono Nerd Font`, `FiraCode Nerd Font`) preservando preferências de renderização do usuário no KDE.
-- `files/desktop/etc/xdg/kwinrc`: ativa o script KWin `kinoite-window-center` (`[Plugins]`) para novas janelas no Wayland; o posicionamento centralizado nativo (`Placement=Centered`) é o default compilado do KWin e não é repetido aqui.
+- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kwinrc`: ativa o script KWin `kinoite-window-center` (`[Plugins]`) para novas janelas no Wayland; o posicionamento centralizado nativo (`Placement=Centered`) é o default compilado do KWin e não é repetido aqui.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
-- `files/desktop/etc/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`), impedindo que o `plasma-browser-integration` crie diretórios em `~/.var/app/` e overrides de navegadores Flatpak não instalados.
+- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
 - `files/desktop/usr/share/kinoite/browsers/brave-flags.conf`: flags declarativas do Brave Flatpak (Wayland nativo, rasterização GPU/zero-copy e decode VA-API `AcceleratedVideoDecodeLinuxGL` na AMD).
-- `files/desktop/usr/share/user-tmpfiles.d/60-browser-flags.conf`: copia à força (`C+`) as flags para `~/.var/app/com.brave.Browser/config/brave-flags.conf` a cada login.
+- `files/desktop/usr/share/user-tmpfiles.d/60-browser-flags.conf`: cria (`C`, só se ausente) as flags em `~/.var/app/com.brave.Browser/config/brave-flags.conf` sem sobrescrever edição do usuário.
 - `files/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
-- `files/desktop/etc/xdg/konsolerc`: define `Kinoite.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
+- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Kinoite.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
 - `files/desktop/usr/share/konsole/Kinoite.profile`: fonte JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, barra de rolagem oculta e interação (`AutoCopySelectedText`, sublinhado de links/arquivos, `UseFontLineChararacters` do upstream).
 - `files/desktop/usr/share/konsole/Kinoite.colorscheme`: define paleta escura Tokyo Night com vidro fosco (`Opacity=0.92`, `Blur=true`).
 - `files/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda.
@@ -160,8 +163,10 @@
 - É proibido desativar `sulogin` em modos de resgate ou emergência.
 - É proibido adicionar kargs obsoletos ou redundantes (`preempt=full`, `nowatchdog`, `tsc=reliable`, `amd_iommu=on`, `iommu=pt`, `amd_pstate=active`).
 - É proibido codificar endereços PCI estáticos (`pci-0000:..`) em regras `udev`, specs CDI ou scripts quando houver detecção por driver.
-- É proibido colocar configurações em `/etc/` quando o subsistema suportar `/usr/lib/` ou `/usr/share/` (exceções válidas: `profile.d`, `fonts/conf.d`, `xdg`, `cdi`, `pki/akmods/certs`, `sudoers.d`).
+- É proibido colocar configurações em `/etc/` quando o subsistema suportar `/usr/lib/` ou `/usr/share/` (exceções: `profile.d`, `fonts/conf.d`, `xdg/autostart`, `cdi`, `pki/akmods/certs`, `sudoers.d`).
+- Defaults KDE vão em `/usr/share/kde-settings/kde-profile/default/xdg/` e ICD EGL em `/usr/share/glvnd/egl_vendor.d/`.
 - É proibido fazer downgrade de pacotes base ou usar `type: script` nas receitas quando houver solução declarativa.
 - Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceção: `gnome-boxes` RPM para integração direta com libvirt/virgl/SPICE).
 - Linguagens, SDKs e CLIs de desenvolvimento devem rodar isolados em contêineres Distrobox ou Podman.
-- Configurações padrão devem ser herdadas de `/usr/share/` e `/etc/xdg/`; quando um sandbox exigir arquivo em `$HOME`, provisiona-se de forma determinística via `user-tmpfiles.d` (`C+`).
+- Configurações padrão devem ser herdadas de `/usr/share/` e `/etc/xdg/`; quando um sandbox exigir arquivo em `$HOME`, provisiona-se de forma determinística via `user-tmpfiles.d` (`C`, sem sobrescrever edição do usuário).
+- É proibido tmpfiles/user-tmpfiles de flavor criar ou alterar arquivo em `/etc` ou `$HOME` sem fonte na imagem ou limpeza espelhada no flavor que não o usa; exceções: crypttab, MOK/EFI, `/var`, `/run` e dados/caches do usuário.

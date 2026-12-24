@@ -85,13 +85,14 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`cosign.pub`](cosign.pub) | Public Cosign verification key (the signing key lives in `SIGNING_SECRET`) |
 | [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-cuda.yml`, `recipe-nvidia.yml`, `modules/*.yml`) |
 | [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security, boot/kargs) and utilities (`kinoite-setup-tpm`, `kinoite-grub-menu`) |
-| [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma KWin/KDED configs, fonts, Konsole, Flatpak timers) |
+| [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma vendor defaults, fonts, Konsole, Flatpak timers) |
 | [`files/shell/`](files/shell/) | Shell & CLI overlays (`profile.d` prompt/aliases, Starship, Fastfetch, Topgrade) |
 | [`files/rclone/`](files/rclone/) | Cloud storage overlays (Rclone user service and Google Drive / OneDrive profiles) |
 | [`files/virt/`](files/virt/) | Virtualization overlays (KVM/libvirt polkit rule and user VM Btrfs NoCOW) |
 | [`files/rocm/`](files/rocm/) | AMD ROCm/HIP compute overlays (CDI `amdgpu.yaml`, `HSA_OVERRIDE_GFX_VERSION`) |
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
-| [`files/nvidia/`](files/nvidia/) | CUDA-flavor headless NVIDIA isolation guards (DRM blacklist, Mesa pinning) |
+| [`files/nvidia/`](files/nvidia/) | CUDA-flavor headless NVIDIA isolation guards (DRM blacklist, Mesa-first EGL vendor file in `/usr/share`) |
+| [`files/amd-cleanup/`](files/amd-cleanup/) | AMD-only cleanup of `$HOME` residue left by the NVIDIA flavors (`~/.nv`) |
 | [`files/nvidia-common/`](files/nvidia-common/) | NVIDIA support shared by both NVIDIA flavors (MOK certificate, power limits, CUDA cache/NoCOW) |
 | [`files/nvidia-display/`](files/nvidia-display/) | NVIDIA test-flavor display delta (DRM modeset kargs, initramfs NVIDIA drivers) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |

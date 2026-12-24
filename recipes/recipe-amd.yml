@@ -25,6 +25,9 @@ modules:
   # Domain-layered configuration overlays (precede systemd unit enablement)
   - from-file: modules/common-files.yml
 
+  # Cleanup of residue left by the other flavors (user-tmpfiles on ~/.nv)
+  - from-file: modules/amd-cleanup.yml
+
   # Systemd units and Flatpaks
   - from-file: modules/common-systemd.yml
   - from-file: modules/common-flatpaks.yml
