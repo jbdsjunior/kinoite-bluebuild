@@ -6,6 +6,7 @@
 - A árvore `/usr/lib/` e `/usr/share/` concentra as configurações do sistema para manter `/etc/` limpo.
 - O flavor `kinoite-amd` atende sistemas 100% AMD sem nenhum arquivo, driver ou karg NVIDIA.
 - O flavor `kinoite-cuda` herda toda a base AMD e adiciona a camada de drivers e isolamento headless NVIDIA para CUDA/compute.
+- O flavor `kinoite-nvidia` é o teste A/B de display: mesma base comum, NVIDIA primária de display (modeset liberado) e AMD secundária, sem nenhum isolamento headless.
 - A estação de referência usa Ryzen 9 5950X, placa Gigabyte X570 AORUS PRO WIFI em UEFI com Secure Boot e fTPM 2.0, 64 GB DDR4 e 32 GB ZRAM zstd.
 - A GPU primária é a AMD Radeon RX 6600 XT (`amdgpu`), dedicada a display Wayland, KDE Plasma, Vulkan/VA-API e VMs.
 - A GPU secundária é a NVIDIA RTX 3080 Ti (`nvidia`), isolada em modo headless exclusivamente para CUDA, PyTorch e LLMs locais.
@@ -14,7 +15,7 @@
 
 ## Estrutura do Repositório e Documentação
 
-- `recipes/` reúne os manifestos principais (`recipe-*.yml`) e `recipes/modules/` reúne os módulos compartilhados (`common-*.yml`, exceto `cuda-nvidia.yml`, exclusivo do flavor `kinoite-cuda`).
+- `recipes/` reúne os manifestos principais (`recipe-*.yml`) e `recipes/modules/` reúne os módulos compartilhados (`common-*.yml`, exceto `cuda-nvidia.yml`, exclusivo do flavor `kinoite-cuda`, e `nvidia-display.yml`, exclusivo do flavor `kinoite-nvidia`).
 - `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
 - `files/desktop/` contém as configurações de ambiente desktop KDE Plasma, fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
@@ -22,7 +23,9 @@
 - `files/virt/` contém as configurações de autorização e Btrfs NoCOW de usuário da pilha de virtualização KVM/Libvirt.
 - `files/rocm/` contém as configurações da pilha de computação AMD ROCm/HIP (CDI e variáveis de ambiente).
 - `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
-- `files/nvidia/` contém exclusivamente os arquivos de suporte e isolamento da GPU NVIDIA.
+- `files/nvidia/` contém exclusivamente os arquivos de isolamento headless da GPU NVIDIA do flavor `kinoite-cuda`.
+- `files/nvidia-common/` contém o suporte NVIDIA compartilhado pelos flavors `kinoite-cuda` e `kinoite-nvidia` (certificado MOK, power limit, cache CUDA).
+- `files/nvidia-display/` contém o delta de display do flavor `kinoite-nvidia` (kargs com modeset e dracut com a pilha DRM NVIDIA); a ausência de blacklist/Pin Mesa é o ponto do teste.
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
@@ -35,17 +38,19 @@
 
 ## Receitas BlueBuild
 
-- Ambas as receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); installer in-image fixado em `v0.9.43` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave do `cli_version` e rotações do tag flutuante quebram.
+- As receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); installer in-image fixado em `v0.9.43` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave do `cli_version` e rotações do tag flutuante quebram.
 - O digest da base é resolvido pelo BlueBuild no build (`org.opencontainers.image.base.digest`); nunca adicione `@sha256:` ou tag em `base-image`.
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-cuda.yml`: compila a imagem `kinoite-cuda` para estações AMD + NVIDIA headless (CUDA/compute).
+- `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` de teste A/B com NVIDIA como GPU primária de display e AMD secundária.
 - `recipes/modules/common-files.yml`: aplica os overlays de domínio compartilhados (`base`, `desktop`, `shell`, `rclone`, `virt`, `rocm`, `tailscale`).
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors` p/ `sensors` manual, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
-- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/` (sobrescrevendo kargs), habilita `nvidia-persistenced`, `nvidia-power-limit`, `nvidia-power-limit-resume`, `nvidia-cdi-refresh.service`/`.path` e mascara `nvidia-powerd`.
+- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia-common/` + `files/nvidia/` headless (sobrescrevendo kargs), habilita persistenced/power-limit/CDI e mascara `nvidia-powerd`.
+- `recipes/modules/nvidia-display.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia-common/` e `files/nvidia-display/`, habilita os mesmos serviços NVIDIA do flavor CUDA/compute e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Gearlever`, `Brave`, `DistroShelf`, `sshpilot`, `MissionCenter`, `Stremio`, `Calculator`, `Decibels`, `Showtime`, `Gwenview`, `Okular`, `qBittorrent`).
 - `recipes/modules/common-systemd.yml`: habilita timers (`bootc-fetch-apply-updates`, `flatpak-*-update`), `bootc-*`, `flatpak-nuke-fedora`, `kinoite-grub-menu`, `tailscaled`, `tuned`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online` e `grub-boot-success.timer`.
 
@@ -54,17 +59,21 @@
 - `initcall_blacklist=simpledrm_platform_driver_init` aplica-se só à `kinoite-cuda` via `00-bluebuild-nvidia-kargs.toml`, evitando conflito de framebuffer em dual-GPU.
 - `rd.driver.blacklist=nouveau` e `modprobe.blacklist=nouveau` bloqueiam `nouveau` no initramfs e userspace da imagem `kinoite-cuda`.
 - `rd.driver.blacklist=nvidia-drm` e `modprobe.blacklist=nvidia-drm` impedem nó gráfico DRM na NVIDIA preservando nós CUDA (`/dev/nvidia*`).
+- `nvidia-drm.modeset=1` aplica-se só à `kinoite-nvidia`, via `10-bluebuild-nvidia-kargs.toml` que reafirma a baseline do akmods sem blacklist de `nvidia-drm`.
 - `files/nvidia/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml`: kargs do akmods sem `nvidia-drm.modeset=1`: `initcall_blacklist=simpledrm_platform_driver_init`, blacklist `nouveau`/`nvidia-drm`, `pcie_port_pm=off`.
 - `files/base/usr/lib/bootc/kargs.d/10-kinoite-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
 - `files/nvidia/usr/lib/dracut/dracut.conf.d/99-nvidia.conf`: mantém apenas `amdgpu` em `force_drivers` e omite `nvidia_drm`/`nvidia-drm` do initramfs para carregar módulos NVIDIA sob demanda no userspace.
 - `files/nvidia/usr/lib/modprobe.d/zz-nvidia-headless.conf`: sobrescreve `nvidia.conf` por precedência alfabética (`zz-`) e bloqueia `nvidia-drm`/`nvidia_drm` redirecionando para `/usr/bin/true`.
-- `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: fixa Mesa para EGL/GLX, desabilita ICD Vulkan NVIDIA (`VK_LOADER_DRIVERS_DISABLE=*nvidia*`), ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
+- `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: fixa Mesa para EGL/GLX e desabilita o ICD Vulkan NVIDIA (`VK_LOADER_DRIVERS_DISABLE=*nvidia*`) só no flavor headless.
+- `files/nvidia-common/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648` nos dois flavors NVIDIA.
 - `files/nvidia/usr/lib/tmpfiles.d/60-nvidia-headless.conf`: prioriza Mesa EGL via symlink `/etc/glvnd/egl_vendor.d/00_mesa.json` para daemons com ambiente limpo (`virtqemud`/`qemu`) preservando `10_nvidia.json` para CDI.
-- `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
-- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `200 W` via `nvidia-smi -pl 200` no boot (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
-- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `200 W` após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
+- `files/nvidia-common/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
+- `files/nvidia-common/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `200 W` via `nvidia-smi -pl 200` no boot (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
+- `files/nvidia-common/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `200 W` após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
 - `files/nvidia/etc/xdg/autostart/nvidia-settings-load.desktop`: oculta o autostart do `nvidia-settings` na GPU headless, evitando unidade de usuário falha por ausência de display X.
-- `files/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
+- `files/nvidia-common/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
+- `files/nvidia-display/usr/lib/bootc/kargs.d/10-bluebuild-nvidia-kargs.toml`: kargs de display da `kinoite-nvidia`, blacklist `nouveau` e `nvidia-drm.modeset=1`, sem blacklist de `nvidia-drm`.
+- `files/nvidia-display/usr/lib/dracut/dracut.conf.d/99-nvidia-display.conf`: força `nvidia`/`nvidia_drm`/`nvidia_modeset`/`nvidia_uvm` no initramfs para modeset precoce da GPU primária.
 
 ## Armazenamento, ZRAM, Memória e Segurança
 
@@ -137,15 +146,15 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`, `cuda` ou `all` via BlueBuild (`chunkah: true`, `max_layers: 256`, `zstd`, `verify_install: true`, `maximize_build_space: true`) e assina com Cosign.
-- `.github/workflows/check-updates.yml`: descobre receitas dinamicamente a cada 2 horas (`23 */2 * * *`) e dispara build se o digest upstream difere do último build publicado com sucesso (guarda de run duplicado, retentativa após falha e gate `ostree.linux`/akmods para `cuda`).
+- `.github/workflows/build.yml`: compila `amd`, `cuda`, `nvidia` ou `all` via BlueBuild (`chunkah: true`, `max_layers: 256`, `zstd`, `verify_install: true`, `maximize_build_space: true`) e assina com Cosign.
+- `.github/workflows/check-updates.yml`: descobre receitas dinamicamente a cada 2 horas (`23 */2 * * *`) e dispara build se o digest difere do último publicado (guarda de run duplicado, retentativa pós-falha e gate `ostree.linux`/akmods para `cuda`/`nvidia`).
 - `.github/workflows/cleanup.yml`: remove versões antigas das imagens mantendo as 15 mais recentes (`latest` isenta) e limpa históricos de runs diariamente em horário off-peak (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
 
 ## Invariantes e Critérios de Software
 
-- É proibido adicionar `nvidia-drm.modeset=1` ou permitir render nodes DRM na GPU secundária NVIDIA.
+- É proibido adicionar `nvidia-drm.modeset=1` ou permitir render nodes DRM na GPU secundária NVIDIA da `kinoite-cuda`; na `kinoite-nvidia` de teste o inverso vale (modeset obrigatório, sem blacklist de `nvidia-drm`).
 - É proibido fixar tag ou digest (`@sha256:`) em `base-image` nas receitas: a versão vem de `image-version` e o digest é fixado pelo BlueBuild no build.
 - É proibido desativar `sulogin` em modos de resgate ou emergência.
 - É proibido adicionar kargs obsoletos ou redundantes (`preempt=full`, `nowatchdog`, `tsc=reliable`, `amd_iommu=on`, `iommu=pt`, `amd_pstate=active`).

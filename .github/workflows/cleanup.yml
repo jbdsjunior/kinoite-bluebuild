@@ -23,6 +23,7 @@ jobs:
         package:
           - "kinoite-amd"
           - "kinoite-cuda"
+          - "kinoite-nvidia"
     steps:
       - name: Delete old package versions
         uses: actions/delete-package-versions@4dbb860504f6d0cde296a192842138c03915746a # main post-v5.0.0 (no newer tag; SHA-pinned)

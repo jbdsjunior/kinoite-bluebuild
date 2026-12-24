@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+
+modules:
+  - type: akmods
+    base: main
+    env:
+      MULTILIB: "0"
+    install: []
+    nvidia-driver: nvidia-open
+
+  # Shared NVIDIA support (MOK cert, power limits, CUDA cache) plus the
+  # display overlay. Unlike cuda-nvidia.yml there is deliberately no
+  # headless overlay: nothing here blacklists nvidia-drm, pins Mesa via
+  # environment/tmpfiles, or hides nvidia-settings, so the RTX 3080 Ti can
+  # drive the desktop and be A/B-tested against the AMD RX 6600 XT.
+  - type: files
+    files:
+      - source: nvidia-common
+        destination: /
+      - source: nvidia-display
+        destination: /
+
+  - type: systemd
+    system:
+      enabled:
+        - nvidia-persistenced.service
+        - nvidia-power-limit.service
+        - nvidia-power-limit-resume.service
+        # CDI spec generation is explicit here (defense in depth); do not
+        # rely on the akmods package preset alone.
+        - nvidia-cdi-refresh.service
+        - nvidia-cdi-refresh.path
+      # nvidia-powerd is intentionally not masked (unlike the headless
+      # flavor): as primary/display GPU it should follow its own preset.

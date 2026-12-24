@@ -17,6 +17,7 @@ Immutable OCI image based on **Fedora Kinoite 45 (KDE Plasma 6 / Wayland)**, bui
 | :------------- | :------------------------------ | :--------------------------------------- | :------------------------------------------------------------------- |
 | `kinoite-amd`  | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-amd:latest`  | AMD Ryzen 9 5950X + Radeon RX 6600 XT + 64 GB DDR4                   |
 | `kinoite-cuda` | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | AMD display (RDNA2) + NVIDIA compute (CUDA/akmods) + 64 GB DDR4      |
+| `kinoite-nvidia` | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-nvidia:latest` | NVIDIA display (test flavor, no headless isolation) + AMD secondary + 64 GB DDR4 |
 
 > [!WARNING]
 > This profile is calibrated for workstations with **64 GB RAM** (32 GB ZRAM `zstd` swap, Btrfs NoCOW rules, and Zen 3/RDNA2 workstation). A LUKS2-encrypted installation is required for TPM2 unlock. See [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md).
@@ -36,6 +37,9 @@ sudo bootc switch ghcr.io/jbdsjunior/kinoite-amd:latest
 # CUDA variant (AMD display + headless NVIDIA compute)
 sudo bootc switch ghcr.io/jbdsjunior/kinoite-cuda:latest
 
+# NVIDIA variant (test: NVIDIA primary display, AMD secondary, no headless isolation)
+sudo bootc switch ghcr.io/jbdsjunior/kinoite-nvidia:latest
+
 systemctl reboot
 ```
 
@@ -49,6 +53,9 @@ sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-amd:l
 
 # CUDA variant
 sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-cuda:latest
+
+# NVIDIA variant (test flavor)
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-nvidia:latest
 ```
 
 ### 3) Post-installation & Maintenance
@@ -76,7 +83,7 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) | Operational post-install guide (TPM 2.0, Rclone FUSE, recovery) |
 | [`SECURITY.md`](SECURITY.md) | Cosign signature verification policy, workflow permissions and vulnerability reporting |
 | [`cosign.pub`](cosign.pub) | Public Cosign verification key (the signing key lives in `SIGNING_SECRET`) |
-| [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-cuda.yml`, `modules/*.yml`) |
+| [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-cuda.yml`, `recipe-nvidia.yml`, `modules/*.yml`) |
 | [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security, boot/kargs) and utilities (`kinoite-setup-tpm`, `kinoite-grub-menu`) |
 | [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma KWin/KDED configs, fonts, Konsole, Flatpak timers) |
 | [`files/shell/`](files/shell/) | Shell & CLI overlays (`profile.d` prompt/aliases, Starship, Fastfetch, Topgrade) |
@@ -84,18 +91,20 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`files/virt/`](files/virt/) | Virtualization overlays (KVM/libvirt polkit rule and user VM Btrfs NoCOW) |
 | [`files/rocm/`](files/rocm/) | AMD ROCm/HIP compute overlays (CDI `amdgpu.yaml`, `HSA_OVERRIDE_GFX_VERSION`) |
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
-| [`files/nvidia/`](files/nvidia/) | CUDA-flavor NVIDIA overlays (MOK certificate, headless compute isolation guards, and CUDA NoCOW cache) |
+| [`files/nvidia/`](files/nvidia/) | CUDA-flavor headless NVIDIA isolation guards (DRM blacklist, Mesa pinning) |
+| [`files/nvidia-common/`](files/nvidia-common/) | NVIDIA support shared by both NVIDIA flavors (MOK certificate, power limits, CUDA cache/NoCOW) |
+| [`files/nvidia-display/`](files/nvidia-display/) | NVIDIA test-flavor display delta (DRM modeset kargs, initramfs NVIDIA drivers) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
 | [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 2h) and registry cleanup |
 
 ## Builds
 
-Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
-or `cuda`) or are dispatched every 2 hours by `check-updates.yml` for each
+Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`,
+`cuda` or `nvidia`) or are dispatched every 2 hours by `check-updates.yml` for each
 recipe whose upstream base digest differs from the last successful published
 image (with a duplicate-run guard; a failed build leaves the image stale and is
-retried on the next check; `cuda` waits until the akmods kernel matches the
-base kernel).
+retried on the next check; `cuda` and `nvidia` wait until the akmods kernel matches
+the base kernel).
 
 Convention: `README.md`/`SECURITY.md` and code/CI/assets in English; `docs/POST_INSTALL.md` in pt-BR.
 

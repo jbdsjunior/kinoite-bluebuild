@@ -8,8 +8,9 @@ This project builds customized Fedora Kinoite container images using BlueBuild. 
 | :------------------- | :-------------------------------------- | :-------: |
 | `kinoite-amd:latest` | `ghcr.io/jbdsjunior/kinoite-amd:latest` | Yes |
 | `kinoite-cuda:latest` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | Yes |
+| `kinoite-nvidia:latest` | `ghcr.io/jbdsjunior/kinoite-nvidia:latest` | Yes |
 
-Fedora 45 reaches end-of-life on 2027-12-08; `image-version: latest` floats with upstream in both recipes under `recipes/`, so supported releases follow the float until EOL.
+Fedora 45 reaches end-of-life on 2027-12-08; `image-version: latest` floats with upstream in all recipes under `recipes/`, so supported releases follow the float until EOL.
 
 ## Image Verification and Integrity
 
@@ -19,6 +20,7 @@ You can verify the image authenticity before rebasing or switching:
 ```bash
 cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-amd:latest
 cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-cuda:latest
+cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
 ```
 
 ## Supply Chain and Secret Governance

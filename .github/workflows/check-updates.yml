@@ -168,7 +168,7 @@ jobs:
               # A published image without the base-digest label falls through
               # and dispatches: rebuilding rewrites the label. Waiting here
               # would deadlock, since only a rebuild sets it.
-              if [[ "$flavor" == "cuda" ]]; then
+              if [[ "$flavor" == "cuda" || "$flavor" == "nvidia" ]]; then
                 if [[ -z "$BASE_KERNEL" ]]; then
                   waiting "waiting (base kernel label missing)"
                 else
@@ -274,7 +274,7 @@ jobs:
           if [[ "${#DISPATCH_FLAVORS[@]}" -eq 0 ]]; then
             echo "No flavors eligible for dispatch."
             exit 0
-          elif [[ "${#DISPATCH_FLAVORS[@]}" -eq 2 ]]; then
+          elif [[ "${#DISPATCH_FLAVORS[@]}" -eq "$(find recipes -maxdepth 1 -name 'recipe-*.yml' -print | grep -c .)" ]]; then
             TARGET_FLAVOR="all"
           else
             TARGET_FLAVOR="${DISPATCH_FLAVORS[0]}"

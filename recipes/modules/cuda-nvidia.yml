@@ -11,8 +11,12 @@ modules:
   # Order is load-bearing: akmods must run before files so the repository
   # kargs TOML overwrites the generated 00-bluebuild-nvidia-kargs.toml
   # (removing nvidia-drm.modeset=1) instead of appending a duplicate key.
+  # nvidia-common carries the support files shared with the display flavor
+  # (MOK cert, power limits, CUDA cache); nvidia is the headless overlay.
   - type: files
     files:
+      - source: nvidia-common
+        destination: /
       - source: nvidia
         destination: /
 

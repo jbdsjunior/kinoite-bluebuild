@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+
+name: kinoite-nvidia
+description: "Customized Fedora Kinoite image with NVIDIA as primary display GPU (test flavor)"
+
+base-image: quay.io/fedora/fedora-kinoite
+image-version: latest
+# Pin the in-image installer to cli_version in .github/workflows/build.yml:
+# verify_install keys the signature policy to that release's cosign key, so
+# floating latest-installer breaks on key rotations (e.g. v0.9.43). Use the
+# bare version; the CLI appends "-installer" itself.
+blue-build-tag: v0.9.43
+
+platforms:
+  - linux/amd64
+
+modules:
+  # Debloat, modular RPM package layers (DNF) and fonts
+  - from-file: modules/common-debloat.yml
+  - from-file: modules/common-multimedia.yml
+  - from-file: modules/common-virt.yml
+  - from-file: modules/common-tools.yml
+  - from-file: modules/common-fonts.yml
+
+  # NVIDIA/akmods display layer: must precede initramfs and follow the AMD drivers
+  - from-file: modules/nvidia-display.yml
+
+  # Domain-layered configuration overlays (precede systemd unit enablement)
+  - from-file: modules/common-files.yml
+
+  # Systemd units and Flatpaks
+  - from-file: modules/common-systemd.yml
+  - from-file: modules/common-flatpaks.yml
+
+  - type: initramfs
+    env:
+      DRACUT_NO_XATTR: '1'
+
+  - type: signing
