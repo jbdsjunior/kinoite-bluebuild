@@ -6,10 +6,10 @@ description: "Customized Fedora Kinoite image optimized for AMD-only systems"
 base-image: quay.io/fedora/fedora-kinoite
 image-version: latest
 # Pin the in-image installer to cli_version in .github/workflows/build.yml:
-# upstream rotated the cosign key in v0.9.43, so floating latest-installer
-# fails the verify_install policy keyed by the pinned CLI release. Use the
+# verify_install keys the signature policy to that release's cosign key, so
+# floating latest-installer breaks on key rotations (e.g. v0.9.43). Use the
 # bare version; the CLI appends "-installer" itself.
-blue-build-tag: v0.9.42
+blue-build-tag: v0.9.43
 
 platforms:
   - linux/amd64
