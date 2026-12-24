@@ -4,7 +4,7 @@ name: build
 # or by check-updates.yml when the upstream base image changed and the
 # published image is stale.
 
-# NOTE: check-updates.yml matches running/backoff runs by this title format; keep in sync.
+# NOTE: check-updates.yml matches running builds by this title format; keep in sync.
 run-name: build (${{ inputs.flavor }})
 
 on:

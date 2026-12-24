@@ -93,8 +93,9 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
 or `cuda`) or are dispatched every 2 hours by `check-updates.yml` for each
 recipe whose upstream base digest differs from the last successful published
-image (with a 4h backoff after a failed build and a duplicate-run guard;
-`cuda` waits until the akmods kernel matches the base kernel).
+image (with a duplicate-run guard; a failed build leaves the image stale and is
+retried on the next check; `cuda` waits until the akmods kernel matches the
+base kernel).
 
 Convention: `README.md`/`SECURITY.md` and code/CI/assets in English; `docs/POST_INSTALL.md` in pt-BR.
 

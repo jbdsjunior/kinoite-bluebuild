@@ -17,7 +17,9 @@ name: check-updates
 # Each recipe is discovered dynamically. A build is dispatched only when the
 # published image (the last successful build) is missing or its recorded base
 # digest differs from the upstream digest; registry errors abort the check
-# without triggering false rebuilds.
+# without triggering false rebuilds. A failed build never updates :latest, so
+# its flavor stays stale and is retried by the next check (only an active build
+# for the same flavor blocks dispatch).
 
 on:
   schedule:
@@ -230,8 +232,6 @@ jobs:
           REPO_REF: ${{ github.ref_name }}
           REPO_REF_TYPE: ${{ github.ref_type }}
           STALE_FLAVORS: ${{ steps.compare.outputs.stale_flavors }}
-          # After a failed build, wait this many hours before retrying a flavor.
-          BACKOFF_HOURS: "4"
         run: |
           set -euo pipefail
 
@@ -241,45 +241,30 @@ jobs:
           }
 
           # --branch only for branch refs: a tag ref would match nothing and
-          # silently disable the running/backoff guards below.
+          # silently disable the running guard below.
           BRANCH_ARGS=()
           if [[ "$REPO_REF_TYPE" == "branch" ]]; then
             BRANCH_ARGS=(--branch "$REPO_REF")
           fi
 
           RUNS="$(gh run list --repo "$REPO" --workflow=build.yml "${BRANCH_ARGS[@]}" --limit 50 \
-            --json status,conclusion,createdAt,updatedAt,displayTitle)"
+            --json status,displayTitle)"
 
           DISPATCH_FLAVORS=()
 
           for flavor in $STALE_FLAVORS; do
-            GUARD="$(jq -r --arg f "$flavor" --argjson hours "$BACKOFF_HOURS" '
+            RUNNING="$(jq -r --arg f "$flavor" '
               def matches:
                 (((.displayTitle // "") | contains("(" + $f + ")"))
                   or ((.displayTitle // "") | contains("(all)")));
-              def ts: .updatedAt // .createdAt;
-              (now - ($hours * 3600)) as $cutoff
-              | [(first(.[]
+              [(first(.[]
                   | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting" or .status == "requested")
                   | select(matches)
-                  | .status) // ""),
-                ((map(select(.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure") and matches) | ts) | max) as $last_failure
-                 | (map(select(.status == "completed" and .conclusion == "success" and matches) | ts) | max) as $last_success
-                 | select($last_failure != null
-                     and (($last_failure | fromdateiso8601) > $cutoff)
-                     and ($last_success == null or (($last_failure | fromdateiso8601) > ($last_success | fromdateiso8601))))
-                 | $last_failure) // ""] | join("|")' <<<"$RUNS")"
-            IFS='|' read -r RUNNING RECENT_FAILURE <<<"$GUARD"
+                  | .status) // "")] | join("")' <<<"$RUNS")"
 
             if [[ -n "$RUNNING" ]]; then
               emit "build.yml is already ${RUNNING} for ${flavor}; skipping." \
                 "- \`${flavor}\`: skipped (build already \`${RUNNING}\`)"
-              continue
-            fi
-
-            if [[ -n "$RECENT_FAILURE" ]]; then
-              emit "A ${flavor} build failed at ${RECENT_FAILURE}; backing off ${BACKOFF_HOURS}h." \
-                "- \`${flavor}\`: skipped (backoff ${BACKOFF_HOURS}h after failure at \`${RECENT_FAILURE}\`)"
               continue
             fi
 
