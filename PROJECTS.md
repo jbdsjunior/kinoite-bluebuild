@@ -23,9 +23,7 @@
 - `files/virt/` contém as configurações de autorização e Btrfs NoCOW de usuário da pilha de virtualização KVM/Libvirt.
 - `files/rocm/` contém as configurações da pilha de computação AMD ROCm/HIP (CDI e variáveis de ambiente).
 - `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
-- `files/nvidia/` contém exclusivamente os arquivos de isolamento headless da GPU NVIDIA do flavor `kinoite-cuda`.
-- `files/nvidia-common/` contém o suporte NVIDIA compartilhado pelos flavors `kinoite-cuda` e `kinoite-nvidia` (certificado MOK, power limit, cache CUDA).
-- `files/nvidia-display/` contém o delta de display do flavor `kinoite-nvidia` (kargs com modeset e dracut com a pilha DRM NVIDIA); a ausência de blacklist/Pin Mesa é o ponto do teste.
+- `files/nvidia/` agrupa os overlays NVIDIA: `common/` (MOK, power limit, cache CUDA), `cuda/` (isolamento headless do `kinoite-cuda`) e `display/` (delta de display do `kinoite-nvidia`, sem blacklist/Pin Mesa).
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
@@ -50,8 +48,8 @@
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors` p/ `sensors` manual, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
-- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia-common/` + `files/nvidia/` headless (sobrescrevendo kargs), habilita persistenced/power-limit/CDI e mascara `nvidia-powerd`.
-- `recipes/modules/nvidia-display.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia-common/` e `files/nvidia-display/`, habilita persistenced, o teto de `200 W` e CDI, e não mascara `nvidia-powerd`.
+- `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/common/` + `files/nvidia/cuda/` headless (sobrescrevendo kargs), habilita persistenced/power-limit/CDI e mascara `nvidia-powerd`.
+- `recipes/modules/nvidia-display.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/common/` e `files/nvidia/display/`, habilita persistenced, o teto de `200 W` e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Gearlever`, `Brave`, `DistroShelf`, `sshpilot`, `MissionCenter`, `Stremio`, `Calculator`, `Decibels`, `Showtime`, `Gwenview`, `Okular`, `qBittorrent`).
 - `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`kinoite-grub-menu`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
 
@@ -61,21 +59,21 @@
 - `rd.driver.blacklist=nouveau` e `modprobe.blacklist=nouveau` bloqueiam `nouveau` no initramfs e userspace da imagem `kinoite-cuda`.
 - `rd.driver.blacklist=nvidia-drm` e `modprobe.blacklist=nvidia-drm` impedem nó gráfico DRM na NVIDIA preservando nós CUDA (`/dev/nvidia*`).
 - `nvidia-drm.modeset=1` aplica-se só à `kinoite-nvidia`, via `10-bluebuild-nvidia-kargs.toml` que reafirma a baseline do akmods sem blacklist de `nvidia-drm`.
-- `files/nvidia/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml`: kargs do akmods sem `nvidia-drm.modeset=1`: `initcall_blacklist=simpledrm_platform_driver_init`, blacklist `nouveau`/`nvidia-drm`, `pcie_port_pm=off`.
+- `files/nvidia/cuda/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml`: kargs do akmods sem `nvidia-drm.modeset=1`: `initcall_blacklist=simpledrm_platform_driver_init`, blacklist `nouveau`/`nvidia-drm`, `pcie_port_pm=off`.
 - `files/base/usr/lib/bootc/kargs.d/10-kinoite-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
-- `files/nvidia/usr/lib/dracut/dracut.conf.d/99-nvidia.conf`: mantém apenas `amdgpu` em `force_drivers` e omite `nvidia_drm`/`nvidia-drm` do initramfs para carregar módulos NVIDIA sob demanda no userspace.
-- `files/nvidia/usr/lib/modprobe.d/zz-nvidia-headless.conf`: sobrescreve `nvidia.conf` por precedência alfabética (`zz-`) e bloqueia `nvidia-drm`/`nvidia_drm` redirecionando para `/usr/bin/true`.
-- `files/nvidia/usr/lib/environment.d/65-nvidia-headless.conf`: fixa Mesa para EGL/GLX e desabilita o ICD Vulkan NVIDIA (`VK_LOADER_DRIVERS_DISABLE=*nvidia*`) só no flavor headless.
-- `files/nvidia-common/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648` nos dois flavors NVIDIA.
-- `files/nvidia/usr/share/glvnd/egl_vendor.d/00_mesa.json`: prioriza Mesa EGL para daemons com ambiente limpo (`virtqemud`/`qemu`) pelo scan default de `/usr/share/glvnd/egl_vendor.d` (`00_` antes de `10_nvidia.json`), preservando `10_nvidia.json` para CDI e sem tocar em `/etc`.
-- `files/nvidia-common/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
-- `files/nvidia-common/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `200 W` via `nvidia-smi -pl 200` no boot (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
-- `files/nvidia-common/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `200 W` após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
-- `files/nvidia/etc/xdg/autostart/nvidia-settings-load.desktop`: oculta o autostart do `nvidia-settings` na GPU headless, evitando unidade de usuário falha por ausência de display X.
-- `files/nvidia-common/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
-- `files/nvidia-display/usr/lib/bootc/kargs.d/10-bluebuild-nvidia-kargs.toml`: kargs de display da `kinoite-nvidia`, blacklist `nouveau` e `nvidia-drm.modeset=1`, sem blacklist de `nvidia-drm`.
-- `files/nvidia-display/usr/lib/dracut/dracut.conf.d/99-nvidia-display.conf`: força `nvidia`/`nvidia_drm`/`nvidia_modeset`/`nvidia_uvm` no initramfs para modeset precoce da GPU primária.
-- `files/nvidia-display/usr/lib/tmpfiles.d/60-nvidia-display.conf`: remove do `/etc` persistente o pin EGL Mesa-first legado deixado pelo flavor headless antigo (limpeza transitória no flavor display).
+- `files/nvidia/cuda/usr/lib/dracut/dracut.conf.d/99-nvidia.conf`: mantém apenas `amdgpu` em `force_drivers` e omite `nvidia_drm`/`nvidia-drm` do initramfs para carregar módulos NVIDIA sob demanda no userspace.
+- `files/nvidia/cuda/usr/lib/modprobe.d/zz-nvidia-headless.conf`: sobrescreve `nvidia.conf` por precedência alfabética (`zz-`) e bloqueia `nvidia-drm`/`nvidia_drm` redirecionando para `/usr/bin/true`.
+- `files/nvidia/cuda/usr/lib/environment.d/65-nvidia-headless.conf`: fixa Mesa para EGL/GLX e desabilita o ICD Vulkan NVIDIA (`VK_LOADER_DRIVERS_DISABLE=*nvidia*`) só no flavor headless.
+- `files/nvidia/common/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648` nos dois flavors NVIDIA.
+- `files/nvidia/cuda/usr/share/glvnd/egl_vendor.d/00_mesa.json`: prioriza Mesa EGL para daemons com ambiente limpo (`virtqemud`/`qemu`) pelo scan default de `/usr/share/glvnd/egl_vendor.d` (`00_` antes de `10_nvidia.json`), preservando `10_nvidia.json` para CDI, sem `/etc`.
+- `files/nvidia/common/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
+- `files/nvidia/common/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `200 W` via `nvidia-smi -pl 200` no boot (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
+- `files/nvidia/common/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `200 W` após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
+- `files/nvidia/cuda/etc/xdg/autostart/nvidia-settings-load.desktop`: oculta o autostart do `nvidia-settings` na GPU headless, evitando unidade de usuário falha por ausência de display X.
+- `files/nvidia/common/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
+- `files/nvidia/display/usr/lib/bootc/kargs.d/10-bluebuild-nvidia-kargs.toml`: kargs de display da `kinoite-nvidia`, blacklist `nouveau` e `nvidia-drm.modeset=1`, sem blacklist de `nvidia-drm`.
+- `files/nvidia/display/usr/lib/dracut/dracut.conf.d/99-nvidia-display.conf`: força `nvidia`/`nvidia_drm`/`nvidia_modeset`/`nvidia_uvm` no initramfs para modeset precoce da GPU primária.
+- `files/nvidia/display/usr/lib/tmpfiles.d/60-nvidia-display.conf`: remove do `/etc` persistente o pin EGL Mesa-first legado deixado pelo flavor headless antigo (limpeza transitória no flavor display).
 
 ## Armazenamento, ZRAM, Memória e Segurança
 
