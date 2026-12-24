@@ -15,7 +15,7 @@
 
 ## Estrutura do Repositório e Documentação
 
-- `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; exclusivos por flavor: `amd-cleanup.yml` (só `kinoite-amd`), `cuda-nvidia.yml` (só `kinoite-cuda`) e `nvidia-display.yml` (só `kinoite-nvidia`).
+- `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; exclusivos por flavor: `cuda-nvidia.yml` (só `kinoite-cuda`) e `nvidia-display.yml` (só `kinoite-nvidia`).
 - `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
 - `files/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
@@ -26,7 +26,6 @@
 - `files/nvidia/` contém exclusivamente os arquivos de isolamento headless da GPU NVIDIA do flavor `kinoite-cuda`.
 - `files/nvidia-common/` contém o suporte NVIDIA compartilhado pelos flavors `kinoite-cuda` e `kinoite-nvidia` (certificado MOK, power limit, cache CUDA).
 - `files/nvidia-display/` contém o delta de display do flavor `kinoite-nvidia` (kargs com modeset e dracut com a pilha DRM NVIDIA); a ausência de blacklist/Pin Mesa é o ponto do teste.
-- `files/amd-cleanup/` contém a limpeza espelhada aplicada só à `kinoite-amd` (resíduo de `$HOME` deixado pelos flavors NVIDIA).
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
@@ -39,13 +38,12 @@
 
 ## Receitas BlueBuild
 
-- As receitas usam `base-image: ghcr.io/ublue-os/kinoite-main` (Universal Blue) e `image-version: latest`; installer in-image fixado em `v0.9.43` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave daquele `cli_version`.
+- As receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); installer in-image fixado em `v0.9.43` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave do `cli_version` e rotações do tag flutuante quebram.
 - O digest da base é resolvido pelo BlueBuild no build (`org.opencontainers.image.base.digest`); nunca adicione `@sha256:` ou tag em `base-image`.
-- `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD e aplica a limpeza de resíduo dos flavors NVIDIA.
+- `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-cuda.yml`: compila a imagem `kinoite-cuda` para estações AMD + NVIDIA headless (CUDA/compute).
 - `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` de teste A/B com NVIDIA como GPU primária de display e AMD secundária.
 - `recipes/modules/common-files.yml`: aplica os overlays de domínio compartilhados (`base`, `desktop`, `shell`, `rclone`, `virt`, `rocm`, `tailscale`).
-- `recipes/modules/amd-cleanup.yml`: aplica `files/amd-cleanup/` (user-tmpfiles que remove `~/.nv` residual) somente na `kinoite-amd`.
 - `recipes/modules/common-final.yml`: aplica em build-time `chmod 0440` em `/etc/sudoers.d/60-bootc-nopasswd` (sem mutação de metadata em runtime) e executa `bootc container lint` como estágio final do build.
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
@@ -55,7 +53,7 @@
 - `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia-common/` + `files/nvidia/` headless (sobrescrevendo kargs), habilita persistenced/power-limit/CDI e mascara `nvidia-powerd`.
 - `recipes/modules/nvidia-display.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia-common/` e `files/nvidia-display/`, habilita persistenced, o teto de `200 W` e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Gearlever`, `Brave`, `DistroShelf`, `sshpilot`, `MissionCenter`, `Stremio`, `Calculator`, `Decibels`, `Showtime`, `Gwenview`, `Okular`, `qBittorrent`).
-- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`kinoite-grub-menu`; mascara `flatpak-add-fedora-repos`, `rpm-ostreed-automatic.timer`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`kinoite-grub-menu`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
 
 ## Kernel Arguments e Isolamento NVIDIA
 
@@ -71,7 +69,6 @@
 - `files/nvidia-common/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648` nos dois flavors NVIDIA.
 - `files/nvidia/usr/share/glvnd/egl_vendor.d/00_mesa.json`: prioriza Mesa EGL para daemons com ambiente limpo (`virtqemud`/`qemu`) pelo scan default de `/usr/share/glvnd/egl_vendor.d` (`00_` antes de `10_nvidia.json`), preservando `10_nvidia.json` para CDI e sem tocar em `/etc`.
 - `files/nvidia-common/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
-- `files/amd-cleanup/usr/share/user-tmpfiles.d/60-nvidia-residue.conf`: remove `~/.nv/ComputeCache` (e `~/.nv` se vazio) no login da `kinoite-amd`, limpando resíduo dos flavors NVIDIA após troca de imagem.
 - `files/nvidia-common/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `200 W` via `nvidia-smi -pl 200` no boot (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
 - `files/nvidia-common/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `200 W` após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
 - `files/nvidia/etc/xdg/autostart/nvidia-settings-load.desktop`: oculta o autostart do `nvidia-settings` na GPU headless, evitando unidade de usuário falha por ausência de display X.

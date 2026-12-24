@@ -32,10 +32,6 @@ modules:
         # Prevent Fedora Flatpak remote from being re-added on boot
         - flatpak-add-fedora-repos.service
 
-        # ublue kinoite-main enables legacy rpm-ostreed automatic updates;
-        # bootc-fetch-apply-updates.timer is this project's updater
-        - rpm-ostreed-automatic.timer
-
         # Avoid ~7.7s synchronous network wait during desktop boot
         - NetworkManager-wait-online.service
 

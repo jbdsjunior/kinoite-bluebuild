@@ -3,7 +3,7 @@
 name: kinoite-amd
 description: "Customized Fedora Kinoite image optimized for AMD-only systems"
 
-base-image: ghcr.io/ublue-os/kinoite-main
+base-image: quay.io/fedora/fedora-kinoite
 image-version: latest
 # Pin the in-image installer to cli_version in .github/workflows/build.yml:
 # verify_install keys the signature policy to that release's cosign key, so
@@ -24,9 +24,6 @@ modules:
 
   # Domain-layered configuration overlays (precede systemd unit enablement)
   - from-file: modules/common-files.yml
-
-  # Cleanup of residue left by the other flavors (user-tmpfiles on ~/.nv)
-  - from-file: modules/amd-cleanup.yml
 
   # Systemd units and Flatpaks
   - from-file: modules/common-systemd.yml

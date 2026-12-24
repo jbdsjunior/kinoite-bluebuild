@@ -15,9 +15,9 @@ Immutable OCI image based on **Fedora Kinoite 45 (KDE Plasma 6 / Wayland)**, bui
 
 | Variant        | Base Image                      | Target                                   | Hardware Baseline                                                    |
 | :------------- | :------------------------------ | :--------------------------------------- | :------------------------------------------------------------------- |
-| `kinoite-amd`  | `ghcr.io/ublue-os/kinoite-main` | `ghcr.io/jbdsjunior/kinoite-amd:latest`  | AMD Ryzen 9 5950X + Radeon RX 6600 XT + 64 GB DDR4                   |
-| `kinoite-cuda` | `ghcr.io/ublue-os/kinoite-main` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | AMD display (RDNA2) + NVIDIA compute (CUDA/akmods) + 64 GB DDR4      |
-| `kinoite-nvidia` | `ghcr.io/ublue-os/kinoite-main` | `ghcr.io/jbdsjunior/kinoite-nvidia:latest` | NVIDIA display (test flavor, no headless isolation) + AMD secondary + 64 GB DDR4 |
+| `kinoite-amd`  | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-amd:latest`  | AMD Ryzen 9 5950X + Radeon RX 6600 XT + 64 GB DDR4                   |
+| `kinoite-cuda` | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | AMD display (RDNA2) + NVIDIA compute (CUDA/akmods) + 64 GB DDR4      |
+| `kinoite-nvidia` | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-nvidia:latest` | NVIDIA display (test flavor, no headless isolation) + AMD secondary + 64 GB DDR4 |
 
 > [!WARNING]
 > This profile is calibrated for workstations with **64 GB RAM** (32 GB ZRAM `zstd` swap, Btrfs NoCOW rules, and Zen 3/RDNA2 workstation). A LUKS2-encrypted installation is required for TPM2 unlock. See [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md).
@@ -92,7 +92,6 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`files/rocm/`](files/rocm/) | AMD ROCm/HIP compute overlays (CDI `amdgpu.yaml`, `HSA_OVERRIDE_GFX_VERSION`) |
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
 | [`files/nvidia/`](files/nvidia/) | CUDA-flavor headless NVIDIA isolation guards (DRM blacklist, Mesa-first EGL vendor file in `/usr/share`) |
-| [`files/amd-cleanup/`](files/amd-cleanup/) | AMD-only cleanup of `$HOME` residue left by the NVIDIA flavors (`~/.nv`) |
 | [`files/nvidia-common/`](files/nvidia-common/) | NVIDIA support shared by both NVIDIA flavors (MOK certificate, power limits, CUDA cache/NoCOW) |
 | [`files/nvidia-display/`](files/nvidia-display/) | NVIDIA test-flavor display delta (DRM modeset kargs, initramfs NVIDIA drivers) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
