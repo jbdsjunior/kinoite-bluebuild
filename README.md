@@ -15,9 +15,9 @@ Immutable OCI image based on **Fedora Kinoite 45 (KDE Plasma 6 / Wayland)**, bui
 
 | Variant        | Base Image                      | Target                                   | Hardware Baseline                                                    |
 | :------------- | :------------------------------ | :--------------------------------------- | :------------------------------------------------------------------- |
-| `kinoite-amd`  | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-amd:latest`  | AMD Ryzen 9 5950X + Radeon RX 6600 XT + 64 GB DDR4                   |
-| `kinoite-cuda` | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | AMD display (RDNA2) + NVIDIA compute (CUDA/akmods) + 64 GB DDR4      |
-| `kinoite-nvidia` | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-nvidia:latest` | NVIDIA display (test flavor, no headless isolation) + AMD secondary + 64 GB DDR4 |
+| `kinoite-amd`  | `ghcr.io/ublue-os/kinoite-main` | `ghcr.io/jbdsjunior/kinoite-amd:latest`  | AMD Ryzen 9 5950X + Radeon RX 6600 XT + 64 GB DDR4                   |
+| `kinoite-cuda` | `ghcr.io/ublue-os/kinoite-main` | `ghcr.io/jbdsjunior/kinoite-cuda:latest` | AMD display (RDNA2) + NVIDIA compute (CUDA/akmods) + 64 GB DDR4      |
+| `kinoite-nvidia` | `ghcr.io/ublue-os/kinoite-main` | `ghcr.io/jbdsjunior/kinoite-nvidia:latest` | NVIDIA display (test flavor, no headless isolation) + AMD secondary + 64 GB DDR4 |
 
 > [!WARNING]
 > This profile is calibrated for workstations with **64 GB RAM** (32 GB ZRAM `zstd` swap, Btrfs NoCOW rules, and Zen 3/RDNA2 workstation). A LUKS2-encrypted installation is required for TPM2 unlock. See [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md).
@@ -105,7 +105,7 @@ Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
 recipe whose upstream base digest differs from the last successful published
 image (with a duplicate-run guard; a failed build leaves the image stale and is
 retried on the next check; `cuda` and `nvidia` wait until the akmods kernel matches
-the base kernel).
+the base kernel). Every recipe ends with `bootc container lint` at build time.
 
 Convention: `README.md`/`SECURITY.md` and code/CI/assets in English; `docs/POST_INSTALL.md` in pt-BR.
 

@@ -39,13 +39,14 @@
 
 ## Receitas BlueBuild
 
-- As receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); installer in-image fixado em `v0.9.43` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave do `cli_version` e rotações do tag flutuante quebram.
+- As receitas usam `base-image: ghcr.io/ublue-os/kinoite-main` (Universal Blue) e `image-version: latest`; installer in-image fixado em `v0.9.43` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave daquele `cli_version`.
 - O digest da base é resolvido pelo BlueBuild no build (`org.opencontainers.image.base.digest`); nunca adicione `@sha256:` ou tag em `base-image`.
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD e aplica a limpeza de resíduo dos flavors NVIDIA.
 - `recipes/recipe-cuda.yml`: compila a imagem `kinoite-cuda` para estações AMD + NVIDIA headless (CUDA/compute).
 - `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` de teste A/B com NVIDIA como GPU primária de display e AMD secundária.
 - `recipes/modules/common-files.yml`: aplica os overlays de domínio compartilhados (`base`, `desktop`, `shell`, `rclone`, `virt`, `rocm`, `tailscale`).
 - `recipes/modules/amd-cleanup.yml`: aplica `files/amd-cleanup/` (user-tmpfiles que remove `~/.nv` residual) somente na `kinoite-amd`.
+- `recipes/modules/common-final.yml`: aplica em build-time `chmod 0440` em `/etc/sudoers.d/60-bootc-nopasswd` (sem mutação de metadata em runtime) e executa `bootc container lint` como estágio final do build.
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
@@ -54,7 +55,7 @@
 - `recipes/modules/cuda-nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia-common/` + `files/nvidia/` headless (sobrescrevendo kargs), habilita persistenced/power-limit/CDI e mascara `nvidia-powerd`.
 - `recipes/modules/nvidia-display.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia-common/` e `files/nvidia-display/`, habilita persistenced, o teto de `200 W` e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Gearlever`, `Brave`, `DistroShelf`, `sshpilot`, `MissionCenter`, `Stremio`, `Calculator`, `Decibels`, `Showtime`, `Gwenview`, `Okular`, `qBittorrent`).
-- `recipes/modules/common-systemd.yml`: habilita timers (`bootc-fetch-apply-updates`, `flatpak-*-update`), `bootc-*`, `flatpak-nuke-fedora`, `kinoite-grub-menu`, `tailscaled`, `tuned`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online` e `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`kinoite-grub-menu`; mascara `flatpak-add-fedora-repos`, `rpm-ostreed-automatic.timer`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
 
 ## Kernel Arguments e Isolamento NVIDIA
 
@@ -92,7 +93,7 @@
 - `files/dnf/terra.repo`: configura o repositório Terra da Fyra Labs com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (evitando falhas transitórias de CDN em `repomd.xml.asc`).
 - `files/base/usr/lib/bootc/install/20-kinoite.toml`: define `[install.filesystem.root] type = "btrfs"` e `enforce-container-sigpolicy = true` para instalações Bootc.
 - `files/base/etc/sudoers.d/60-bootc-nopasswd`: libera ao grupo `%wheel` com `NOPASSWD` exclusivamente `/usr/bin/bootc upgrade`, `/usr/bin/bootc upgrade --quiet` e `/usr/bin/bootc status`.
-- `files/base/usr/lib/tmpfiles.d/60-bootc-sudoers.conf`: garante permissão `0440 root:root` exigida pelo `sudo` em `/etc/sudoers.d/60-bootc-nopasswd`.
+- A permissão `0440 root:root` exigida pelo `sudo` em `/etc/sudoers.d/60-bootc-nopasswd` é aplicada em build-time por `recipes/modules/common-final.yml`, sem `tmpfiles` `z` em runtime (bootc trata mudança de metadata em `/etc` como edição local).
 
 ## Serviços, Timers e Manutenção
 

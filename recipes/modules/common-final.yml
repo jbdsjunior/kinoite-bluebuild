@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+
+# Build-time finalization: no runtime /etc metadata mutation (bootc counts
+# metadata changes as local edits) and static image validation with bootc's
+# own linter (recommended as the final build stage).
+modules:
+  - type: script
+    snippets:
+      # git only stores 0644; sudo requires 0440 root:root on sudoers drop-ins
+      - chmod 0440 /etc/sudoers.d/60-bootc-nopasswd
+      - bootc container lint

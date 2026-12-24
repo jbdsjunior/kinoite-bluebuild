@@ -3,7 +3,7 @@
 name: kinoite-nvidia
 description: "Customized Fedora Kinoite image with NVIDIA as primary display GPU (test flavor)"
 
-base-image: quay.io/fedora/fedora-kinoite
+base-image: ghcr.io/ublue-os/kinoite-main
 image-version: latest
 # Pin the in-image installer to cli_version in .github/workflows/build.yml:
 # verify_install keys the signature policy to that release's cosign key, so
@@ -37,3 +37,6 @@ modules:
       DRACUT_NO_XATTR: '1'
 
   - type: signing
+
+  # Build-time sudoers mode + final bootc container lint
+  - from-file: modules/common-final.yml
