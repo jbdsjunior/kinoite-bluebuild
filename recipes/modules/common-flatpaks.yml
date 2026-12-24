@@ -6,20 +6,22 @@ modules:
       - notify: false
         scope: system
         install:
-          # KDE (Native)
-          - org.kde.gwenview
-          - org.kde.okular
+          # Internet
+          - com.brave.Browser
+          - org.qbittorrent.qBittorrent
 
-          # GNOME
-          - org.gnome.Calculator
+          # Media
+          - com.stremio.Stremio
           - org.gnome.Decibels
           - org.gnome.Showtime
+          - org.kde.gwenview
 
-          # Third-party
-          - com.brave.Browser
+          # Documents & Utilities
+          - org.gnome.Calculator
+          - org.kde.okular
+
+          # System & Tools
           - com.ranfdev.DistroShelf
-          - com.stremio.Stremio
           - io.github.mfat.sshpilot
           - io.missioncenter.MissionCenter
           - it.mijorus.gearlever
-          - org.qbittorrent.qBittorrent
