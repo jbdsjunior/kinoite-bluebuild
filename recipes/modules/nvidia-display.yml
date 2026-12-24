@@ -24,13 +24,13 @@ modules:
     system:
       enabled:
         - nvidia-persistenced.service
+        # 200 W cap kept on purpose also on the display flavor (owner choice);
+        # units live in files/nvidia-common/, shared with kinoite-cuda.
+        - nvidia-power-limit.service
+        - nvidia-power-limit-resume.service
         # CDI spec generation is explicit here (defense in depth); do not
         # rely on the akmods package preset alone.
         - nvidia-cdi-refresh.service
         - nvidia-cdi-refresh.path
       # nvidia-powerd is intentionally not masked (unlike the headless
       # flavor): as primary/display GPU it should follow its own preset.
-      # The 200 W nvidia-power-limit units (files/nvidia-common/) stay
-      # disabled here: capping a 350 W display GPU at 200 W was a headless
-      # compute restriction; the display tmpfiles overlay removes their
-      # stale enablement symlinks from persistent /etc after a switch.
