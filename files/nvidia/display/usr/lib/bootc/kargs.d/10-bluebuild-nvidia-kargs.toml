@@ -1,7 +1,7 @@
 # Display flavor: NVIDIA as the primary GPU. Explicitly reasserts the akmods
 # baseline (nouveau blacklist + DRM modeset) so it holds even if the generated
 # 00-bluebuild-nvidia-kargs.toml preset changes; no overlay in this flavor
-# blocks nvidia-drm, unlike the headless files/nvidia/ overlay of kinoite-cuda.
+# blocks nvidia-drm, unlike the headless files/nvidia/cuda/ overlay of kinoite-cuda.
 kargs = [
   "rd.driver.blacklist=nouveau",
   "modprobe.blacklist=nouveau",
