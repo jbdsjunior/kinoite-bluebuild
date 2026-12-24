@@ -38,5 +38,5 @@ modules:
 
   - type: signing
 
-  # Build-time sudoers mode + final bootc container lint
-  - from-file: modules/common-final.yml
+  # Build-time sudoers mode + bootc container lint
+  - from-file: modules/common-build-finalize.yml
