@@ -6,12 +6,10 @@ modules:
       - notify: false
         scope: system
         install:
-          # Internet
+          # Browser
           - com.brave.Browser
-          - org.qbittorrent.qBittorrent
 
           # Media
-          - com.stremio.Stremio
           - org.gnome.Decibels
           - org.gnome.Showtime
           - org.kde.gwenview
