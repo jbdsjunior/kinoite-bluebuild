@@ -20,6 +20,5 @@ modules:
 
           # System & Tools
           - com.ranfdev.DistroShelf
-          - io.github.mfat.sshpilot
           - io.missioncenter.MissionCenter
           - it.mijorus.gearlever
