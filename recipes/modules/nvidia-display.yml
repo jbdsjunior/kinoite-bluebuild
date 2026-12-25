@@ -24,8 +24,8 @@ modules:
     system:
       enabled:
         - nvidia-persistenced.service
-        # 300 W cap shared by both NVIDIA flavors; units live in
-        # files/nvidia/common/ (literal nvidia-smi -pl 300).
+        # 250 W default cap shared by both NVIDIA flavors; units live in
+        # files/nvidia/common/ (literal nvidia-smi -pl 250).
         - nvidia-power-limit.service
         - nvidia-power-limit-resume.service
         # CDI spec generation is explicit here (defense in depth); do not
