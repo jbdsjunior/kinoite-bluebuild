@@ -31,8 +31,6 @@
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone e recuperação em português do Brasil.
 - `LICENSE` declara a licença Apache 2.0 do projeto.
 - `.gitignore` exclui artefatos locais e temporários mantendo regras, documentação e chaves públicas rastreados.
-- `.aiignore` reproduz os ignores locais/de agente do `.gitignore` para indexadores de IA (acrescentando `LICENSE`, `*.der`, `.git/`, `.bluebuild-scripts_*/` e contexto frio); o symlink `.ignore` aponta para `.aiignore` (ripgrep).
-- `.gitattributes` padroniza finais de linha LF para arquivos de texto e preserva binários `.der`.
 
 ## Receitas BlueBuild
 
