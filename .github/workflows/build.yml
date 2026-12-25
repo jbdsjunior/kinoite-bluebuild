@@ -17,7 +17,6 @@ on:
         options:
           - all
           - amd
-          - cuda
           - nvidia
         default: all
 permissions: {}
@@ -44,8 +43,8 @@ jobs:
           set -euo pipefail
 
           case "$FLAVOR" in
-            amd|cuda|nvidia) flavors=("$FLAVOR") ;;
-            all) flavors=(amd cuda nvidia) ;;
+            amd|nvidia) flavors=("$FLAVOR") ;;
+            all) flavors=(amd nvidia) ;;
             *)
               echo "ERROR: unknown flavor: $FLAVOR" >&2
               exit 1
@@ -60,7 +59,7 @@ jobs:
           echo "matrix={\"include\":[${matrix}]}" >> "$GITHUB_OUTPUT"
 
   build:
-    name: Build Custom ${{ matrix.flavor == 'cuda' && 'CUDA' || matrix.flavor == 'nvidia' && 'NVIDIA' || 'AMD' }} Image
+    name: Build Custom ${{ matrix.flavor == 'nvidia' && 'NVIDIA' || 'AMD' }} Image
     needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 45

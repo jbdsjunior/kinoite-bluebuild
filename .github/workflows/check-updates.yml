@@ -168,7 +168,7 @@ jobs:
               # A published image without the base-digest label falls through
               # and dispatches: rebuilding rewrites the label. Waiting here
               # would deadlock, since only a rebuild sets it.
-              if [[ "$flavor" == "cuda" || "$flavor" == "nvidia" ]]; then
+              if [[ "$flavor" == "nvidia" ]]; then
                 if [[ -z "$BASE_KERNEL" ]]; then
                   waiting "waiting (base kernel label missing)"
                 else

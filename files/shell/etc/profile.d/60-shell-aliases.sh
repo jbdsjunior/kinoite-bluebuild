@@ -75,7 +75,7 @@ alias podman-ps='podman ps -a'
 
 # System setup and GPU telemetry
 alias setup-tpm='sudo kinoite-setup-tpm'
-# nvidia-smi only exists on the CUDA flavor; guard so AMD shells stay clean.
+# nvidia-smi only exists on the NVIDIA flavor; guard so AMD shells stay clean.
 if command -v nvidia-smi >/dev/null 2>&1; then
     alias gpu-status='nvidia-smi'
     alias gpu-watch='watch -n 1 nvidia-smi'

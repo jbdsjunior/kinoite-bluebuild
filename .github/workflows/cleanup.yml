@@ -22,7 +22,6 @@ jobs:
       matrix:
         package:
           - "kinoite-amd"
-          - "kinoite-cuda"
           - "kinoite-nvidia"
     steps:
       - name: Delete old package versions

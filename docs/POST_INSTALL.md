@@ -1,4 +1,4 @@
-# Runbook de Instalação e Operação (`kinoite-amd` / `kinoite-cuda`)
+# Runbook de Instalação e Operação (`kinoite-amd` / `kinoite-nvidia`)
 
 Transição para a imagem customizada, desbloqueio TPM 2.0, Rclone, rollback e senhas de boot.
 
@@ -12,20 +12,20 @@ De uma instalação limpa do Fedora Kinoite upstream, em duas etapas:
 ```bash
 # Etapa 1: transição inicial no Fedora upstream
 sudo bootc switch ghcr.io/jbdsjunior/kinoite-amd:latest       # estação AMD pura
-sudo bootc switch ghcr.io/jbdsjunior/kinoite-cuda:latest      # AMD display + NVIDIA CUDA headless
+sudo bootc switch ghcr.io/jbdsjunior/kinoite-nvidia:latest    # NVIDIA display primária + AMD secundária
 
 systemctl reboot
 
 # Etapa 2: assinatura obrigatória (após o boot na imagem customizada)
 sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-amd:latest
-sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-cuda:latest
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-nvidia:latest
 ```
 
 Após a Etapa 2, reinicie e confirme com `sudo bootc status`. Não adie a Etapa 2: o timer de updates roda desde o primeiro boot (~1 min), embora a política embarcada já exija assinatura para este repositório.
 
-Confira os kernel args com `rpm-ostree kargs`: no `kinoite-cuda`, `/usr/lib/bootc/kargs.d/` mantém `nouveau` e `nvidia-drm` bloqueados e preserva o isolamento headless da RTX 3080 Ti.
+Confira os kernel args com `rpm-ostree kargs`: no `kinoite-nvidia`, `/usr/lib/bootc/kargs.d/` mantém `nouveau` bloqueado e fixa `nvidia-drm.modeset=1` para a GPU primária de display.
 
-### 1.1 Chave MOK (`kinoite-cuda` com Secure Boot)
+### 1.1 Chave MOK (`kinoite-nvidia` com Secure Boot)
 
 Com UEFI Secure Boot ativo, `nvidia.ko`/`nvidia-uvm.ko` exigem o certificado MOK do build. Confira com `mokutil --sb-state`: o Secure Boot precisa estar habilitado no firmware — desligado, o enrollment é inútil e os módulos carregam sem assinatura. Sem o MOK inscrito, `nvidia.ko` e a geração do CDI (`nvidia-cdi-refresh`) falham; sintoma em `journalctl -u nvidia-cdi-refresh`.
 
