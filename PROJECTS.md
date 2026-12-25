@@ -14,7 +14,7 @@
 
 ## Estrutura do Repositório e Documentação
 
-- `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; `nvidia.yml` é exclusivo da `kinoite-nvidia`.
+- `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; `nvidia-gpu.yml` é exclusivo da `kinoite-nvidia`.
 - `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
 - `files/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.

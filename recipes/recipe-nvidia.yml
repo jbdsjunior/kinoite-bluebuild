@@ -23,7 +23,7 @@ modules:
   - from-file: modules/common-fonts.yml
 
   # NVIDIA/akmods layer: must precede initramfs and follow the AMD drivers
-  - from-file: modules/nvidia.yml
+  - from-file: modules/nvidia-gpu.yml
 
   # Domain-layered configuration overlays (precede systemd unit enablement)
   - from-file: modules/common-files.yml
