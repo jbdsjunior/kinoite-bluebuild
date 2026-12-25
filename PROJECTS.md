@@ -104,8 +104,7 @@
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `files/desktop/usr/share/kinoite/browsers/com.brave.Browser.desktop`: atalho Flatpak do Brave com `FLATPAK_GL_DRIVERS=default` e `LIBVA_DRIVER_NAME=radeonsi` para priorizar Mesa/AMD no cenário híbrido.
-- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: grava as flags do Brave com `f+` (sempre sobrescreve com a imagem) e vincula o atalho com `L+` em `~/.local/share/applications/com.brave.Browser.desktop`.
+- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: grava as flags funcionais do Flatpak Brave em `~/.var/app/com.brave.Browser/config/brave-flags.conf` com `f+` (sempre sobrescreve com a imagem).
 - `files/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Kinoite.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
 - `files/desktop/usr/share/konsole/Kinoite.profile`: fonte JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, barra de rolagem oculta e interação (`AutoCopySelectedText`, sublinhado de links/arquivos, `UseFontLineChararacters` do upstream).
@@ -120,7 +119,7 @@
 
 - `files/rocm/etc/cdi/amdgpu.yaml`: expõe `/dev/kfd` e monta `/dev/dri/amdgpu-render`/`amdgpu-card` em `renderD128`/`card0` com `HSA_OVERRIDE_GFX_VERSION=10.3.0` via CDI `amd.com/gpu`.
 - `files/rocm/usr/lib/environment.d/60-rocm.conf`: exporta `HSA_OVERRIDE_GFX_VERSION=10.3.0` para compatibilidade AMD ROCm/HIP na RX 6600 XT (`gfx1032` → `gfx1030`) e ativa `RUSTICL_ENABLE=radeonsi` para OpenCL no host.
-- `files/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi`.
+- `files/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi` e `FLATPAK_GL_DRIVERS=default` para priorizar Mesa/AMD no VA-API e nos Flatpaks do cenário híbrido.
 - `files/base/usr/lib/udev/rules.d/70-hardware.rules`: aplica `uaccess` em USB/Android ADB-Fastboot (`dc0201`/`ff4201`/`ff4203`, OPPO `22d9`), mantém `renderD*` 0666 do upstream e cria symlinks `dri/amdgpu-render`/`amdgpu-card` por driver.
 - `files/virt/usr/share/user-tmpfiles.d/60-virt-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) em imagens de VMs de usuário (`libvirt` e `gnome-boxes`).
 - `files/virt/usr/share/polkit-1/rules.d/60-libvirt.rules`: permite ao grupo `wheel` gerenciar libvirt/KVM localmente sem prompt de senha.
@@ -149,5 +148,6 @@
 - É proibido fazer downgrade de pacotes base ou usar `type: script` nas receitas quando houver solução declarativa.
 - Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceção: `gnome-boxes` RPM para integração direta com libvirt/virgl/SPICE).
 - Linguagens, SDKs e CLIs de desenvolvimento devem rodar isolados em contêineres Distrobox ou Podman.
-- Configurações do projeto têm precedência: arquivos em `$HOME` são sobrescritos via `user-tmpfiles.d` (`f+` para conteúdo e `L+` para atalhos; `C`/`C+` não substituem arquivo existente) e ferramentas do projeto carregam a fonte em `/usr/share/` mesmo com config local divergente.
+- Configurações da imagem têm precedência sobre o host: usar forma declarativa (overlays, `environment.d`, `tmpfiles.d`, `user-tmpfiles.d`, units) e sobrescrever config local divergente (`f+`/`L+`; `C`/`C+` não substituem arquivo existente).
+- Preferir configuração declarativa a scripts; usar script somente quando o subsistema não oferecer mecanismo declarativo equivalente e registrar o motivo.
 - É proibido tmpfiles/user-tmpfiles de flavor criar ou alterar arquivo em `/etc` ou `$HOME` sem fonte na imagem ou limpeza espelhada no flavor que não o usa; exceções: crypttab, MOK/EFI, `/var`, `/run` e dados/caches do usuário.
