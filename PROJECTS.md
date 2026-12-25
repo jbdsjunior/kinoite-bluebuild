@@ -22,7 +22,7 @@
 - `files/virt/` contém as configurações de autorização e Btrfs NoCOW de usuário da pilha de virtualização KVM/Libvirt.
 - `files/rocm/` contém as configurações da pilha de computação AMD ROCm/HIP (CDI e variáveis de ambiente).
 - `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
-- `files/nvidia/` agrupa os overlays NVIDIA: `common/` (MOK, power limit, cache CUDA) e `display/` (kargs de modeset, drivers de initramfs e limpeza de resíduo headless legado).
+- `files/nvidia/` agrupa os overlays NVIDIA: `common/` (MOK, power limit, cache CUDA) e `display/` (kargs de modeset e limpeza de resíduo headless legado).
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
@@ -57,7 +57,6 @@
 - `files/nvidia/common/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `250 W` literal via `nvidia-smi -pl 250` no boot da `kinoite-nvidia` (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
 - `files/nvidia/common/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `250 W` literal após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
 - `files/nvidia/common/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
-- `files/nvidia/display/usr/lib/dracut/dracut.conf.d/99-nvidia-display.conf`: força `nvidia`/`nvidia_drm`/`nvidia_modeset`/`nvidia_uvm` no initramfs para modeset precoce da GPU primária.
 - `files/nvidia/display/usr/lib/tmpfiles.d/60-nvidia-display.conf`: remove do `/etc` persistente o pin EGL Mesa-first legado da `kinoite-cuda` arquivada (limpeza transitória na `kinoite-nvidia`).
 
 ## Armazenamento, ZRAM, Memória e Segurança
@@ -100,7 +99,7 @@
 ## Desktop KDE, Navegadores e Terminal
 
 - `files/desktop/etc/fonts/conf.d/64-font-aliases.conf`: define aliases de fontes (`Inter Variable`, `JetBrainsMono Nerd Font`, `FiraCode Nerd Font`) preservando preferências de renderização do usuário no KDE.
-- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kwinrc`: ativa o script KWin `kinoite-window-center` (`[Plugins]`) para novas janelas no Wayland; o posicionamento centralizado nativo (`Placement=Centered`) é o default compilado do KWin e não é repetido aqui.
+- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kwinrc`: preserva os defaults Wayland do `kde-settings` (`InputMethod`, `VirtualKeyboardEnabled`) e ativa o script KWin `kinoite-window-center`; `Placement=Centered` é default compilado do KWin.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
@@ -118,7 +117,7 @@
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem
 
-- `files/rocm/etc/cdi/amdgpu.yaml`: expõe `/dev/kfd` e monta `/dev/dri/amdgpu-render`/`amdgpu-card` em `renderD128`/`card0` com `HSA_OVERRIDE_GFX_VERSION=10.3.0` via CDI `amd.com/gpu`.
+- `files/rocm/etc/cdi/amdgpu.yaml`: expõe `/dev/kfd` e monta `/dev/dri/amdgpu-render`/`amdgpu-card` em `renderD128`/`card0` com `HSA_OVERRIDE_GFX_VERSION=10.3.0` via CDI `amd.com/gpu` (Podman rootless).
 - `files/rocm/usr/lib/environment.d/60-rocm.conf`: exporta `HSA_OVERRIDE_GFX_VERSION=10.3.0` para compatibilidade AMD ROCm/HIP na RX 6600 XT (`gfx1032` → `gfx1030`) e ativa `RUSTICL_ENABLE=radeonsi` para OpenCL no host.
 - `files/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi` e `FLATPAK_GL_DRIVERS=default` para priorizar Mesa/AMD no VA-API e nos Flatpaks do cenário híbrido.
 - `files/base/usr/lib/udev/rules.d/70-hardware.rules`: aplica `uaccess` em USB/Android ADB-Fastboot (`dc0201`/`ff4201`/`ff4203`, OPPO `22d9`), mantém `renderD*` 0666 do upstream e cria symlinks `dri/amdgpu-render`/`amdgpu-card` por driver.

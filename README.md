@@ -84,7 +84,7 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`files/virt/`](files/virt/) | Virtualization overlays (KVM/libvirt polkit rule and user VM Btrfs NoCOW) |
 | [`files/rocm/`](files/rocm/) | AMD ROCm/HIP compute overlays (CDI `amdgpu.yaml`, `HSA_OVERRIDE_GFX_VERSION`) |
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
-| [`files/nvidia/`](files/nvidia/) | NVIDIA overlays by responsibility: `common/` (MOK certificate, power limits, CUDA cache/NoCOW) and `display/` (DRM modeset kargs, initramfs NVIDIA drivers) |
+| [`files/nvidia/`](files/nvidia/) | NVIDIA overlays by responsibility: `common/` (MOK certificate, power limits, CUDA cache/NoCOW) and `display/` (DRM modeset kargs) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
 | [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 2h) and registry cleanup |
 
