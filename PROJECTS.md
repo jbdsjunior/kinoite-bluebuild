@@ -44,7 +44,7 @@
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors` p/ `sensors` manual, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
-- `recipes/modules/nvidia.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/`, habilita persistenced, o teto de `250 W` e CDI, e não mascara `nvidia-powerd`.
+- `recipes/modules/nvidia-gpu.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/`, habilita persistenced, o teto de `250 W` e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
 - `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`kinoite-grub-menu`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
 
