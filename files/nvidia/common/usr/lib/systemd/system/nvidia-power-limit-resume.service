@@ -14,13 +14,15 @@ ConditionPathExists=/dev/nvidiactl
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# Per-flavor value shipped by files/nvidia/{cuda,display}/usr/share/kinoite/
+EnvironmentFile=/usr/share/kinoite/nvidia-power-limit.conf
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 # No NewPrivileges=yes triggers SELinux nnp_transition denial when executing
 # xserver_exec_t (nvidia-smi) directly from init_t; keep it unset.
 ExecStart=/usr/bin/true
-ExecStop=/usr/bin/nvidia-smi -pl 200
+ExecStop=/usr/bin/nvidia-smi -pl ${NVIDIA_POWER_LIMIT}
 
 [Install]
 WantedBy=sleep.target

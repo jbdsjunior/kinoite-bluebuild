@@ -24,8 +24,9 @@ modules:
     system:
       enabled:
         - nvidia-persistenced.service
-        # 200 W cap kept on purpose also on the display flavor (owner choice);
-        # units live in files/nvidia/common/, shared with kinoite-cuda.
+        # 300 W cap for the display flavor (value in files/nvidia/display/
+        # usr/share/kinoite/nvidia-power-limit.conf); units live in
+        # files/nvidia/common/, shared with kinoite-cuda (250 W).
         - nvidia-power-limit.service
         - nvidia-power-limit-resume.service
         # CDI spec generation is explicit here (defense in depth); do not
