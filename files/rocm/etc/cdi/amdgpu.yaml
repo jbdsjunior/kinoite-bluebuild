@@ -8,12 +8,17 @@ devices:
         - path: "/dev/kfd"
           hostPath: "/dev/kfd"
           permissions: "mrw"
-        - path: "/dev/dri/renderD128"
-          hostPath: "/dev/dri/renderD128"
-          permissions: "mrw"
-        - path: "/dev/dri/card0"
-          hostPath: "/dev/dri/card0"
-          permissions: "mrw"
+      # Mounts follow the udev driver symlinks; CDI deviceNodes would Lstat a
+      # symlink as "not a device node" and require fixed renderD/card numbers.
+      mounts:
+        - hostPath: "/dev/dri/amdgpu-render"
+          containerPath: "/dev/dri/renderD128"
+          options: ["rbind"]
+          type: "bind"
+        - hostPath: "/dev/dri/amdgpu-card"
+          containerPath: "/dev/dri/card0"
+          options: ["rbind"]
+          type: "bind"
       env:
         - "HSA_OVERRIDE_GFX_VERSION=10.3.0"
   - name: "all"
@@ -22,11 +27,14 @@ devices:
         - path: "/dev/kfd"
           hostPath: "/dev/kfd"
           permissions: "mrw"
-        - path: "/dev/dri/renderD128"
-          hostPath: "/dev/dri/renderD128"
-          permissions: "mrw"
-        - path: "/dev/dri/card0"
-          hostPath: "/dev/dri/card0"
-          permissions: "mrw"
+      mounts:
+        - hostPath: "/dev/dri/amdgpu-render"
+          containerPath: "/dev/dri/renderD128"
+          options: ["rbind"]
+          type: "bind"
+        - hostPath: "/dev/dri/amdgpu-card"
+          containerPath: "/dev/dri/card0"
+          options: ["rbind"]
+          type: "bind"
       env:
         - "HSA_OVERRIDE_GFX_VERSION=10.3.0"

@@ -1,3 +1,7 @@
+# Stable DRM aliases for amdgpu even when NVIDIA loads before it (dual-GPU)
+SUBSYSTEM=="drm", ENV{DEVTYPE}=="drm_minor", KERNEL=="renderD*", DRIVERS=="amdgpu", SYMLINK+="dri/amdgpu-render"
+SUBSYSTEM=="drm", ENV{DEVTYPE}=="drm_minor", KERNEL=="card*", DRIVERS=="amdgpu", SYMLINK+="dri/amdgpu-card"
+
 # Peripheral access: VXE Mouse / Compx receivers (3554), MCHOSE X9 headset (3837),
 # BY Tech gaming keyboard (258a), ITE RGB motherboard and LED controller (048d),
 # Xenta/Beken gaming mouse and 2.4G receiver (1d57)
