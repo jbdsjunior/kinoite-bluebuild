@@ -1,19 +1,17 @@
 [Unit]
-Description=Set NVIDIA GPU power limit
+Description=Set NVIDIA GPU power limit to 250W (kinoite-cuda)
 After=nvidia-persistenced.service
 Wants=nvidia-persistenced.service
 ConditionPathExists=/dev/nvidiactl
 
 [Service]
 Type=oneshot
-# Per-flavor value shipped by files/nvidia/{cuda,display}/usr/share/kinoite/
-EnvironmentFile=/usr/share/kinoite/nvidia-power-limit.conf
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 # No NewPrivileges=yes triggers SELinux nnp_transition denial when executing
 # xserver_exec_t (nvidia-smi) directly from init_t; keep it unset.
-ExecStart=/usr/bin/nvidia-smi -pl ${NVIDIA_POWER_LIMIT}
+ExecStart=/usr/bin/nvidia-smi -pl 250
 
 [Install]
 WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+[Unit]
+Description=Set NVIDIA GPU power limit to 300W (kinoite-nvidia)
+After=nvidia-persistenced.service
+Wants=nvidia-persistenced.service
+ConditionPathExists=/dev/nvidiactl
+
+[Service]
+Type=oneshot
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# No NewPrivileges=yes triggers SELinux nnp_transition denial when executing
+# xserver_exec_t (nvidia-smi) directly from init_t; keep it unset.
+ExecStart=/usr/bin/nvidia-smi -pl 300
+
+[Install]
+WantedBy=multi-user.target
