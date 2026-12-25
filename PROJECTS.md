@@ -104,7 +104,8 @@
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: grava as flags funcionais do Flatpak Brave em `~/.var/app/com.brave.Browser/config/brave-flags.conf` com `f+` (sempre sobrescreve com a imagem).
+- `files/desktop/etc/kinoite/browsers/brave-flags.conf`: flags padrão do Brave Flatpak (Wayland, rasterização/zero-copy, VA-API AMD e redução de telemetria).
+- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: substitui `~/.var/app/com.brave.Browser/config/brave-flags.conf` por symlink (`L+`) para `/run/host/etc/kinoite/browsers/brave-flags.conf`, visível no sandbox Flatpak.
 - `files/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Kinoite.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
 - `files/desktop/usr/share/konsole/Kinoite.profile`: fonte JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, barra de rolagem oculta e interação (`AutoCopySelectedText`, sublinhado de links/arquivos, `UseFontLineChararacters` do upstream).
@@ -143,7 +144,7 @@
 - É proibido desativar `sulogin` em modos de resgate ou emergência.
 - É proibido adicionar kargs obsoletos ou redundantes (`preempt=full`, `nowatchdog`, `tsc=reliable`, `amd_iommu=on`, `iommu=pt`, `amd_pstate=active`).
 - É proibido codificar endereços PCI estáticos (`pci-0000:..`) em regras `udev`, specs CDI ou scripts quando houver detecção por driver.
-- É proibido colocar configurações em `/etc/` quando o subsistema suportar `/usr/lib/` ou `/usr/share/` (exceções: `profile.d`, `fonts/conf.d`, `xdg/autostart`, `cdi`, `pki/akmods/certs`, `sudoers.d`).
+- É proibido colocar configurações em `/etc/` quando o subsistema suportar `/usr/lib/` ou `/usr/share/` (exceções: `profile.d`, `fonts/conf.d`, `xdg/autostart`, `cdi`, `pki/akmods/certs`, `sudoers.d`, `kinoite/browsers`).
 - Defaults KDE vão em `/usr/share/kde-settings/kde-profile/default/xdg/` e ICD EGL em `/usr/share/glvnd/egl_vendor.d/`.
 - É proibido fazer downgrade de pacotes base ou usar `type: script` nas receitas quando houver solução declarativa.
 - Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceção: `gnome-boxes` RPM para integração direta com libvirt/virgl/SPICE).
