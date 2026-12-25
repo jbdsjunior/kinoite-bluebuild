@@ -16,7 +16,7 @@ Immutable OCI image based on **Fedora Kinoite 45 (KDE Plasma 6 / Wayland)**, bui
 | Variant        | Base Image                      | Target                                   | Hardware Baseline                                                    |
 | :------------- | :------------------------------ | :--------------------------------------- | :------------------------------------------------------------------- |
 | `kinoite-amd`  | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-amd:latest`  | AMD Ryzen 9 5950X + Radeon RX 6600 XT + 64 GB DDR4                   |
-| `kinoite-nvidia` | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-nvidia:latest` | NVIDIA primary display (RTX 3080 Ti) + AMD secondary (RX 6600 XT) + 64 GB DDR4 |
+| `kinoite-nvidia` | `quay.io/fedora/fedora-kinoite` | `ghcr.io/jbdsjunior/kinoite-nvidia:latest` | AMD primary display (RX 6600 XT) + NVIDIA compute/offload (RTX 3080 Ti) + 64 GB DDR4 |
 
 > [!WARNING]
 > This profile is calibrated for workstations with **64 GB RAM** (32 GB ZRAM `zstd` swap, Btrfs NoCOW rules, and Zen 3/RDNA2 workstation). A LUKS2-encrypted installation is required for TPM2 unlock. See [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md).
@@ -33,7 +33,7 @@ The deployment uses a two-stage transition: the initial switch bootstraps the sy
 # AMD-only variant (default)
 sudo bootc switch ghcr.io/jbdsjunior/kinoite-amd:latest
 
-# NVIDIA variant (NVIDIA primary display, AMD secondary)
+# NVIDIA variant (AMD primary display, NVIDIA compute/offload)
 sudo bootc switch ghcr.io/jbdsjunior/kinoite-nvidia:latest
 
 systemctl reboot
@@ -47,7 +47,7 @@ After booting into the custom image, lock updates to verified Cosign signatures:
 # AMD-only variant
 sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-amd:latest
 
-# NVIDIA variant (NVIDIA primary display, AMD secondary)
+# NVIDIA variant (AMD primary display, NVIDIA compute/offload)
 sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-nvidia:latest
 ```
 
@@ -84,7 +84,7 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`files/virt/`](files/virt/) | Virtualization overlays (KVM/libvirt polkit rule and user VM Btrfs NoCOW) |
 | [`files/rocm/`](files/rocm/) | AMD ROCm/HIP compute overlays (CDI `amdgpu.yaml`, `HSA_OVERRIDE_GFX_VERSION`) |
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
-| [`files/nvidia/`](files/nvidia/) | NVIDIA overlays by responsibility: `common/` (MOK certificate, power limits, CUDA cache/NoCOW) and `display/` (legacy headless residue cleanup) |
+| [`files/nvidia/`](files/nvidia/) | NVIDIA overlays (MOK certificate, power limits, CUDA cache/NoCOW and legacy headless residue cleanup) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
 | [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 2h) and registry cleanup |
 

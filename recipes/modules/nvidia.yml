@@ -8,27 +8,23 @@ modules:
     install: []
     nvidia-driver: nvidia-open
 
-  # Shared NVIDIA support (MOK cert, power limits, CUDA cache) plus the
-  # display overlay: the RTX 3080 Ti drives the desktop with DRM modeset,
-  # without any headless blacklist or Mesa pinning.
+  # NVIDIA support (MOK cert, power limits, CUDA cache and legacy headless
+  # cleanup): the RTX 3080 Ti stays available for CUDA/offload while the AMD
+  # RX 6600 XT drives the primary display.
   - type: files
     files:
-      - source: nvidia/common
-        destination: /
-      - source: nvidia/display
+      - source: nvidia
         destination: /
 
   - type: systemd
     system:
       enabled:
         - nvidia-persistenced.service
-        # 250 W default cap shared by both NVIDIA flavors; units live in
-        # files/nvidia/common/ (literal nvidia-smi -pl 250).
+        # 250 W default cap; units live in files/nvidia/ (literal nvidia-smi -pl 250).
         - nvidia-power-limit.service
         - nvidia-power-limit-resume.service
         # CDI spec generation is explicit here (defense in depth); do not
         # rely on the akmods package preset alone.
         - nvidia-cdi-refresh.service
         - nvidia-cdi-refresh.path
-      # nvidia-powerd stays unmasked: as primary display GPU it should
-      # follow its own preset.
+      # nvidia-powerd stays unmasked: it should follow its own preset.

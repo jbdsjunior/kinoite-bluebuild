@@ -15,7 +15,7 @@ cosign.key
 *.cer
 *.der
 # Tracked public MOK certificate; any future public .der needs an explicit negation here.
-!files/nvidia/common/etc/pki/akmods/certs/akmods-ublue.der
+!files/nvidia/etc/pki/akmods/certs/akmods-ublue.der
 *.p7b
 id_rsa*
 id_ed25519*
