@@ -1,8 +1,0 @@
-# NVIDIA primary GPU: explicitly reasserts the akmods baseline (nouveau
-# blacklist + DRM modeset) so it holds even if the generated
-# 00-bluebuild-nvidia-kargs.toml preset changes; nothing blocks nvidia-drm.
-kargs = [
-  "rd.driver.blacklist=nouveau",
-  "modprobe.blacklist=nouveau",
-  "nvidia-drm.modeset=1",
-]

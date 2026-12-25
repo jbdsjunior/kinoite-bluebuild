@@ -22,7 +22,7 @@
 - `files/virt/` contém as configurações de autorização e Btrfs NoCOW de usuário da pilha de virtualização KVM/Libvirt.
 - `files/rocm/` contém as configurações da pilha de computação AMD ROCm/HIP (CDI e variáveis de ambiente).
 - `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
-- `files/nvidia/` agrupa os overlays NVIDIA: `common/` (MOK, power limit, cache CUDA) e `display/` (kargs de modeset e limpeza de resíduo headless legado).
+- `files/nvidia/` agrupa os overlays NVIDIA: `common/` (MOK, power limit, cache CUDA) e `display/` (limpeza de resíduo headless legado).
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
@@ -50,7 +50,7 @@
 
 ## Kernel Arguments e Isolamento NVIDIA
 
-- `files/nvidia/display/usr/lib/bootc/kargs.d/10-bluebuild-nvidia-kargs.toml`: kargs da `kinoite-nvidia` com blacklist `nouveau` e `nvidia-drm.modeset=1`, reafirmando a baseline do akmods sem blacklist de `nvidia-drm`.
+- O módulo BlueBuild `akmods` gera `/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml` com blacklist `nouveau`, `nvidia-drm.modeset=1` e `initcall_blacklist=simpledrm_platform_driver_init`; o bootc aplica via `kargs.d`.
 - `files/base/usr/lib/bootc/kargs.d/10-kinoite-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
 - `files/nvidia/common/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
 - `files/nvidia/common/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
