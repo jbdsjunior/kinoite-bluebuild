@@ -104,7 +104,7 @@
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `files/desktop/usr/share/kinoite/browsers/brave-flags.conf`: flags declarativas do Brave Flatpak (Wayland nativo, rasterização GPU/zero-copy e decode VA-API `AcceleratedVideoDecodeLinuxGL` na AMD).
+- `files/desktop/usr/share/kinoite/browsers/brave-flags.conf`: flags declarativas do Brave Flatpak (Wayland nativo, rasterização/zero-copy, decode/encode VA-API AMD com `AcceleratedVideoDecodeLinuxGL`, `VaapiIgnoreDriverChecks` e `UseMultiPlaneFormatForHardwareVideo`).
 - `files/desktop/usr/share/user-tmpfiles.d/60-browser-flags.conf`: cria (`C`, só se ausente) as flags em `~/.var/app/com.brave.Browser/config/brave-flags.conf` sem sobrescrever edição do usuário.
 - `files/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Kinoite.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
