@@ -1,0 +1,17 @@
+[Unit]
+Description=Turn off NVIDIA GPU RGB LEDs (Palit RTX 3080 Ti)
+After=nvidia-persistenced.service systemd-modules-load.service
+Wants=nvidia-persistenced.service
+ConditionPathExists=/dev/nvidiactl
+
+[Service]
+Type=oneshot
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# No NewPrivileges=yes triggers SELinux nnp_transition denial when executing
+# binaries directly from init_t; keep it unset.
+ExecStart=/usr/bin/kinoite-nvidia-rgb-off
+
+[Install]
+WantedBy=multi-user.target

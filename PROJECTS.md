@@ -22,7 +22,7 @@
 - `files/virt/` contém as configurações de autorização e Btrfs NoCOW de usuário da pilha de virtualização KVM/Libvirt.
 - `files/rocm/` contém as configurações da pilha de computação AMD ROCm/HIP (CDI e variáveis de ambiente).
 - `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
-- `files/nvidia/` contém os overlays NVIDIA: MOK, power limit, cache CUDA e limpeza de resíduo headless legado.
+- `files/nvidia/` contém os overlays NVIDIA: MOK, power limit, RGB off persistente da GPU, cache CUDA e limpeza de resíduo headless legado.
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
@@ -44,7 +44,7 @@
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors` p/ `sensors` manual, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
-- `recipes/modules/nvidia-gpu.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/`, habilita persistenced, o teto de `250 W` e CDI, e não mascara `nvidia-powerd`.
+- `recipes/modules/nvidia-gpu.yml`: compila `nvidia-open` (`MULTILIB=0`), instala `i2c-tools`, aplica `files/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
 - `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`kinoite-grub-menu`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
 
@@ -56,6 +56,9 @@
 - `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
 - `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `250 W` literal via `nvidia-smi -pl 250` no boot da `kinoite-nvidia` (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
 - `files/nvidia/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `250 W` literal após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
+- `files/nvidia/usr/bin/kinoite-nvidia-rgb-off`: localiza o adaptador `NVIDIA i2c adapter 1` da Palit RTX 3080 Ti por IDs PCI/sysfs (sem endereço estático) e grava o modo Off do controlador Palit v2 (`0xE0`/`0x60`; pacote `openrgb` do Fedora sem Palit v2).
+- `files/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off.service`: oneshot no boot (`ConditionPathExists=/dev/nvidiactl`, após `nvidia-persistenced`) que executa o helper e apaga o RGB da GPU.
+- `files/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off-resume.service`: reaplica o RGB off após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`, mesmo padrão do power limit).
 - `files/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
 - `files/nvidia/usr/lib/tmpfiles.d/60-nvidia-legacy.conf`: remove do `/etc` persistente o pin EGL Mesa-first legado da `kinoite-cuda` arquivada (limpeza transitória na `kinoite-nvidia`).
 

@@ -1,0 +1,24 @@
+[Unit]
+Description=Reapply NVIDIA GPU RGB off after resume
+# Resume pattern from systemd.special(7): started before sleep.target (no-op
+# ExecStart), stopped on wake via StopWhenUnneeded, so ExecStop reapplies the
+# LED state. Kept separate from the boot unit: a multi-user WantedBy would keep
+# this unit "needed" forever and ExecStop would never run.
+DefaultDependencies=no
+StopWhenUnneeded=yes
+Before=sleep.target
+After=nvidia-persistenced.service
+Wants=nvidia-persistenced.service
+ConditionPathExists=/dev/nvidiactl
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ExecStart=/usr/bin/true
+ExecStop=/usr/bin/kinoite-nvidia-rgb-off
+
+[Install]
+WantedBy=sleep.target

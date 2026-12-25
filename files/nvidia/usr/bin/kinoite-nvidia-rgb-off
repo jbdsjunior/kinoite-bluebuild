@@ -1,0 +1,50 @@
+#!/usr/bin/bash
+# kinoite-nvidia-rgb-off: turn off the Palit RTX 3080 Ti RGB LEDs through its
+# Palit v2 I2C controller (registers 0xE0/0x60, same sequence as OpenRGB; the
+# distro openrgb package predates Palit v2 support). Finds the driver-created
+# NVIDIA I2C port 1 by sysfs PCI IDs instead of hardcoding a PCI address or bus.
+set -euo pipefail
+
+pci_vendor=0x10de
+pci_device=0x2208
+pci_subvendor=0x1569
+pci_subdevice=0x2208
+i2c_addr=0x49
+
+find_rgb_bus() {
+    local adapter path adapter_name
+    for adapter in /sys/bus/i2c/devices/i2c-*; do
+        [[ -r "$adapter/name" ]] || continue
+        [[ "$(<"$adapter/name")" == "NVIDIA i2c adapter 1 at "* ]] || continue
+        path="$(readlink -f "$adapter")"
+        while [[ "$path" != "/" ]]; do
+            if [[ -r "$path/vendor" && -r "$path/device" \
+                && -r "$path/subsystem_vendor" && -r "$path/subsystem_device" ]]; then
+                [[ "$(<"$path/vendor")" == "$pci_vendor" ]] || break
+                [[ "$(<"$path/device")" == "$pci_device" ]] || break
+                [[ "$(<"$path/subsystem_vendor")" == "$pci_subvendor" ]] || break
+                [[ "$(<"$path/subsystem_device")" == "$pci_subdevice" ]] || break
+                adapter_name="${adapter##*/}"
+                printf '%s\n' "${adapter_name#i2c-}"
+                return 0
+            fi
+            path="$(dirname "$path")"
+        done
+    done
+    return 1
+}
+
+if ! bus="$(find_rgb_bus)"; then
+    echo "ERROR: Palit RTX 3080 Ti I2C adapter not found" >&2
+    exit 1
+fi
+
+reg_probe="$(i2cget -y "$bus" "$i2c_addr" 0x00)"
+reg_mode="$(i2cget -y "$bus" "$i2c_addr" 0xE0)"
+if [[ "$reg_probe" != "0x00" ]] || ! [[ "$reg_mode" =~ ^0x0[0-4]$ ]]; then
+    echo "ERROR: unexpected Palit RGB controller state on i2c-$bus at $i2c_addr" >&2
+    exit 1
+fi
+
+i2cset -y "$bus" "$i2c_addr" 0xE0 0x00
+i2cset -y "$bus" "$i2c_addr" 0x60 0x00

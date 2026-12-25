@@ -8,9 +8,16 @@ modules:
     install: []
     nvidia-driver: nvidia-open
 
-  # NVIDIA support (MOK cert, power limits, CUDA cache and legacy headless
-  # cleanup): the RTX 3080 Ti stays available for CUDA/offload while the AMD
-  # RX 6600 XT drives the primary display.
+  # i2c-tools provides i2cset/i2cget and loads i2c-dev at boot for the Palit
+  # RTX 3080 Ti RGB controller (kinoite-nvidia-rgb-off).
+  - type: dnf
+    install:
+      packages:
+        - i2c-tools
+
+  # NVIDIA support (MOK cert, power limits, GPU RGB off, CUDA cache and legacy
+  # headless cleanup): the RTX 3080 Ti stays available for CUDA/offload while
+  # the AMD RX 6600 XT drives the primary display.
   - type: files
     files:
       - source: nvidia
@@ -23,6 +30,9 @@ modules:
         # 250 W default cap; units live in files/nvidia/ (literal nvidia-smi -pl 250).
         - nvidia-power-limit.service
         - nvidia-power-limit-resume.service
+        # Persistent GPU RGB off at boot and after resume (Palit v2 controller).
+        - nvidia-gpu-rgb-off.service
+        - nvidia-gpu-rgb-off-resume.service
         # CDI spec generation is explicit here (defense in depth); do not
         # rely on the akmods package preset alone.
         - nvidia-cdi-refresh.service
