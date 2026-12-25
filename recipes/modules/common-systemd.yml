@@ -37,9 +37,6 @@ modules:
 
     user:
       enabled:
-        # Overwrite Flatpak Brave flags whenever they differ from the image
-        - kinoite-browser-flags.service
-
         # User Flatpak update automation
         - flatpak-user-update.timer
 

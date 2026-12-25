@@ -46,7 +46,7 @@
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo` e `terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors` p/ `sensors` manual, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/nvidia-display.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/common/` e `files/nvidia/display/`, habilita persistenced, o teto de `250 W` e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
-- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `kinoite-browser-flags.service` no usuário e `tailscaled`/`tuned`/`kinoite-grub-menu`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`kinoite-grub-menu`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
 
 ## Kernel Arguments e Isolamento NVIDIA
 
@@ -104,9 +104,8 @@
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `files/desktop/usr/share/kinoite/browsers/brave-flags.conf`: flags declarativas do Brave Flatpak (Wayland nativo, rasterização/zero-copy, decode/encode VA-API AMD com `AcceleratedVideoDecodeLinuxGL`, `VaapiIgnoreDriverChecks` e `UseMultiPlaneFormatForHardwareVideo`).
-- `files/desktop/usr/bin/kinoite-browser-flags`: sincroniza `/usr/share/kinoite/browsers/brave-flags.conf` em `~/.var/app/com.brave.Browser/config/brave-flags.conf` via `cmp -s`, sobrescrevendo apenas quando o conteúdo diverge.
-- `files/desktop/usr/lib/systemd/user/kinoite-browser-flags.service`: oneshot de usuário (`ConditionUser=!@system`) que aplica a sincronização das flags do Brave no login.
+- `files/desktop/usr/share/kinoite/browsers/com.brave.Browser.desktop`: atalho Flatpak do Brave com `FLATPAK_GL_DRIVERS=default` e `LIBVA_DRIVER_NAME=radeonsi` para priorizar Mesa/AMD no cenário híbrido.
+- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: grava as flags do Brave com `f+` (sempre sobrescreve com a imagem) e vincula o atalho com `L+` em `~/.local/share/applications/com.brave.Browser.desktop`.
 - `files/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Kinoite.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
 - `files/desktop/usr/share/konsole/Kinoite.profile`: fonte JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, barra de rolagem oculta e interação (`AutoCopySelectedText`, sublinhado de links/arquivos, `UseFontLineChararacters` do upstream).
@@ -150,5 +149,5 @@
 - É proibido fazer downgrade de pacotes base ou usar `type: script` nas receitas quando houver solução declarativa.
 - Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceção: `gnome-boxes` RPM para integração direta com libvirt/virgl/SPICE).
 - Linguagens, SDKs e CLIs de desenvolvimento devem rodar isolados em contêineres Distrobox ou Podman.
-- Configurações do projeto têm precedência: arquivos em `$HOME` são sobrescritos quando divergirem (sync idempotente, sem `C`/`C+` do `user-tmpfiles`) e ferramentas do projeto carregam a fonte em `/usr/share/` mesmo com config local divergente.
+- Configurações do projeto têm precedência: arquivos em `$HOME` são sobrescritos via `user-tmpfiles.d` (`f+` para conteúdo e `L+` para atalhos; `C`/`C+` não substituem arquivo existente) e ferramentas do projeto carregam a fonte em `/usr/share/` mesmo com config local divergente.
 - É proibido tmpfiles/user-tmpfiles de flavor criar ou alterar arquivo em `/etc` ou `$HOME` sem fonte na imagem ou limpeza espelhada no flavor que não o usa; exceções: crypttab, MOK/EFI, `/var`, `/run` e dados/caches do usuário.
