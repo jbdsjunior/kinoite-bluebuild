@@ -32,7 +32,6 @@ Environment=RCLONE_ATTR_TIMEOUT=1h
 Environment=RCLONE_POLL_INTERVAL=1m
 Environment=RCLONE_FLAGS=
 EnvironmentFile=-/usr/share/rclone/env/%i.env
-EnvironmentFile=-%h/.config/rclone/env/%i.local.env
 
 # Best-effort wait (not ExecCondition: a condition failure skips the unit
 # with no Restart retry, leaving the mount absent until logout/login).

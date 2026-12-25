@@ -7,7 +7,8 @@ case "$-" in
 esac
 
 if command -v starship >/dev/null 2>&1; then
-    if [ -z "${STARSHIP_CONFIG:-}" ] && [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml" ] && [ -f "/usr/share/starship/starship.toml" ]; then
+    # Project prompt config takes precedence over local configuration.
+    if [ -f "/usr/share/starship/starship.toml" ]; then
         export STARSHIP_CONFIG="/usr/share/starship/starship.toml"
     fi
 
@@ -25,7 +26,7 @@ case "${TERM_PROGRAM:-}" in
     *)
         if [ -t 1 ] && [ -z "${FASTFETCH_SHOWN:-}" ] && command -v fastfetch >/dev/null 2>&1; then
             export FASTFETCH_SHOWN=1
-            if [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc" ] && [ -f "/usr/share/fastfetch/config.jsonc" ]; then
+            if [ -f "/usr/share/fastfetch/config.jsonc" ]; then
                 fastfetch --config /usr/share/fastfetch/config.jsonc
             else
                 fastfetch

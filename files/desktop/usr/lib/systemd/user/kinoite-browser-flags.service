@@ -1,0 +1,10 @@
+[Unit]
+Description=Enforce project Brave Flatpak flags
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/kinoite-browser-flags
+
+[Install]
+WantedBy=default.target
