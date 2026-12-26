@@ -1,0 +1,21 @@
+[Unit]
+Description=Reapply RAM RGB off after resume
+# Resume pattern from systemd.special(7): started before sleep.target (no-op
+# ExecStart), stopped on wake via StopWhenUnneeded, so ExecStop reapplies the
+# LED state. Kept separate from the boot unit: a multi-user WantedBy would keep
+# this unit "needed" forever and ExecStop would never run.
+DefaultDependencies=no
+StopWhenUnneeded=yes
+Before=sleep.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ExecStart=/usr/bin/true
+ExecStop=/usr/bin/kinoite-ram-rgb-off
+
+[Install]
+WantedBy=sleep.target

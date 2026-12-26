@@ -28,6 +28,10 @@ modules:
         # pin the upstream preset dependency explicitly
         - tuned.service
 
+        # Persistent RAM RGB off at boot and after resume (ENE SMBus DRAM).
+        - ram-rgb-off.service
+        - ram-rgb-off-resume.service
+
       masked:
         # Prevent Fedora Flatpak remote from being re-added on boot
         - flatpak-add-fedora-repos.service

@@ -1,0 +1,104 @@
+#!/usr/bin/bash
+# kinoite-ram-rgb-off: turn off ENE SMBus DRAM RGB controllers (DDR4 RGB RAM)
+# through the PIIX4 SMBus, replicating OpenRGB's ENE Off mode (mode 0 +
+# speed/direction 0 + apply). Finds PIIX4 adapters by PCI IDs and ENE DRAM
+# controllers by register signature, without static bus numbers or addresses.
+set -euo pipefail
+
+pci_vendor=0x1022
+pci_device=0x790b
+
+# ENE DRAM SMBus addresses scanned by OpenRGB (slot wiring/hub remap range).
+ene_ram_addresses=(0x70 0x71 0x72 0x73 0x74 0x75 0x76 0x77 0x4f 0x66 0x67 0x39 0x3a 0x3b 0x3c 0x3d)
+
+find_smbus_buses() {
+    local adapter path bus
+    for adapter in /sys/bus/i2c/devices/i2c-*; do
+        [[ -r "$adapter/name" ]] || continue
+        [[ "$(<"$adapter/name")" == "SMBus PIIX4 adapter port "* ]] || continue
+        path="$(readlink -f "$adapter")"
+        while [[ "$path" != "/" ]]; do
+            if [[ -r "$path/vendor" && -r "$path/device" ]]; then
+                if [[ "$(<"$path/vendor")" == "$pci_vendor" && "$(<"$path/device")" == "$pci_device" ]]; then
+                    bus="${adapter##*/i2c-}"
+                    printf '%s\n' "$bus"
+                    break
+                fi
+                break
+            fi
+            path="$(dirname "$path")"
+        done
+    done
+}
+
+ene_word() {
+    local reg=$1
+    printf '0x%04x' $(( ((reg << 8) & 0xFF00) | ((reg >> 8) & 0x00FF) ))
+}
+
+ene_read_reg() {
+    local bus=$1 addr=$2 reg=$3
+    i2cset -y "$bus" "$addr" 0x00 "$(ene_word "$reg")" w >/dev/null 2>&1 || return 1
+    i2cget -y "$bus" "$addr" 0x81 2>/dev/null
+}
+
+ene_write_reg() {
+    local bus=$1 addr=$2 reg=$3 val=$4
+    i2cset -y "$bus" "$addr" 0x00 "$(ene_word "$reg")" w >/dev/null 2>&1 || return 1
+    i2cset -y "$bus" "$addr" 0x01 "$(printf '0x%02x' "$val")" b >/dev/null 2>&1
+}
+
+is_ene_dram() {
+    local bus=$1 addr=$2 offset reg expected value v0 v1 v2 v3
+    for offset in {0..15}; do
+        reg=$(printf '0x%02x' $((0xA0 + offset)))
+        expected=$(printf '0x%02x' "$offset")
+        if ! value="$(i2cget -y "$bus" "$addr" "$reg" 2>/dev/null)"; then
+            return 1
+        fi
+        [[ "$value" == "$expected" ]] || return 1
+    done
+    v0="$(ene_read_reg "$bus" "$addr" 0x1000)" || return 1
+    v1="$(ene_read_reg "$bus" "$addr" 0x1001)" || return 1
+    v2="$(ene_read_reg "$bus" "$addr" 0x1002)" || return 1
+    v3="$(ene_read_reg "$bus" "$addr" 0x1003)" || return 1
+    # ENE DRAM versions start with DIMM_LED (first generation) or AUDA (AUDA0-E6K5-0101 and newer).
+    if [[ "$v0" == 0x44 && "$v1" == 0x49 && "$v2" == 0x4d && "$v3" == 0x4d ]]; then
+        return 0
+    fi
+    [[ "$v0" == 0x41 && "$v1" == 0x55 && "$v2" == 0x44 && "$v3" == 0x41 ]]
+}
+
+turn_off_ene_dram() {
+    local bus=$1 addr=$2 mode
+    ene_write_reg "$bus" "$addr" 0x8021 0x00 || return 1
+    ene_write_reg "$bus" "$addr" 0x8022 0x00 || return 1
+    ene_write_reg "$bus" "$addr" 0x8023 0x00 || return 1
+    ene_write_reg "$bus" "$addr" 0x80a0 0x01 || return 1
+    mode="$(ene_read_reg "$bus" "$addr" 0x8021)" || return 1
+    [[ "$mode" == 0x00 ]]
+}
+
+found=0
+failed=0
+while IFS= read -r bus; do
+    for addr in "${ene_ram_addresses[@]}"; do
+        if is_ene_dram "$bus" "$addr"; then
+            if turn_off_ene_dram "$bus" "$addr"; then
+                echo "kinoite-ram-rgb-off: ENE DRAM off on i2c-$bus at $addr"
+                found=$((found + 1))
+            else
+                echo "ERROR: failed to turn off ENE DRAM on i2c-$bus at $addr" >&2
+                failed=$((failed + 1))
+            fi
+        fi
+    done
+done < <(find_smbus_buses)
+
+if (( failed > 0 )); then
+    echo "ERROR: $failed ENE DRAM controller(s) failed" >&2
+    exit 1
+fi
+if (( found == 0 )); then
+    echo "kinoite-ram-rgb-off: no ENE DRAM controllers found"
+fi

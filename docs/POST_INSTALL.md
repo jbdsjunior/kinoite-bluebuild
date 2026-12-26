@@ -23,7 +23,7 @@ sudo bootc switch --enforce-container-sigpolicy ghcr.io/jbdsjunior/kinoite-nvidi
 
 Após a Etapa 2, reinicie e confirme com `sudo bootc status`. Não adie a Etapa 2: o timer de updates roda desde o primeiro boot (~1 min), embora a política embarcada já exija assinatura para este repositório.
 
-Confira os kernel args com `rpm-ostree kargs`: no `kinoite-nvidia`, `/usr/lib/bootc/kargs.d/` mantém `nouveau` bloqueado e fixa `nvidia-drm.modeset=1` para a pilha NVIDIA (CUDA/offload), mantendo a AMD como display primária.
+Confira os kernel args com `rpm-ostree kargs`: no `kinoite-nvidia`, `/usr/lib/bootc/kargs.d/` mantém `nouveau` bloqueado e fixa `nvidia-drm.modeset=1` para a pilha NVIDIA (CUDA/offload), mantendo a AMD como display primária. Em ambos os flavors, `acpi_enforce_resources=lax` libera o SMBus PIIX4 usado pelo RGB off da RAM.
 
 ### 1.1 Chave MOK (`kinoite-nvidia` com Secure Boot)
 

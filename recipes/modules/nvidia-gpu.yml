@@ -8,13 +8,6 @@ modules:
     install: []
     nvidia-driver: nvidia-open
 
-  # i2c-tools provides i2cset/i2cget and loads i2c-dev at boot for the Palit
-  # RTX 3080 Ti RGB controller (kinoite-nvidia-rgb-off).
-  - type: dnf
-    install:
-      packages:
-        - i2c-tools
-
   # NVIDIA support (MOK cert, power limits, GPU RGB off, CUDA cache and legacy
   # headless cleanup): the RTX 3080 Ti stays available for CUDA/offload while
   # the AMD RX 6600 XT drives the primary display.

@@ -23,7 +23,9 @@ modules:
         - fastfetch
         - starship
 
-        # System Monitoring & Maintenance
+        # System Monitoring & Maintenance (i2c-tools provides i2cset/i2cget
+        # and loads i2c-dev for persistent GPU/RAM RGB off)
+        - i2c-tools
         - lm_sensors
         - topgrade
 

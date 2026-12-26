@@ -1,0 +1,3 @@
+# Libera o SMBus PIIX4 quando o ACPI da placa (Gigabyte/AORUS) declara conflito
+# de recursos; necessário ao RGB off da RAM via ENE SMBus (ram-rgb-off).
+kargs = ["acpi_enforce_resources=lax"]
