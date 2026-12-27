@@ -1,0 +1,13 @@
+[Unit]
+Description=Disable bogus low-limit ACPI thermal zones (Gigabyte X570 PCT0/UAD0)
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ExecStart=/usr/bin/kinoite-acpitz-disable
+
+[Install]
+WantedBy=multi-user.target

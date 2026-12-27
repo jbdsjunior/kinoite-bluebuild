@@ -103,6 +103,8 @@
 - `files/base/usr/bin/kinoite-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
 - `files/base/usr/lib/systemd/system/ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
 - `files/base/usr/lib/systemd/system/ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
+- `files/base/usr/bin/kinoite-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
+- `files/base/usr/lib/systemd/system/kinoite-acpitz-disable.service`: oneshot de boot habilitada em `common-systemd.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
 
 ## Desktop KDE, Navegadores e Terminal
 

@@ -1,0 +1,44 @@
+#!/usr/bin/bash
+# kinoite-acpitz-disable: disable bogus ACPI thermal zones with low trip points.
+# Gigabyte X570 AORUS PRO WIFI (BIOS F40d) exposes PCT0/UAD0 at ~16.8 C with
+# critical/hot trips near 20 C. After S3 resume a false reading crosses the
+# critical threshold and the kernel triggers a hardware-protection poweroff.
+# Disable only ACPI thermal zones whose critical/hot trip is below 30 C,
+# leaving real sensors and non-ACPI zones untouched.
+set -euo pipefail
+
+limit=30000 # 30 C in millidegrees
+found=0
+
+for zone in /sys/class/thermal/thermal_zone*; do
+    [[ -d "$zone" ]] || continue
+    [[ -r "$zone/type" && "$(<"$zone/type")" == "acpitz" ]] || continue
+    bogus=0
+    for trip_type_file in "$zone"/trip_point_*_type; do
+        [[ -r "$trip_type_file" ]] || continue
+        trip_type="$(<"$trip_type_file")"
+        [[ "$trip_type" == "critical" || "$trip_type" == "hot" ]] || continue
+        trip_temp_file="${trip_type_file%_type}_temp"
+        [[ -r "$trip_temp_file" ]] || continue
+        trip_temp="$(<"$trip_temp_file")"
+        if (( trip_temp > 0 && trip_temp < limit )); then
+            bogus=1
+            break
+        fi
+    done
+    (( bogus )) || continue
+    found=$((found + 1))
+    mode_file="$zone/mode"
+    if [[ ! -w "$mode_file" ]]; then
+        echo "ERROR: cannot write $mode_file" >&2
+        exit 1
+    fi
+    printf 'disabled\n' > "$mode_file"
+    acpi_path=""
+    [[ -r "$zone/device/path" ]] && acpi_path="$(<"$zone/device/path")"
+    echo "kinoite-acpitz-disable: disabled ${zone##*/} (${acpi_path:-acpitz}): low critical/hot trip point"
+done
+
+if (( found == 0 )); then
+    echo "kinoite-acpitz-disable: no bogus ACPI thermal zones found"
+fi
