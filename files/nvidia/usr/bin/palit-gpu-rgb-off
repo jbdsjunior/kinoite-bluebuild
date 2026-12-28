@@ -35,8 +35,8 @@ find_rgb_bus() {
 }
 
 if ! bus="$(find_rgb_bus)"; then
-    echo "ERROR: Palit RTX 3080 Ti I2C adapter not found" >&2
-    exit 1
+    echo "palit-gpu-rgb-off: no matching Palit RGB controller found"
+    exit 0
 fi
 
 reg_probe="$(i2cget -y "$bus" "$i2c_addr" 0x00)"

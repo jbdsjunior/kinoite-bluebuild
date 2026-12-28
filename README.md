@@ -64,7 +64,7 @@ This image follows an immutable-first layout aligned with **bootc**, **BlueBuild
 - **`/usr/lib/` and `/usr/share/` (immutable vendor tree):** preferred target for all subsystems that support vendor defaults (systemd, udev, sysctl, `environment.d`, `tmpfiles.d`, `user-tmpfiles.d`, `bootc`, `bootupd`, Polkit, WirePlumber, KDE defaults, Konsole, KWin, Starship, Fastfetch, Topgrade). Updates replace these atomically without local drift.
 - **`/run/` (ephemeral runtime overrides):** used via `tmpfiles.d` (`L+`) when a subsystem needs volatile registration or precedence over `TuneD` (such as `/run/sysctl.d/` and `/run/cdi/`), keeping `/etc/` clean.
 - **`/etc/` (build-time exceptions only):** kept strictly for subsystems without a `/usr/` search path on Fedora (`sudoers.d`, `sensors.d`, `pki/akmods/certs`) and build-time relative symlinks required by upstream readers (`fonts/conf.d`, `profile.d`). This follows BlueBuild's `files` module guidance (never write to `/usr/etc/` at build time) while minimizing `bootc` 3-way merge surface.
-- **No runtime `/etc/` mutations:** `tmpfiles.d` never writes content or permissions (`z`) into `/etc/` at boot; the only exception is transitional cleanup (`r!`) of legacy paths.
+- **No runtime `/etc/` mutations:** `tmpfiles.d` never writes content or permissions (`z`) into `/etc/` at boot.
 
 ---
 
@@ -95,7 +95,7 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`files/virt/`](files/virt/) | Virtualization overlays (KVM/libvirt polkit rule and user VM Btrfs NoCOW) |
 | [`files/rocm/`](files/rocm/) | AMD ROCm/HIP compute overlays (immutable CDI `amdgpu.yaml` linked into `/run/cdi/`, `HSA_OVERRIDE_GFX_VERSION`) |
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
-| [`files/nvidia/`](files/nvidia/) | NVIDIA overlays (MOK certificate, power limits, persistent GPU RGB off, CUDA cache/NoCOW and legacy headless residue cleanup) |
+| [`files/nvidia/`](files/nvidia/) | NVIDIA overlays (MOK certificate, power limits, persistent GPU RGB off and CUDA cache/NoCOW) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
 | [`.github/workflows/`](.github/workflows/) | Image build (manual/upstream-triggered), scheduled freshness check (every 2h) and registry cleanup |
 

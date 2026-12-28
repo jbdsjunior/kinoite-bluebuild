@@ -8,9 +8,9 @@ modules:
     install: []
     nvidia-driver: nvidia-open
 
-  # NVIDIA support (MOK cert, power limits, GPU RGB off, CUDA cache and legacy
-  # headless cleanup): the RTX 3080 Ti stays available for CUDA/offload while
-  # the AMD RX 6600 XT drives the primary display.
+  # NVIDIA support (MOK cert, power limits, GPU RGB off and CUDA cache):
+  # the RTX 3080 Ti stays available for CUDA/offload while the AMD RX 6600 XT
+  # drives the primary display.
   - type: files
     files:
       - source: nvidia

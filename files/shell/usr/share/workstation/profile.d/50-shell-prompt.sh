@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Critical flow: bypass non-interactive shell sessions immediately
+# Skip non-interactive shell sessions
 case "$-" in
     *i*) ;;
       *) return 0 2>/dev/null || exit 0 ;;

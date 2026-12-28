@@ -1,4 +1,4 @@
-# Diretrizes Lineares do Projeto (kinoite-bluebuild)
+j# Diretrizes Lineares do Projeto (kinoite-bluebuild)
 
 ## Arquitetura Geral e Hardware
 
@@ -23,7 +23,7 @@
 - `files/virt/` contém as configurações de autorização e Btrfs NoCOW de usuário da pilha de virtualização KVM/Libvirt.
 - `files/rocm/` contém as configurações da pilha de computação AMD ROCm/HIP (CDI e variáveis de ambiente).
 - `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
-- `files/nvidia/` contém os overlays NVIDIA: MOK, power limit, RGB off persistente da GPU, cache CUDA e limpeza de resíduo headless legado.
+- `files/nvidia/` contém os overlays NVIDIA: MOK, power limit, RGB off persistente da GPU e cache CUDA.
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
@@ -63,7 +63,6 @@
 - `files/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off.service`: oneshot no boot (`ConditionPathExists=/dev/nvidiactl`, após `nvidia-persistenced`) que executa o helper e apaga o RGB da GPU.
 - `files/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off-resume.service`: reaplica o RGB off após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`, mesmo padrão do power limit).
 - `files/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
-- `files/nvidia/usr/lib/tmpfiles.d/60-nvidia-legacy.conf`: remove do `/etc` persistente o pin EGL Mesa-first legado da `kinoite-cuda` arquivada (limpeza transitória na `kinoite-nvidia`).
 
 ## Armazenamento, ZRAM, Memória e Segurança
 
@@ -123,7 +122,7 @@
 - `files/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda; `50-shell-prompt.sh` prioriza o arquivo de `/usr/share/` sobre configuração local.
 - `files/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado sempre por `50-shell-prompt.sh` com precedência sobre configuração local.
 - `files/shell/usr/share/workstation/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa, fora de IDEs; symlink build-time em `files/shell/etc/profile.d/50-shell-prompt.sh`.
-- `files/shell/usr/share/workstation/profile.d/60-shell-aliases.sh`: aliases de terminal, proteção interativa, wrapper `_kinoite_topgrade` e atalhos GPU; symlink build-time em `files/shell/etc/profile.d/60-shell-aliases.sh`.
+- `files/shell/usr/share/workstation/profile.d/60-shell-aliases.sh`: aliases de terminal, proteção interativa, wrapper `_ws_topgrade` e atalhos GPU; symlink build-time em `files/shell/etc/profile.d/60-shell-aliases.sh`.
 - `files/shell/usr/share/topgrade/topgrade.toml`: Topgrade não interativo com `bootc = true`; passo `gearlever` nativo desabilitado e substituído por comando customizado com `--force` (AppImage em execução).
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem

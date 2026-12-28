@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Critical flow: bypass non-interactive shell sessions
+# Skip non-interactive shell sessions
 case "$-" in
     *i*) ;;
       *) return 0 2>/dev/null || exit 0 ;;
@@ -11,7 +11,7 @@ alias ll='ls -lh --color=auto --group-directories-first'
 alias la='ls -lha --color=auto --group-directories-first'
 alias grep='grep --color=auto'
 
-# Security alert: prevent accidental file truncation or overwriting
+# Prompt before overwriting or removing files
 alias cp='cp -i'
 alias mv='mv -i'
 alias rm='rm -i'
@@ -19,15 +19,15 @@ alias rm='rm -i'
 alias reload-profile='exec "${SHELL:-/bin/bash}" -l'
 
 # Always enforce image Topgrade defaults from /usr/share/topgrade/ over local ~/.config/topgrade.toml
-_kinoite_topgrade() {
-    _kinoite_remaining=$#
-    while [ "$_kinoite_remaining" -gt 0 ]; do
-        _kinoite_remaining=$((_kinoite_remaining - 1))
+_ws_topgrade() {
+    _ws_remaining=$#
+    while [ "$_ws_remaining" -gt 0 ]; do
+        _ws_remaining=$((_ws_remaining - 1))
         case "$1" in
             --config)
                 shift
-                if [ "$_kinoite_remaining" -gt 0 ]; then
-                    _kinoite_remaining=$((_kinoite_remaining - 1))
+                if [ "$_ws_remaining" -gt 0 ]; then
+                    _ws_remaining=$((_ws_remaining - 1))
                     shift
                 fi
                 continue
@@ -37,7 +37,7 @@ _kinoite_topgrade() {
         esac
         shift
     done
-    unset _kinoite_remaining
+    unset _ws_remaining
     if [ -f "/usr/share/topgrade/topgrade.toml" ]; then
         command topgrade --config /usr/share/topgrade/topgrade.toml "$@"
     else
@@ -45,12 +45,12 @@ _kinoite_topgrade() {
     fi
 }
 
-alias topgrade='_kinoite_topgrade'
-alias update='_kinoite_topgrade -cy --no-ask-retry --auto-retry 2 --only system flatpak'
-alias update-all='_kinoite_topgrade -cy --no-ask-retry --auto-retry 2'
+alias topgrade='_ws_topgrade'
+alias update='_ws_topgrade -cy --no-ask-retry --auto-retry 2 --only system flatpak'
+alias update-all='_ws_topgrade -cy --no-ask-retry --auto-retry 2'
 alias sysup='sudo bootc upgrade'
 
-# Critical flow: disaster recovery and deployment rollback
+# Recovery and deployment status
 alias rollback='sudo bootc rollback'
 alias kargs='rpm-ostree kargs'
 alias kargs-edit='sudo rpm-ostree kargs --editor'
