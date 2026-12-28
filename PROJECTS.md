@@ -3,7 +3,7 @@
 ## Arquitetura Geral e Hardware
 
 - O projeto é modular, declarativo e organizado em camadas BlueBuild sobre Fedora Kinoite gerenciado via Bootc.
-- A árvore `/usr/lib/` e `/usr/share/` concentra as configurações do sistema; a escolha do projeto é configuração imutável com fonte canônica em `/usr/lib/` ou `/usr/share/` e `/etc/` restrito a symlinks de compatibilidade criados por `tmpfiles.d` (`L+`), sem cópias.
+- Configurações imutáveis vão em `/usr/lib/`, `/usr/share/` ou `/run/` (via `tmpfiles.d` `L+`); nunca escrever em `/usr/etc/` no build nem mutar `/etc/` em runtime. Subsistemas exclusivos de `/etc/` usam `files/<source>/etc/` no build.
 - O flavor `kinoite-amd` atende sistemas 100% AMD sem nenhum arquivo, driver ou karg NVIDIA.
 - O flavor `kinoite-nvidia` usa a mesma base comum com a AMD como GPU primária de display e a NVIDIA dedicada a CUDA/offload (`nvidia-open`, sem bloquear `nvidia-drm`).
 - A estação de referência usa Ryzen 9 5950X, placa Gigabyte X570 AORUS PRO WIFI em UEFI com Secure Boot e fTPM 2.0, 64 GB DDR4 e 32 GB ZRAM zstd.
@@ -154,7 +154,7 @@
 - É proibido desativar `sulogin` em modos de resgate ou emergência.
 - É proibido adicionar kargs obsoletos ou redundantes (`preempt=full`, `nowatchdog`, `tsc=reliable`, `amd_iommu=on`, `iommu=pt`, `amd_pstate=active`).
 - É proibido codificar endereços PCI estáticos (`pci-0000:..`) em regras `udev`, specs CDI ou scripts quando houver detecção por driver.
-- É proibido criar configuração real em `/etc/`; subsistemas que só leem `/etc/` usam symlink `L+` de `tmpfiles.d` para a fonte imutável em `/usr/share/`. Exceções reais em `/etc/` são legado em migração e exigem justificativa registrada.
+- É proibido escrever em `/usr/etc/` no build (gerado pelo `bootc`/`ostree`) ou mutar `/etc/` em runtime via `tmpfiles.d` `L+` (drift local). Use `/usr/lib/`, `/usr/share/` ou `/run/`; em subsistemas exclusivos de `/etc/`, use `files/<source>/etc/` no build (symlink se upstream).
 - Defaults KDE vão em `/usr/share/kde-settings/kde-profile/default/xdg/` e ICD EGL em `/usr/share/glvnd/egl_vendor.d/`.
 - É proibido fazer downgrade de pacotes base ou usar `type: script` nas receitas quando houver solução declarativa.
 - Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceção: `gnome-boxes` RPM para integração direta com libvirt/virgl/SPICE).
