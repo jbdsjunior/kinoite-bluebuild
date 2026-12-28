@@ -25,6 +25,9 @@ modules:
   # Domain-layered configuration overlays (precede systemd unit enablement)
   - from-file: modules/common-files.yml
 
+  # Reference workstation hardware overrides (Gigabyte X570 AORUS PRO WIFI)
+  - from-file: modules/hardware-x570.yml
+
   # Systemd units and Flatpaks
   - from-file: modules/common-systemd.yml
   - from-file: modules/common-flatpaks.yml

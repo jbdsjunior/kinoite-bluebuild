@@ -28,14 +28,6 @@ modules:
         # pin the upstream preset dependency explicitly
         - tuned.service
 
-        # Disable bogus low-limit ACPI thermal zones (Gigabyte X570 PCT0/UAD0)
-        # that trigger a false critical shutdown on S3 resume.
-        - x570-acpitz-disable.service
-
-        # Persistent RAM RGB off at boot and after resume (ENE SMBus DRAM).
-        - ene-ram-rgb-off.service
-        - ene-ram-rgb-off-resume.service
-
       masked:
         # Prevent Fedora Flatpak remote from being re-added on boot
         - flatpak-add-fedora-repos.service

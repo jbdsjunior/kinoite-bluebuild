@@ -16,7 +16,8 @@ j# Diretrizes Lineares do Projeto (kinoite-bluebuild)
 ## Estrutura do Repositório e Documentação
 
 - `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; `nvidia-gpu.yml` é exclusivo da `kinoite-nvidia`.
-- `files/base/` contém as configurações fundamentais do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
+- `files/base/` contém as configurações fundamentais portáveis do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
+- `files/hardware-x570/` isola os overrides opcionais da placa Gigabyte X570 AORUS PRO WIFI (sensores IT8792E, karg SMBus, zonas ACPI falsas e RGB off da RAM ENE).
 - `files/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
 - `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `files/rclone/` contém as definições de montagem automática em nuvem via Rclone.
@@ -48,13 +49,14 @@ j# Diretrizes Lineares do Projeto (kinoite-bluebuild)
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/nvidia-gpu.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
-- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `tailscaled`/`tuned`/`bootupd-grub-menu` e o RGB off da RAM (`ene-ram-rgb-off`); mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`bootupd-grub-menu`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
+- `recipes/modules/hardware-x570.yml`: aplica `files/hardware-x570/` e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
 
 ## Kernel Arguments e Isolamento NVIDIA
 
 - O módulo BlueBuild `akmods` gera `/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml` com blacklist `nouveau`, `nvidia-drm.modeset=1` e `initcall_blacklist=simpledrm_platform_driver_init`; o bootc aplica via `kargs.d`.
 - `files/base/usr/lib/bootc/kargs.d/10-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
-- `files/base/usr/lib/bootc/kargs.d/20-smbus.toml`: karg `acpi_enforce_resources=lax` libera o SMBus PIIX4 em conflito ACPI de placas Gigabyte/AORUS, necessário ao RGB off da RAM via ENE SMBus.
+- `files/hardware-x570/usr/lib/bootc/kargs.d/20-smbus.toml`: karg `acpi_enforce_resources=lax` libera o SMBus PIIX4 em conflito ACPI de placas Gigabyte/AORUS, necessário ao RGB off da RAM via ENE SMBus.
 - `files/nvidia/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
 - `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
 - `files/nvidia/usr/bin/nvidia-power-limit`: aplica o teto de potência (`250 W` por padrão) via `nvidia-smi -pl` somente se dentro da faixa `[min, max]` da GPU, pulando com `exit 0` em outros modelos.
@@ -101,11 +103,11 @@ j# Diretrizes Lineares do Projeto (kinoite-bluebuild)
 - `files/base/usr/share/workstation/grub-custom.cfg`: drop-in lido pelo `41_custom.cfg` do bootupd que oculta o menu do GRUB com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), respeitando `menu_auto_hide=0` e `menu_show_once_timeout`.
 - `files/base/usr/lib/bootupd/grub2-static/configs.d/12-menu-hidden.cfg`: aplica o menu oculto de 1s em instalações novas/regeneração do `grub.cfg` estático antes do `14_menu_show_once.cfg`.
 - `files/base/usr/lib/systemd/system/bootupd-grub-menu.service`: oneshot `PrivateMounts=yes` habilitada em `common-systemd.yml` para instalar o `custom.cfg` em instalações existentes a cada boot, sem mascarar falhas do script.
-- `files/base/usr/bin/ene-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
-- `files/base/usr/lib/systemd/system/ene-ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
-- `files/base/usr/lib/systemd/system/ene-ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
-- `files/base/usr/bin/x570-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
-- `files/base/usr/lib/systemd/system/x570-acpitz-disable.service`: oneshot de boot habilitada em `common-systemd.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
+- `files/hardware-x570/usr/bin/ene-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
+- `files/hardware-x570/usr/lib/systemd/system/ene-ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
+- `files/hardware-x570/usr/lib/systemd/system/ene-ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
+- `files/hardware-x570/usr/bin/x570-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
+- `files/hardware-x570/usr/lib/systemd/system/x570-acpitz-disable.service`: oneshot de boot habilitada em `hardware-x570.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
 
 ## Desktop KDE, Navegadores e Terminal
 
@@ -132,7 +134,7 @@ j# Diretrizes Lineares do Projeto (kinoite-bluebuild)
 - `files/rocm/usr/lib/tmpfiles.d/60-rocm-cdi.conf`: vincula `amdgpu.yaml` em `/run/cdi/` efêmero (padrão escaneado pelo Podman, sem arquivos em `/etc/cdi/`).
 - `files/rocm/usr/lib/environment.d/60-rocm.conf`: exporta `HSA_OVERRIDE_GFX_VERSION=10.3.0` para compatibilidade AMD ROCm/HIP na RX 6600 XT (`gfx1032` → `gfx1030`) e ativa `RUSTICL_ENABLE=radeonsi` para OpenCL no host.
 - `files/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi` para aceleração de vídeo AMD determinística; não define `FLATPAK_GL_DRIVERS` global, evitando conflito entre a poda no ambiente do usuário e a reinstalação pelo serviço de sistema.
-- `files/base/etc/sensors.d/60-x570.conf`: oculta os canais falsos do IT8792E (`temp2`, `in6`, `intrusion0`) no `sensors`, já que o IT8688E principal não é suportado pelo driver `it87` mainline.
+- `files/hardware-x570/etc/sensors.d/60-x570.conf`: oculta os canais falsos do IT8792E (`temp2`, `in6`, `intrusion0`) no `sensors`, já que o IT8688E principal não é suportado pelo driver `it87` mainline.
 - `files/base/usr/lib/udev/rules.d/70-hardware.rules`: aplica `uaccess` em USB/Android ADB-Fastboot (`dc0201`/`ff4201`/`ff4203`, OPPO `22d9`), mantém `renderD*` 0666 do upstream e cria symlinks `dri/amdgpu-render`/`amdgpu-card` por driver.
 - `files/virt/usr/share/user-tmpfiles.d/60-virt-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) em imagens de VMs de usuário (`libvirt` e `gnome-boxes`).
 - `files/virt/usr/share/polkit-1/rules.d/60-libvirt.rules`: permite ao grupo `wheel` gerenciar libvirt/KVM localmente sem prompt de senha.

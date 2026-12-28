@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+
+# Workstation-specific overlays and services for Gigabyte X570 AORUS PRO WIFI
+# (IT8792E sensor filter, PIIX4 SMBus karg, bogus ACPI thermal zones and ENE
+# DRAM RGB off). Remove this module from recipe-*.yml on other motherboards.
+modules:
+  - type: files
+    files:
+      - source: hardware-x570
+        destination: /
+
+  - type: systemd
+    system:
+      enabled:
+        - x570-acpitz-disable.service
+        - ene-ram-rgb-off.service
+        - ene-ram-rgb-off-resume.service
