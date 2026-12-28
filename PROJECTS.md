@@ -48,7 +48,7 @@
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/nvidia-gpu.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
-- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `tailscaled`/`tuned`/`kinoite-grub-menu` e o RGB off da RAM (`ram-rgb-off`); mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `tailscaled`/`tuned`/`kinoite-grub-menu` e o RGB off da RAM (`kinoite-ram-rgb-off`); mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
 
 ## Kernel Arguments e Isolamento NVIDIA
 
@@ -83,8 +83,8 @@
 ## Serviços, Timers e Manutenção
 
 - Timers de atualização rodam com prioridade ociosa (`Nice=19`, `CPUSchedulingPolicy=idle`, `IOSchedulingClass=idle`), jitter e `nm-online`; units de usuário usam `ConditionUser=!@system`.
-- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/override.conf`: executa `bootc upgrade --quiet` em prioridade ociosa.
-- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/override.conf`: agenda busca de updates do SO após 1m do boot e a cada 1h, com delay aleatório de 1m.
+- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/60-kinoite-idle.conf`: executa `bootc upgrade --quiet` em prioridade ociosa.
+- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/60-kinoite-schedule.conf`: agenda busca de updates do SO após 1m do boot e a cada 1h, com delay aleatório de 1m.
 - `files/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: recarrega o systemd (`daemon-reload`) se `/etc/fstab` estiver mais novo que `/run/systemd/generator`.
 - `files/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera `crypto-policies` quando `/etc` precisa de atualização (`ConditionNeedsUpdate=/etc`), ordenado antes de `systemd-confext.service`; `ca-trust` fica com o `atomic-update-ca-trust` upstream.
 - `files/base/usr/lib/systemd/system/flatpak-nuke-fedora.service`: remove remotes Flatpak residuais `fedora`/`fedora-testing` (inclusive desabilitados, com `--force`) a cada boot, mantendo apenas Flathub e propagando falhas.
@@ -102,8 +102,8 @@
 - `files/base/usr/lib/bootupd/grub2-static/configs.d/12-kinoite-menu-hidden.cfg`: aplica o menu oculto de 1s em instalações novas/regeneração do `grub.cfg` estático antes do `14_menu_show_once.cfg`.
 - `files/base/usr/lib/systemd/system/kinoite-grub-menu.service`: oneshot `PrivateMounts=yes` habilitada em `common-systemd.yml` para instalar o `custom.cfg` em instalações existentes a cada boot, sem mascarar falhas do script.
 - `files/base/usr/bin/kinoite-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
-- `files/base/usr/lib/systemd/system/ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
-- `files/base/usr/lib/systemd/system/ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
+- `files/base/usr/lib/systemd/system/kinoite-ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
+- `files/base/usr/lib/systemd/system/kinoite-ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
 - `files/base/usr/bin/kinoite-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
 - `files/base/usr/lib/systemd/system/kinoite-acpitz-disable.service`: oneshot de boot habilitada em `common-systemd.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
 
