@@ -108,26 +108,27 @@
 
 ## Desktop KDE, Navegadores e Terminal
 
-- `files/desktop/etc/fonts/conf.d/64-font-aliases.conf`: define aliases de fontes (`Inter Variable`, `JetBrainsMono Nerd Font`, `FiraCode Nerd Font`) preservando preferências de renderização do usuário no KDE.
+- `files/desktop/usr/share/fontconfig/conf.avail/64-font-aliases.conf`: define aliases de fontes (`Inter Variable`, `JetBrainsMono Nerd Font`, `FiraCode Nerd Font`); symlink build-time em `files/desktop/etc/fonts/conf.d/64-font-aliases.conf`.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kwinrc`: preserva os defaults Wayland do `kde-settings` (`InputMethod`, `VirtualKeyboardEnabled`) e ativa o script KWin `kinoite-window-center`; `Placement=Centered` é default compilado do KWin.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `files/desktop/etc/kinoite/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland, rasterização/zero-copy, decode VA-API AMD e redução de telemetria; encode VA-API desabilitado por instabilidade no Flatpak/Mesa).
-- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: cria os diretórios de configuração e substitui `brave-flags.conf` do Brave e `chrome-flags.conf` do Chrome por symlinks (`L+`) para `/run/host/etc/kinoite/browsers/chromium-flags.conf`.
+- `files/desktop/usr/share/kinoite/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland, rasterização/zero-copy, decode VA-API AMD e redução de telemetria; encode VA-API desabilitado por instabilidade no Flatpak/Mesa).
+- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: cria diretórios e substitui `brave-flags.conf`/`chrome-flags.conf` por symlinks (`L+`) para `/run/host/usr/share/kinoite/browsers/chromium-flags.conf`.
 - `files/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Kinoite.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
 - `files/desktop/usr/share/konsole/Kinoite.profile`: fonte JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, barra de rolagem oculta e interação (`AutoCopySelectedText`, sublinhado de links/arquivos, `UseFontLineChararacters` do upstream).
 - `files/desktop/usr/share/konsole/Kinoite.colorscheme`: define paleta escura Tokyo Night com vidro fosco (`Opacity=0.92`, `Blur=true`).
 - `files/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda; `50-shell-prompt.sh` prioriza o arquivo de `/usr/share/` sobre configuração local.
 - `files/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado sempre por `50-shell-prompt.sh` com precedência sobre configuração local.
-- `files/shell/etc/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa (sem repetir em subshells), fora de IDEs embutidas, sempre usando as configurações do projeto.
-- `files/shell/etc/profile.d/60-shell-aliases.sh`: define aliases de terminal, proteção interativa (`cp -i`, `mv -i`, `rm -i`), wrapper `_kinoite_topgrade` e atalhos de diagnóstico/manutenção (`gpu-status` e `gpu-watch`).
+- `files/shell/usr/share/kinoite/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa, fora de IDEs; symlink build-time em `files/shell/etc/profile.d/50-shell-prompt.sh`.
+- `files/shell/usr/share/kinoite/profile.d/60-shell-aliases.sh`: aliases de terminal, proteção interativa, wrapper `_kinoite_topgrade` e atalhos GPU; symlink build-time em `files/shell/etc/profile.d/60-shell-aliases.sh`.
 - `files/shell/usr/share/topgrade/topgrade.toml`: Topgrade não interativo com `bootc = true`; passo `gearlever` nativo desabilitado e substituído por comando customizado com `--force` (AppImage em execução).
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem
 
-- `files/rocm/etc/cdi/amdgpu.yaml`: expõe `/dev/kfd` e monta `/dev/dri/amdgpu-render`/`amdgpu-card` em `renderD128`/`card0` com `HSA_OVERRIDE_GFX_VERSION=10.3.0` via CDI `amd.com/gpu` (Podman rootless).
+- `files/rocm/usr/share/kinoite/cdi/amdgpu.yaml`: expõe `/dev/kfd` e monta `/dev/dri/amdgpu-render`/`amdgpu-card` em `renderD128`/`card0` com `HSA_OVERRIDE_GFX_VERSION=10.3.0` via CDI `amd.com/gpu` (Podman rootless).
+- `files/rocm/usr/lib/tmpfiles.d/60-rocm-cdi.conf`: vincula `amdgpu.yaml` em `/run/cdi/` efêmero (padrão escaneado pelo Podman, sem arquivos em `/etc/cdi/`).
 - `files/rocm/usr/lib/environment.d/60-rocm.conf`: exporta `HSA_OVERRIDE_GFX_VERSION=10.3.0` para compatibilidade AMD ROCm/HIP na RX 6600 XT (`gfx1032` → `gfx1030`) e ativa `RUSTICL_ENABLE=radeonsi` para OpenCL no host.
 - `files/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi` para aceleração de vídeo AMD determinística; não define `FLATPAK_GL_DRIVERS` global, evitando conflito entre a poda no ambiente do usuário e a reinstalação pelo serviço de sistema.
 - `files/base/etc/sensors.d/60-kinoite-x570.conf`: oculta os canais falsos do IT8792E (`temp2`, `in6`, `intrusion0`) no `sensors`, já que o IT8688E principal não é suportado pelo driver `it87` mainline.

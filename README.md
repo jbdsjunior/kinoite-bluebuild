@@ -79,10 +79,10 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-nvidia.yml`, `modules/*.yml`) |
 | [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, sensors, systemd, udev, ZRAM, security, boot/kargs) and utilities (`kinoite-setup-tpm`, `kinoite-grub-menu`, `kinoite-ram-rgb-off`, `kinoite-acpitz-disable`) |
 | [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma vendor defaults, fonts, Konsole, browser flags, Flatpak timers) |
-| [`files/shell/`](files/shell/) | Shell & CLI overlays (`profile.d` prompt/aliases, Starship, Fastfetch, Topgrade) |
+| [`files/shell/`](files/shell/) | Shell & CLI overlays (`/usr/share/kinoite/profile.d/` with build-time symlinks in `/etc/profile.d/`, Starship, Fastfetch, Topgrade) |
 | [`files/rclone/`](files/rclone/) | Cloud storage overlays (Rclone user service and Google Drive / OneDrive profiles) |
 | [`files/virt/`](files/virt/) | Virtualization overlays (KVM/libvirt polkit rule and user VM Btrfs NoCOW) |
-| [`files/rocm/`](files/rocm/) | AMD ROCm/HIP compute overlays (CDI `amdgpu.yaml`, `HSA_OVERRIDE_GFX_VERSION`) |
+| [`files/rocm/`](files/rocm/) | AMD ROCm/HIP compute overlays (immutable CDI `amdgpu.yaml` linked into `/run/cdi/`, `HSA_OVERRIDE_GFX_VERSION`) |
 | [`files/tailscale/`](files/tailscale/) | Tailscale mesh VPN overlays (`firewalld` trusted zone for `tailscale0`) |
 | [`files/nvidia/`](files/nvidia/) | NVIDIA overlays (MOK certificate, power limits, persistent GPU RGB off, CUDA cache/NoCOW and legacy headless residue cleanup) |
 | [`files/dnf/`](files/dnf/) | External repository definitions (Tailscale, Terra) |
