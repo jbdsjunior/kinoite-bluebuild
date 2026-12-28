@@ -11,7 +11,7 @@ ProtectHome=yes
 PrivateTmp=yes
 # No NewPrivileges=yes triggers SELinux nnp_transition denial when executing
 # binaries directly from init_t; keep it unset.
-ExecStart=/usr/bin/kinoite-nvidia-rgb-off
+ExecStart=/usr/bin/palit-gpu-rgb-off
 
 [Install]
 WantedBy=multi-user.target

@@ -48,18 +48,18 @@
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/nvidia-gpu.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
-- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `tailscaled`/`tuned`/`kinoite-grub-menu` e o RGB off da RAM (`kinoite-ram-rgb-off`); mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `tailscaled`/`tuned`/`bootupd-grub-menu` e o RGB off da RAM (`ene-ram-rgb-off`); mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
 
 ## Kernel Arguments e Isolamento NVIDIA
 
 - O módulo BlueBuild `akmods` gera `/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml` com blacklist `nouveau`, `nvidia-drm.modeset=1` e `initcall_blacklist=simpledrm_platform_driver_init`; o bootc aplica via `kargs.d`.
-- `files/base/usr/lib/bootc/kargs.d/10-kinoite-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
-- `files/base/usr/lib/bootc/kargs.d/20-kinoite-smbus.toml`: karg `acpi_enforce_resources=lax` libera o SMBus PIIX4 em conflito ACPI de placas Gigabyte/AORUS, necessário ao RGB off da RAM via ENE SMBus.
+- `files/base/usr/lib/bootc/kargs.d/10-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
+- `files/base/usr/lib/bootc/kargs.d/20-smbus.toml`: karg `acpi_enforce_resources=lax` libera o SMBus PIIX4 em conflito ACPI de placas Gigabyte/AORUS, necessário ao RGB off da RAM via ENE SMBus.
 - `files/nvidia/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
 - `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
 - `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `250 W` literal via `nvidia-smi -pl 250` no boot da `kinoite-nvidia` (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
 - `files/nvidia/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `250 W` literal após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
-- `files/nvidia/usr/bin/kinoite-nvidia-rgb-off`: localiza o adaptador `NVIDIA i2c adapter 1` da Palit RTX 3080 Ti por IDs PCI/sysfs (sem endereço estático) e grava o modo Off do controlador Palit v2 (`0xE0`/`0x60`; pacote `openrgb` do Fedora sem Palit v2).
+- `files/nvidia/usr/bin/palit-gpu-rgb-off`: localiza o adaptador `NVIDIA i2c adapter 1` da Palit RTX 3080 Ti por IDs PCI/sysfs (sem endereço estático) e grava o modo Off do controlador Palit v2 (`0xE0`/`0x60`; pacote `openrgb` do Fedora sem Palit v2).
 - `files/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off.service`: oneshot no boot (`ConditionPathExists=/dev/nvidiactl`, após `nvidia-persistenced`) que executa o helper e apaga o RGB da GPU.
 - `files/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off-resume.service`: reaplica o RGB off após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`, mesmo padrão do power limit).
 - `files/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
@@ -76,15 +76,15 @@
 - `files/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
 - `files/dnf/tailscale.repo`: configura o repositório oficial da Tailscale com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (mesma justificativa do Terra: evitando falhas transitórias de CDN em `repomd.xml.asc`).
 - `files/dnf/terra.repo`: configura o repositório Terra da Fyra Labs com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (evitando falhas transitórias de CDN em `repomd.xml.asc`).
-- `files/base/usr/lib/bootc/install/20-kinoite.toml`: define `[install.filesystem.root] type = "btrfs"` e `enforce-container-sigpolicy = true` para instalações Bootc.
+- `files/base/usr/lib/bootc/install/20-btrfs-sigpolicy.toml`: define `[install.filesystem.root] type = "btrfs"` e `enforce-container-sigpolicy = true` para instalações Bootc.
 - `files/base/etc/sudoers.d/60-bootc-nopasswd`: libera ao grupo `%wheel` com `NOPASSWD` exclusivamente `/usr/bin/bootc upgrade`, `/usr/bin/bootc upgrade --quiet` e `/usr/bin/bootc status`.
 - A permissão `0440 root:root` exigida pelo `sudo` em `/etc/sudoers.d/60-bootc-nopasswd` é aplicada em build-time por `recipes/modules/common-build-finalize.yml`, sem `tmpfiles` `z` em runtime (bootc trata mudança de metadata em `/etc` como edição local).
 
 ## Serviços, Timers e Manutenção
 
 - Timers de atualização rodam com prioridade ociosa (`Nice=19`, `CPUSchedulingPolicy=idle`, `IOSchedulingClass=idle`), jitter e `nm-online`; units de usuário usam `ConditionUser=!@system`.
-- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/60-kinoite-idle.conf`: executa `bootc upgrade --quiet` em prioridade ociosa.
-- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/60-kinoite-schedule.conf`: agenda busca de updates do SO após 1m do boot e a cada 1h, com delay aleatório de 1m.
+- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/60-idle.conf`: executa `bootc upgrade --quiet` em prioridade ociosa.
+- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/60-schedule.conf`: agenda busca de updates do SO após 1m do boot e a cada 1h, com delay aleatório de 1m.
 - `files/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: recarrega o systemd (`daemon-reload`) se `/etc/fstab` estiver mais novo que `/run/systemd/generator`.
 - `files/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera `crypto-policies` quando `/etc` precisa de atualização (`ConditionNeedsUpdate=/etc`), ordenado antes de `systemd-confext.service`; `ca-trust` fica com o `atomic-update-ca-trust` upstream.
 - `files/base/usr/lib/systemd/system/flatpak-nuke-fedora.service`: remove remotes Flatpak residuais `fedora`/`fedora-testing` (inclusive desabilitados, com `--force`) a cada boot, mantendo apenas Flathub e propagando falhas.
@@ -96,43 +96,43 @@
 - `files/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf` e `files/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
 - `files/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf`: `ConditionUser=!@system`.
 - `files/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplica `ConditionUser=!@system` ao timer de auto-update do Podman.
-- `files/base/usr/bin/kinoite-setup-tpm`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
-- `files/base/usr/bin/kinoite-grub-menu`: instala/atualiza `/boot/grub2/custom.cfg` de forma idempotente, remontando `/boot` rw apenas no namespace privado da unidade.
-- `files/base/usr/share/kinoite/grub-custom.cfg`: drop-in lido pelo `41_custom.cfg` do bootupd que oculta o menu do GRUB com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), respeitando `menu_auto_hide=0` e `menu_show_once_timeout`.
-- `files/base/usr/lib/bootupd/grub2-static/configs.d/12-kinoite-menu-hidden.cfg`: aplica o menu oculto de 1s em instalações novas/regeneração do `grub.cfg` estático antes do `14_menu_show_once.cfg`.
-- `files/base/usr/lib/systemd/system/kinoite-grub-menu.service`: oneshot `PrivateMounts=yes` habilitada em `common-systemd.yml` para instalar o `custom.cfg` em instalações existentes a cada boot, sem mascarar falhas do script.
-- `files/base/usr/bin/kinoite-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
-- `files/base/usr/lib/systemd/system/kinoite-ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
-- `files/base/usr/lib/systemd/system/kinoite-ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
-- `files/base/usr/bin/kinoite-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
-- `files/base/usr/lib/systemd/system/kinoite-acpitz-disable.service`: oneshot de boot habilitada em `common-systemd.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
+- `files/base/usr/bin/luks-tpm-setup`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
+- `files/base/usr/bin/bootupd-grub-menu`: instala/atualiza `/boot/grub2/custom.cfg` de forma idempotente, remontando `/boot` rw apenas no namespace privado da unidade.
+- `files/base/usr/share/workstation/grub-custom.cfg`: drop-in lido pelo `41_custom.cfg` do bootupd que oculta o menu do GRUB com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), respeitando `menu_auto_hide=0` e `menu_show_once_timeout`.
+- `files/base/usr/lib/bootupd/grub2-static/configs.d/12-menu-hidden.cfg`: aplica o menu oculto de 1s em instalações novas/regeneração do `grub.cfg` estático antes do `14_menu_show_once.cfg`.
+- `files/base/usr/lib/systemd/system/bootupd-grub-menu.service`: oneshot `PrivateMounts=yes` habilitada em `common-systemd.yml` para instalar o `custom.cfg` em instalações existentes a cada boot, sem mascarar falhas do script.
+- `files/base/usr/bin/ene-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
+- `files/base/usr/lib/systemd/system/ene-ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
+- `files/base/usr/lib/systemd/system/ene-ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
+- `files/base/usr/bin/x570-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
+- `files/base/usr/lib/systemd/system/x570-acpitz-disable.service`: oneshot de boot habilitada em `common-systemd.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
 
 ## Desktop KDE, Navegadores e Terminal
 
 - `files/desktop/usr/share/fontconfig/conf.avail/64-font-aliases.conf`: define aliases de fontes (`Inter Variable`, `JetBrainsMono Nerd Font`, `FiraCode Nerd Font`); symlink build-time em `files/desktop/etc/fonts/conf.d/64-font-aliases.conf`.
-- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kwinrc`: preserva os defaults Wayland do `kde-settings` (`InputMethod`, `VirtualKeyboardEnabled`) e ativa o script KWin `kinoite-window-center`; `Placement=Centered` é default compilado do KWin.
-- `files/desktop/usr/share/kwin/scripts/kinoite-window-center/metadata.json`: registra o manifesto KWin/Script `kinoite-window-center` para o Plasma 6.
-- `files/desktop/usr/share/kwin/scripts/kinoite-window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
+- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kwinrc`: preserva os defaults Wayland do `kde-settings` (`InputMethod`, `VirtualKeyboardEnabled`) e ativa o script KWin `window-center`; `Placement=Centered` é default compilado do KWin.
+- `files/desktop/usr/share/kwin/scripts/window-center/metadata.json`: registra o manifesto KWin/Script `window-center` para o Plasma 6.
+- `files/desktop/usr/share/kwin/scripts/window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `files/desktop/usr/share/kinoite/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland, rasterização/zero-copy, decode VA-API AMD e redução de telemetria; encode VA-API desabilitado por instabilidade no Flatpak/Mesa).
-- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: cria diretórios e substitui `brave-flags.conf`/`chrome-flags.conf` por symlinks (`L+`) para `/run/host/usr/share/kinoite/browsers/chromium-flags.conf`.
+- `files/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland, rasterização/zero-copy, decode VA-API AMD e redução de telemetria; encode VA-API desabilitado por instabilidade no Flatpak/Mesa).
+- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: cria diretórios e substitui `brave-flags.conf`/`chrome-flags.conf` por symlinks (`L+`) para `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
 - `files/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
-- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Kinoite.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
-- `files/desktop/usr/share/konsole/Kinoite.profile`: fonte JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, barra de rolagem oculta e interação (`AutoCopySelectedText`, sublinhado de links/arquivos, `UseFontLineChararacters` do upstream).
-- `files/desktop/usr/share/konsole/Kinoite.colorscheme`: define paleta escura Tokyo Night com vidro fosco (`Opacity=0.92`, `Blur=true`).
+- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Workstation.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
+- `files/desktop/usr/share/konsole/Workstation.profile`: JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, scrollbar oculta, `AutoCopySelectedText`, underline de links e `UseFontLineChararacters`.
+- `files/desktop/usr/share/konsole/TokyoNight.colorscheme`: define paleta escura Tokyo Night com vidro fosco (`Opacity=0.92`, `Blur=true`).
 - `files/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda; `50-shell-prompt.sh` prioriza o arquivo de `/usr/share/` sobre configuração local.
 - `files/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado sempre por `50-shell-prompt.sh` com precedência sobre configuração local.
-- `files/shell/usr/share/kinoite/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa, fora de IDEs; symlink build-time em `files/shell/etc/profile.d/50-shell-prompt.sh`.
-- `files/shell/usr/share/kinoite/profile.d/60-shell-aliases.sh`: aliases de terminal, proteção interativa, wrapper `_kinoite_topgrade` e atalhos GPU; symlink build-time em `files/shell/etc/profile.d/60-shell-aliases.sh`.
+- `files/shell/usr/share/workstation/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa, fora de IDEs; symlink build-time em `files/shell/etc/profile.d/50-shell-prompt.sh`.
+- `files/shell/usr/share/workstation/profile.d/60-shell-aliases.sh`: aliases de terminal, proteção interativa, wrapper `_kinoite_topgrade` e atalhos GPU; symlink build-time em `files/shell/etc/profile.d/60-shell-aliases.sh`.
 - `files/shell/usr/share/topgrade/topgrade.toml`: Topgrade não interativo com `bootc = true`; passo `gearlever` nativo desabilitado e substituído por comando customizado com `--force` (AppImage em execução).
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem
 
-- `files/rocm/usr/share/kinoite/cdi/amdgpu.yaml`: expõe `/dev/kfd` e monta `/dev/dri/amdgpu-render`/`amdgpu-card` em `renderD128`/`card0` com `HSA_OVERRIDE_GFX_VERSION=10.3.0` via CDI `amd.com/gpu` (Podman rootless).
+- `files/rocm/usr/share/workstation/cdi/amdgpu.yaml`: expõe `/dev/kfd` e monta `/dev/dri/amdgpu-render`/`amdgpu-card` em `renderD128`/`card0` com `HSA_OVERRIDE_GFX_VERSION=10.3.0` via CDI `amd.com/gpu` (Podman rootless).
 - `files/rocm/usr/lib/tmpfiles.d/60-rocm-cdi.conf`: vincula `amdgpu.yaml` em `/run/cdi/` efêmero (padrão escaneado pelo Podman, sem arquivos em `/etc/cdi/`).
 - `files/rocm/usr/lib/environment.d/60-rocm.conf`: exporta `HSA_OVERRIDE_GFX_VERSION=10.3.0` para compatibilidade AMD ROCm/HIP na RX 6600 XT (`gfx1032` → `gfx1030`) e ativa `RUSTICL_ENABLE=radeonsi` para OpenCL no host.
 - `files/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi` para aceleração de vídeo AMD determinística; não define `FLATPAK_GL_DRIVERS` global, evitando conflito entre a poda no ambiente do usuário e a reinstalação pelo serviço de sistema.
-- `files/base/etc/sensors.d/60-kinoite-x570.conf`: oculta os canais falsos do IT8792E (`temp2`, `in6`, `intrusion0`) no `sensors`, já que o IT8688E principal não é suportado pelo driver `it87` mainline.
+- `files/base/etc/sensors.d/60-x570.conf`: oculta os canais falsos do IT8792E (`temp2`, `in6`, `intrusion0`) no `sensors`, já que o IT8688E principal não é suportado pelo driver `it87` mainline.
 - `files/base/usr/lib/udev/rules.d/70-hardware.rules`: aplica `uaccess` em USB/Android ADB-Fastboot (`dc0201`/`ff4201`/`ff4203`, OPPO `22d9`), mantém `renderD*` 0666 do upstream e cria symlinks `dri/amdgpu-render`/`amdgpu-card` por driver.
 - `files/virt/usr/share/user-tmpfiles.d/60-virt-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) em imagens de VMs de usuário (`libvirt` e `gnome-boxes`).
 - `files/virt/usr/share/polkit-1/rules.d/60-libvirt.rules`: permite ao grupo `wheel` gerenciar libvirt/KVM localmente sem prompt de senha.

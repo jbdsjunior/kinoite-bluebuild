@@ -15,7 +15,7 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 ExecStart=/usr/bin/true
-ExecStop=/usr/bin/kinoite-ram-rgb-off
+ExecStop=/usr/bin/ene-ram-rgb-off
 
 [Install]
 WantedBy=sleep.target

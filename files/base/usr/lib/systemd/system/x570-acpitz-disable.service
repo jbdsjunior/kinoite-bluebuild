@@ -7,7 +7,7 @@ Type=oneshot
 ProtectSystem=full
 ProtectHome=yes
 PrivateTmp=yes
-ExecStart=/usr/bin/kinoite-acpitz-disable
+ExecStart=/usr/bin/x570-acpitz-disable
 
 [Install]
 WantedBy=multi-user.target

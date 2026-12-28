@@ -74,7 +74,7 @@ alias distrobox-list='distrobox list'
 alias podman-ps='podman ps -a'
 
 # System setup and GPU telemetry
-alias setup-tpm='sudo kinoite-setup-tpm'
+alias setup-tpm='sudo luks-tpm-setup'
 # nvidia-smi only exists on the NVIDIA flavor; guard so AMD shells stay clean.
 if command -v nvidia-smi >/dev/null 2>&1; then
     alias gpu-status='nvidia-smi'

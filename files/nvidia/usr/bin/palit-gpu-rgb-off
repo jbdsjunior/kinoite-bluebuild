@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# kinoite-nvidia-rgb-off: turn off the Palit RTX 3080 Ti RGB LEDs through its
+# palit-gpu-rgb-off: turn off the Palit RTX 3080 Ti RGB LEDs through its
 # Palit v2 I2C controller (registers 0xE0/0x60, same sequence as OpenRGB; the
 # distro openrgb package predates Palit v2 support). Finds the driver-created
 # NVIDIA I2C port 1 by sysfs PCI IDs instead of hardcoding a PCI address or bus.

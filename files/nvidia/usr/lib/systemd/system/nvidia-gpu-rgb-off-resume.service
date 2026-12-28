@@ -18,7 +18,7 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 ExecStart=/usr/bin/true
-ExecStop=/usr/bin/kinoite-nvidia-rgb-off
+ExecStop=/usr/bin/palit-gpu-rgb-off
 
 [Install]
 WantedBy=sleep.target

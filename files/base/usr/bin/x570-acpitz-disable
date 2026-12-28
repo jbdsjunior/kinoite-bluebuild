@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# kinoite-acpitz-disable: disable bogus ACPI thermal zones with low trip points.
+# x570-acpitz-disable: disable bogus ACPI thermal zones with low trip points.
 # Gigabyte X570 AORUS PRO WIFI (BIOS F40d) exposes PCT0/UAD0 at ~16.8 C with
 # critical/hot trips near 20 C. After S3 resume a false reading crosses the
 # critical threshold and the kernel triggers a hardware-protection poweroff.
@@ -36,9 +36,9 @@ for zone in /sys/class/thermal/thermal_zone*; do
     printf 'disabled\n' > "$mode_file"
     acpi_path=""
     [[ -r "$zone/device/path" ]] && acpi_path="$(<"$zone/device/path")"
-    echo "kinoite-acpitz-disable: disabled ${zone##*/} (${acpi_path:-acpitz}): low critical/hot trip point"
+    echo "x570-acpitz-disable: disabled ${zone##*/} (${acpi_path:-acpitz}): low critical/hot trip point"
 done
 
 if (( found == 0 )); then
-    echo "kinoite-acpitz-disable: no bogus ACPI thermal zones found"
+    echo "x570-acpitz-disable: no bogus ACPI thermal zones found"
 fi

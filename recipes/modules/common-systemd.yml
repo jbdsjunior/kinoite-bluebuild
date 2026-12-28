@@ -13,7 +13,7 @@ modules:
         - bootc-update-crypto-policies.service
 
         # Install bootupd custom.cfg so the GRUB menu stays hidden (1s wait)
-        - kinoite-grub-menu.service
+        - bootupd-grub-menu.service
 
         # Remove residual Fedora Flatpak remotes in favor of Flathub
         - flatpak-nuke-fedora.service
@@ -30,11 +30,11 @@ modules:
 
         # Disable bogus low-limit ACPI thermal zones (Gigabyte X570 PCT0/UAD0)
         # that trigger a false critical shutdown on S3 resume.
-        - kinoite-acpitz-disable.service
+        - x570-acpitz-disable.service
 
         # Persistent RAM RGB off at boot and after resume (ENE SMBus DRAM).
-        - kinoite-ram-rgb-off.service
-        - kinoite-ram-rgb-off-resume.service
+        - ene-ram-rgb-off.service
+        - ene-ram-rgb-off-resume.service
 
       masked:
         # Prevent Fedora Flatpak remote from being re-added on boot

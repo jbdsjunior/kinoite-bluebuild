@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Critical flow: verify root privileges
 if [ "$(id -u)" -ne 0 ]; then
-    echo "ERROR: kinoite-setup-tpm must be run as root (use 'sudo kinoite-setup-tpm [device] [--pin | --no-pin] [--skip-recovery-key]')." >&2
+    echo "ERROR: luks-tpm-setup must be run as root (use 'sudo luks-tpm-setup [device] [--pin | --no-pin] [--skip-recovery-key]')." >&2
     exit 1
 fi
 
@@ -39,7 +39,7 @@ for arg in "$@"; do
             ;;
         -*)
             echo "ERROR: Unknown option '$arg'" >&2
-            echo "Usage: kinoite-setup-tpm [luks-block-device] [--pin | --no-pin] [--skip-recovery-key]" >&2
+            echo "Usage: luks-tpm-setup [luks-block-device] [--pin | --no-pin] [--skip-recovery-key]" >&2
             exit 1
             ;;
         *)
@@ -80,8 +80,8 @@ if [ -z "$DEVICE" ]; then
 fi
 
 if [ -z "$DEVICE" ]; then
-    echo "Usage: kinoite-setup-tpm [luks-block-device] [--pin | --no-pin] [--skip-recovery-key]"
-    echo "Example: kinoite-setup-tpm /dev/nvme0n1p3 --pin"
+    echo "Usage: luks-tpm-setup [luks-block-device] [--pin | --no-pin] [--skip-recovery-key]"
+    echo "Example: luks-tpm-setup /dev/nvme0n1p3 --pin"
     exit 1
 fi
 

@@ -1,1 +1,1 @@
-../../usr/share/kinoite/profile.d/50-shell-prompt.sh
+../../usr/share/workstation/profile.d/50-shell-prompt.sh

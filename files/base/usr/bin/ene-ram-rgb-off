@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# kinoite-ram-rgb-off: turn off ENE SMBus DRAM RGB controllers (DDR4 RGB RAM)
+# ene-ram-rgb-off: turn off ENE SMBus DRAM RGB controllers (DDR4 RGB RAM)
 # through the PIIX4 SMBus, replicating OpenRGB's ENE Off mode (mode 0 +
 # speed/direction 0 + apply). Finds PIIX4 adapters by PCI IDs and ENE DRAM
 # controllers by register signature, without static bus numbers or addresses.
@@ -85,7 +85,7 @@ while IFS= read -r bus; do
     for addr in "${ene_ram_addresses[@]}"; do
         if is_ene_dram "$bus" "$addr"; then
             if turn_off_ene_dram "$bus" "$addr"; then
-                echo "kinoite-ram-rgb-off: ENE DRAM off on i2c-$bus at $addr"
+                echo "ene-ram-rgb-off: ENE DRAM off on i2c-$bus at $addr"
                 found=$((found + 1))
             else
                 echo "ERROR: failed to turn off ENE DRAM on i2c-$bus at $addr" >&2
@@ -100,5 +100,5 @@ if (( failed > 0 )); then
     exit 1
 fi
 if (( found == 0 )); then
-    echo "kinoite-ram-rgb-off: no ENE DRAM controllers found"
+    echo "ene-ram-rgb-off: no ENE DRAM controllers found"
 fi

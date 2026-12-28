@@ -1,1 +1,1 @@
-../../usr/share/kinoite/profile.d/60-shell-aliases.sh
+../../usr/share/workstation/profile.d/60-shell-aliases.sh

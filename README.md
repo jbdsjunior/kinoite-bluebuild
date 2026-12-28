@@ -88,9 +88,9 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`SECURITY.md`](SECURITY.md) | Cosign signature verification policy, workflow permissions and vulnerability reporting |
 | [`cosign.pub`](cosign.pub) | Public Cosign verification key (the signing key lives in `SIGNING_SECRET`) |
 | [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-nvidia.yml`, `modules/*.yml`) |
-| [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, sensors, systemd, udev, ZRAM, security, boot/kargs) and utilities (`kinoite-setup-tpm`, `kinoite-grub-menu`, `kinoite-ram-rgb-off`, `kinoite-acpitz-disable`) |
+| [`files/base/`](files/base/) | Core system overlays (sysctl, tmpfiles, sensors, systemd, udev, ZRAM, security, boot/kargs) and utilities (`luks-tpm-setup`, `bootupd-grub-menu`, `ene-ram-rgb-off`, `x570-acpitz-disable`) |
 | [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma vendor defaults, fonts, Konsole, browser flags, Flatpak timers) |
-| [`files/shell/`](files/shell/) | Shell & CLI overlays (`/usr/share/kinoite/profile.d/` with build-time symlinks in `/etc/profile.d/`, Starship, Fastfetch, Topgrade) |
+| [`files/shell/`](files/shell/) | Shell & CLI overlays (`/usr/share/workstation/profile.d/` with build-time symlinks in `/etc/profile.d/`, Starship, Fastfetch, Topgrade) |
 | [`files/rclone/`](files/rclone/) | Cloud storage overlays (Rclone user service and Google Drive / OneDrive profiles) |
 | [`files/virt/`](files/virt/) | Virtualization overlays (KVM/libvirt polkit rule and user VM Btrfs NoCOW) |
 | [`files/rocm/`](files/rocm/) | AMD ROCm/HIP compute overlays (immutable CDI `amdgpu.yaml` linked into `/run/cdi/`, `HSA_OVERRIDE_GFX_VERSION`) |

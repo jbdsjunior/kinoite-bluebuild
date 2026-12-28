@@ -47,12 +47,12 @@ No Anaconda, use o particionamento automático ou personalizado com **"Criptogra
 A partição LUKS raiz é detectada automaticamente:
 
 ```bash
-sudo kinoite-setup-tpm          # interativo (pergunta sobre PIN)
-sudo kinoite-setup-tpm --pin    # com PIN
-sudo kinoite-setup-tpm --no-pin # só a chave fTPM, bound a PCR 7 + 14
+sudo luks-tpm-setup          # interativo (pergunta sobre PIN)
+sudo luks-tpm-setup --pin    # com PIN
+sudo luks-tpm-setup --no-pin # só a chave fTPM, bound a PCR 7 + 14
 ```
 
-Opcional: `sudo kinoite-setup-tpm /dev/nvme0n1p3 --pin` especifica o dispositivo; `--skip-recovery-key` pula a chave de recuperação offline (passo 2/4 padrão).
+Opcional: `sudo luks-tpm-setup /dev/nvme0n1p3 --pin` especifica o dispositivo; `--skip-recovery-key` pula a chave de recuperação offline (passo 2/4 padrão).
 
 Com `--pin`, o disco só descriptografa após o PIN no boot; com `--no-pin`, o fTPM descriptografa sozinho em ~1s. Nos dois modos, PCR 7 + 14 verificam firmware e bootloader, impedindo acesso se o NVMe for removido fisicamente.
 
