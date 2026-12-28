@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+# Apply a target NVIDIA power limit (default 250 W) only when within the GPU's
+# supported [min, max] range; exits 0 on GPUs with incompatible TDP envelopes.
+set -euo pipefail
+
+target="${1:-250}"
+read -r min_w max_w < <(
+    /usr/bin/nvidia-smi --query-gpu=power.min_limit,power.max_limit \
+        --format=csv,noheader,nounits | head -n 1 | tr ',' ' '
+) || {
+    echo "nvidia-power-limit: failed to query GPU power limits" >&2
+    exit 1
+}
+
+if awk -v t="$target" -v lo="$min_w" -v hi="$max_w" 'BEGIN { exit !(t >= lo && t <= hi) }'; then
+    exec /usr/bin/nvidia-smi -pl "$target"
+fi
+
+echo "nvidia-power-limit: target ${target}W outside supported range [${min_w}W, ${max_w}W]; skipping"
