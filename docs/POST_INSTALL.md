@@ -52,7 +52,7 @@ sudo luks-tpm-setup --pin    # com PIN
 sudo luks-tpm-setup --no-pin # só a chave fTPM, bound a PCR 7 + 14
 ```
 
-Opcional: `sudo luks-tpm-setup /dev/nvme0n1p3 --pin` especifica o dispositivo; `--skip-recovery-key` pula a chave de recuperação offline (passo 2/4 padrão).
+Opcional: `sudo luks-tpm-setup /dev/nvme0n1p3 --pin` especifica o dispositivo; `--skip-recovery-key` pula a chave de recuperação offline (passo 2/4 padrão). Se a geração da chave de recuperação falhar, o script aborta sem inscrever o TPM; use `--skip-recovery-key` somente se aceitar o risco de perda de acesso em caso de mudança de firmware/TPM.
 
 Com `--pin`, o disco só descriptografa após o PIN no boot; com `--no-pin`, o fTPM descriptografa sozinho em ~1s. Nos dois modos, PCR 7 + 14 verificam firmware e bootloader, impedindo acesso se o NVMe for removido fisicamente.
 

@@ -139,7 +139,9 @@ if [ "$SKIP_RECOVERY" -eq 0 ]; then
     else
         echo "Notice: Save the printed recovery key in a secure offline location."
         if ! systemd-cryptenroll --recovery-key "$DEVICE"; then
-            echo "[WARN] Recovery key enrollment failed; continuing with TPM 2.0 enrollment only." >&2
+            echo "ERROR: Recovery key enrollment failed; aborting before TPM 2.0 enrollment." >&2
+            echo "       Fix the error, or re-run with --skip-recovery-key to acknowledge enrolling without one." >&2
+            exit 1
         fi
     fi
 else

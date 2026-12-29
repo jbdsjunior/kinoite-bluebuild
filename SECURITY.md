@@ -36,6 +36,13 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
 - **Public Key Only:** Only the public verification key (`cosign.pub`) is tracked in the repository; the Cosign private key stays in the `SIGNING_SECRET` repository secret.
 - **External RPM Repositories:** Terra and Tailscale are consumed with `gpgcheck=1` (RPM signatures are enforced) but `repo_gpgcheck=0`, to avoid transient CDN failures on `repomd.xml.asc`. Residual risk: repository metadata itself is unsigned, so a compromised or replayed metadata stream could attempt a downgrade/replay of otherwise validly signed packages.
 
+## Accepted Residual Risks
+
+- **DNS validation:** `systemd-resolved` uses `DNSOverTLS=opportunistic` and `DNSSEC=no` because Control D adblocking returns synthetic answers and Tailscale MagicDNS disables DoT on its per-link DNS inside the WireGuard tunnel. An active on-path attacker can downgrade DoT to plaintext or spoof unauthenticated responses; protect services with TLS/HTTPS rather than relying on DNS authenticity.
+- **Trusted tailnet traffic:** the `firewalld` `tailscale` zone targets `ACCEPT` on `tailscale0`, so host exposure to other tailnet nodes is controlled by Tailscale ACLs; keep them least-privilege.
+- **Passwordless admin helpers:** `wheel` can run the exact-argument `bootc upgrade`/`bootc status` sudoers entries without a password, and active local `wheel` sessions can manage libvirt without a polkit prompt. A compromised admin desktop session is effectively root; lock the session.
+- **Hardware and Secure Boot relaxations:** `acpi_enforce_resources=lax` is required by the X570 SMBus RGB workaround, and the shared Universal Blue MOK certificate (`akmods-ublue.der`) trusts any module signed by that key. Both widen the trust boundary for the reference hardware/NVIDIA flavor.
+
 ## Reporting a Vulnerability
 
 If you discover a security vulnerability or misconfiguration within this repository:

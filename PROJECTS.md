@@ -1,4 +1,4 @@
-j# Diretrizes Lineares do Projeto (kinoite-bluebuild)
+# Diretrizes Lineares do Projeto (kinoite-bluebuild)
 
 ## Arquitetura Geral e Hardware
 
@@ -28,7 +28,7 @@ j# Diretrizes Lineares do Projeto (kinoite-bluebuild)
 - `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
-- `SECURITY.md` documenta a política de verificação Cosign e permissões mínimas do CI/CD em inglês.
+- `SECURITY.md` documenta a política de verificação Cosign, permissões mínimas do CI/CD e riscos residuais aceitos em inglês.
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone e recuperação em português do Brasil.
 - `LICENSE` declara a licença Apache 2.0 do projeto.
 - `.gitignore` exclui artefatos locais e temporários mantendo regras, documentação e chaves públicas rastreados.
@@ -79,7 +79,7 @@ j# Diretrizes Lineares do Projeto (kinoite-bluebuild)
 - `files/dnf/tailscale.repo`: configura o repositório oficial da Tailscale com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (mesma justificativa do Terra: evitando falhas transitórias de CDN em `repomd.xml.asc`).
 - `files/dnf/terra.repo`: configura o repositório Terra da Fyra Labs com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (evitando falhas transitórias de CDN em `repomd.xml.asc`).
 - `files/base/usr/lib/bootc/install/20-btrfs-sigpolicy.toml`: define `[install.filesystem.root] type = "btrfs"` e `enforce-container-sigpolicy = true` para instalações Bootc.
-- `files/base/etc/sudoers.d/60-bootc-nopasswd`: libera ao grupo `%wheel` com `NOPASSWD` exclusivamente `/usr/bin/bootc upgrade`, `/usr/bin/bootc upgrade --quiet` e `/usr/bin/bootc status`.
+- `files/base/etc/sudoers.d/60-bootc-nopasswd`: libera ao grupo `%wheel` com `NOPASSWD` apenas `/usr/bin/bootc upgrade ""` (sem argumentos), `/usr/bin/bootc upgrade --quiet` e `/usr/bin/bootc status ""`; argumentos extras exigem senha.
 - A permissão `0440 root:root` exigida pelo `sudo` em `/etc/sudoers.d/60-bootc-nopasswd` é aplicada em build-time por `recipes/modules/common-build-finalize.yml`, sem `tmpfiles` `z` em runtime (bootc trata mudança de metadata em `/etc` como edição local).
 
 ## Serviços, Timers e Manutenção

@@ -29,6 +29,8 @@ The deployment uses a two-stage transition: the initial switch bootstraps the sy
 
 ### 1) Initial Switch (From Stock Fedora Kinoite)
 
+Before the first switch, verify the published image signature with `cosign verify --key cosign.pub` from a trusted machine/container (see [`SECURITY.md`](SECURITY.md)); the first boot only provisions the in-image policy.
+
 ```bash
 # AMD-only variant (default)
 sudo bootc switch ghcr.io/jbdsjunior/kinoite-amd:latest
