@@ -1,0 +1,52 @@
+# Keep the build context limited to image inputs: overlays/, files/, cosign.pub
+# (plus future local modules/ and containerfiles/). Smaller context and no
+# local ignored/secret files sent to the builder.
+.git
+.github
+.agents
+.kinoite-bluebuild
+docs
+scripts
+AGENTS.md
+PROJECTS.md
+README.md
+SECURITY.md
+LICENSE
+*.md
+.gitignore
+.aiignore
+.ignore
+.containerignore
+.dockerignore
+
+# Local secrets / artifacts (never part of the image)
+cosign.key
+.env
+.env.*
+*.local.env
+*.key
+*.pem
+*.p12
+*.pfx
+*.gpg
+*.sig
+*.bundle
+*.crt
+*.cer
+*.p7b
+rclone.conf
+*.token
+*.secret
+*.kdbx
+*.ovpn
+wireguard
+*.nmconnection
+credentials*
+auth.json
+*.log
+*.tmp
+*.bak
+*.orig
+*~
+*.swp
+*.swo

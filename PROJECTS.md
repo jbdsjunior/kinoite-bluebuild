@@ -34,6 +34,7 @@
 - `LICENSE` declara a licença Apache 2.0 do projeto.
 - `.gitignore` exclui artefatos locais e temporários mantendo regras, documentação e chaves públicas rastreados.
 - `.aiignore` exclui segredos, caches, artefatos locais e suporte de agente dos indexadores; `.ignore` é symlink para `.aiignore`.
+- `.containerignore` limita o contexto de build aos insumos da imagem (`overlays/`, `files/`, `cosign.pub`, futuros `modules/`/`containerfiles/`) e exclui `.git`, suporte local, docs e segredos; `.dockerignore` é symlink para `.containerignore`.
 
 ## Receitas BlueBuild
 
