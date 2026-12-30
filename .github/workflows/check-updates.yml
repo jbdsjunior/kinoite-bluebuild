@@ -20,6 +20,8 @@ name: check-updates
 # without triggering false rebuilds. A failed build never updates :latest, so
 # its flavor stays stale and is retried by the next check (only an active build
 # for the same flavor blocks dispatch).
+# NOTE: build.yml titles are `build (flavor)` for manual dispatches and
+# `build (push)` for push-triggered builds; keep the matcher below in sync.
 
 on:
   schedule:
@@ -256,7 +258,8 @@ jobs:
             RUNNING="$(jq -r --arg f "$flavor" '
               def matches:
                 (((.displayTitle // "") | contains("(" + $f + ")"))
-                  or ((.displayTitle // "") | contains("(all)")));
+                  or ((.displayTitle // "") | contains("(all)"))
+                  or ((.displayTitle // "") | contains("(push)")));
               [(first(.[]
                   | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting" or .status == "requested")
                   | select(matches)

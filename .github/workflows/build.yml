@@ -1,13 +1,22 @@
 name: build
 
-# Single entry point for image builds. Triggered manually (workflow_dispatch)
-# or by check-updates.yml when the upstream base image changed and the
-# published image is stale.
+# Single entry point for image builds:
+# - push to main: build only flavors affected by changed image inputs;
+# - workflow_dispatch: build the selected flavor manually;
+# - check-updates.yml: dispatch when the upstream base digest changed.
 
 # NOTE: check-updates.yml matches running builds by this title format; keep in sync.
-run-name: build (${{ inputs.flavor }})
+run-name: build (${{ inputs.flavor || 'push' }})
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "overlays/**"
+      - "files/**"
+      - "recipes/**"
+      - "cosign.pub"
   workflow_dispatch:
     inputs:
       flavor:
@@ -32,35 +41,85 @@ jobs:
     name: Setup build matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
+      has_work: ${{ steps.set-matrix.outputs.has_work }}
     steps:
-      - id: set-matrix
+      - name: Checkout repo
+        if: github.event_name == 'push'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set build matrix
+        id: set-matrix
         env:
           FLAVOR: ${{ inputs.flavor }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
 
-          case "$FLAVOR" in
-            amd|nvidia) flavors=("$FLAVOR") ;;
-            all) flavors=(amd nvidia) ;;
-            *)
-              echo "ERROR: unknown flavor: $FLAVOR" >&2
-              exit 1
-              ;;
-          esac
+          flavors=()
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            case "$FLAVOR" in
+              amd|nvidia) flavors=("$FLAVOR") ;;
+              all) flavors=(amd nvidia) ;;
+              *)
+                echo "ERROR: unknown flavor: $FLAVOR" >&2
+                exit 1
+                ;;
+            esac
+          else
+            want_amd=0
+            want_nvidia=0
+            changed="$(mktemp)"
+            trap 'rm -f "$changed"' EXIT
+            if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              git diff --name-only "$BEFORE" "$SHA" > "$changed"
+            else
+              echo "WARNING: previous commit unavailable; building both flavors" >&2
+              echo "__all__" > "$changed"
+            fi
+            while IFS= read -r path; do
+              [[ -n "$path" ]] || continue
+              case "$path" in
+                recipes/recipe-amd.yml)
+                  want_amd=1
+                  ;;
+                recipes/recipe-nvidia.yml|recipes/modules/nvidia-*|overlays/nvidia/*)
+                  want_nvidia=1
+                  ;;
+                *)
+                  want_amd=1
+                  want_nvidia=1
+                  ;;
+              esac
+            done < "$changed"
+            (( want_amd )) && flavors+=(amd)
+            (( want_nvidia )) && flavors+=(nvidia)
+          fi
 
           items=()
           for flavor in "${flavors[@]}"; do
             items+=("{\"flavor\":\"${flavor}\",\"recipe\":\"recipe-${flavor}.yml\"}")
           done
-          matrix="$(IFS=,; echo "${items[*]}")"
-          echo "matrix={\"include\":[${matrix}]}" >> "$GITHUB_OUTPUT"
+          matrix="{\"include\":[$(IFS=,; echo "${items[*]}")]}"
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+          if (( ${#flavors[@]} > 0 )); then
+            echo "has_work=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_work=false" >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     name: Build Custom ${{ matrix.flavor == 'nvidia' && 'NVIDIA' || 'AMD' }} Image
     needs: setup
+    if: needs.setup.outputs.has_work == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -89,7 +148,7 @@ jobs:
           fi
 
       - name: Build Custom ${{ matrix.flavor }} Image
-        uses: blue-build/github-action@27cfbb056d0061164c7868fa277f90d394c7e91b # v1.15.0
+        uses: blue-build/github-action@3a328f18d881fbaeacabc338776775a6c12057a8 # v1.15.1
         with:
           recipe: ${{ matrix.recipe }}
           cosign_private_key: ${{ secrets.SIGNING_SECRET }}
@@ -101,7 +160,8 @@ jobs:
           maximize_build_space: true
           retry_push_count: 3
           # Pinned BlueBuild CLI release (Dependabot does not cover this input).
-          cli_version: v0.9.43
+          # v0.9.44+ required: it pushes the layer cache when chunkah is enabled.
+          cli_version: v0.9.44
           # Verify the BlueBuild CLI/modules installer images via SLSA/cosign before building.
           verify_install: true
           use_unstable_cli: false
@@ -110,5 +170,8 @@ jobs:
           # Content-based OCI rechunking via CoreOS chunkah: keeps debloated files
           # out of base layers and minimizes bootc upgrade download deltas.
           chunkah: true
+          # Layer cache in the registry (use_cache only works with push: true):
+          # skipped unchanged dnf/akmods/initramfs/flatpak modules on rebuilds.
+          use_cache: true
           # zstd decompresses faster than gzip during installs and updates.
           build_opts: --compression-format zstd

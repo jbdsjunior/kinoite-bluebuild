@@ -35,7 +35,7 @@ auth.json
 *.env.local
 *.local.env
 *.env
-!files/rclone/usr/share/rclone/env/*.env
+!overlays/rclone/usr/share/rclone/env/*.env
 
 # BlueBuild temporário e arquivos de imagem/VM
 /.bluebuild-scripts_*

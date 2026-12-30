@@ -5,7 +5,8 @@ modules:
     repos:
       cleanup: true
       # Staging BlueBuild (not an FHS overlay): files/dnf/*.repo are resolved
-      # by basename from the repo tree and never copied into the image.
+      # by basename from the repo tree and never copied into the image. Keep
+      # this directory stable: it is the only content under files/.
       files:
         - tailscale.repo
         - terra.repo

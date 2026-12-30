@@ -1,26 +1,18 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
 
+# NVIDIA userspace configuration layered after initramfs: MOK certificate,
+# power limit, persistent GPU RGB off and CUDA cache. The out-of-tree driver
+# itself is built earlier by nvidia-akmods.yml.
 modules:
-  - type: akmods
-    base: main
-    env:
-      MULTILIB: "0"
-    install: []
-    nvidia-driver: nvidia-open
-
-  # NVIDIA support (MOK cert, power limits, GPU RGB off and CUDA cache):
-  # the RTX 3080 Ti stays available for CUDA/offload while the AMD RX 6600 XT
-  # drives the primary display.
-  - type: files
-    files:
-      - source: nvidia
-        destination: /
+  - type: copy
+    src: overlays/nvidia
+    dest: /
 
   - type: systemd
     system:
       enabled:
         - nvidia-persistenced.service
-        # 250 W default cap; units live in files/nvidia/ and invoke nvidia-power-limit 250.
+        # 250 W default cap; units live in overlays/nvidia/ and invoke nvidia-power-limit 250.
         - nvidia-power-limit.service
         - nvidia-power-limit-resume.service
         # Persistent GPU RGB off at boot and after resume (Palit v2 controller).

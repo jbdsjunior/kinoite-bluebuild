@@ -31,8 +31,8 @@ jobs:
           package-type: "container"
           min-versions-to-keep: 15
           delete-only-untagged-versions: "false"
-          # Keep the 15 newest versions; "latest" is exempt from deletion.
-          ignore-versions: "^latest$"
+          # Keep the 15 newest versions; "latest" and any cache reference are exempt.
+          ignore-versions: "^(latest|latest-cache)$"
 
   delete-old-runs:
     name: Delete Old Workflow Runs

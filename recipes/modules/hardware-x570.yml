@@ -4,10 +4,9 @@
 # (IT8792E sensor filter, PIIX4 SMBus karg, bogus ACPI thermal zones and ENE
 # DRAM RGB off). Remove this module from recipe-*.yml on other motherboards.
 modules:
-  - type: files
-    files:
-      - source: hardware-x570
-        destination: /
+  - type: copy
+    src: overlays/hardware-x570
+    dest: /
 
   - type: systemd
     system:

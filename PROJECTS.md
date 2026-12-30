@@ -4,7 +4,7 @@
 
 - O projeto é modular, declarativo e organizado em camadas BlueBuild sobre Fedora Kinoite gerenciado via Bootc.
 - Configurações imutáveis vão em `/usr/lib/`, `/usr/share/` ou `/run/` (via `tmpfiles.d` `L+`), seguindo a especificação UAPI.6 (stateless/hermetic-`/usr`) e evitando conflitos de *3-way merge* do `bootc` em upgrades.
-- Nunca escrever em `/usr/etc/` no build (padrão do módulo `files` do BlueBuild; o `bootc`/`ostree` gerencia essa camada) nem mutar `/etc/` em runtime; subsistemas sem busca em `/usr/` usam `files/<source>/etc/` no build.
+- Nunca escrever em `/usr/etc/` no build (o `bootc`/`ostree` gerencia essa camada) nem mutar `/etc/` em runtime; subsistemas sem busca em `/usr/` usam `overlays/<domain>/etc/` no build.
 - O flavor `kinoite-amd` atende sistemas 100% AMD sem nenhum arquivo, driver ou karg NVIDIA.
 - O flavor `kinoite-nvidia` usa a mesma base comum com a AMD como GPU primária de display e a NVIDIA dedicada a CUDA/offload (`nvidia-open`, sem bloquear `nvidia-drm`).
 - A estação de referência usa Ryzen 9 5950X, placa Gigabyte X570 AORUS PRO WIFI em UEFI com Secure Boot e fTPM 2.0, 64 GB DDR4 e 32 GB ZRAM zstd.
@@ -15,17 +15,18 @@
 
 ## Estrutura do Repositório e Documentação
 
-- `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; `nvidia-gpu.yml` é exclusivo da `kinoite-nvidia`.
-- `files/base/` contém as configurações fundamentais portáveis do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
-- `files/hardware-x570/` isola os overrides opcionais da placa Gigabyte X570 AORUS PRO WIFI (sensores IT8792E, karg SMBus, zonas ACPI falsas e RGB off da RAM ENE).
-- `files/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
-- `files/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
-- `files/rclone/` contém as definições de montagem automática em nuvem via Rclone.
-- `files/virt/` contém as configurações de autorização e Btrfs NoCOW de usuário da pilha de virtualização KVM/Libvirt.
-- `files/rocm/` contém as configurações da pilha de computação AMD ROCm/HIP (CDI e variáveis de ambiente).
-- `files/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
-- `files/nvidia/` contém os overlays NVIDIA: MOK, power limit, RGB off persistente da GPU e cache CUDA.
-- `files/dnf/` contém as definições de repositórios externos RPM em staging do BlueBuild (consumidas por basename pelo módulo `dnf`; nunca pousam na imagem como overlay).
+- `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; `nvidia-akmods.yml` e `nvidia-config.yml` são exclusivos da `kinoite-nvidia`.
+- `overlays/` contém os trees de configuração separados por domínio e copiados com módulos `copy` (camadas OCI nativas, sem o bind-mount de `files/` em cada `RUN`), promovendo cache incremental na mudança de configurações.
+- `overlays/base/` contém as configurações fundamentais portáveis do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
+- `overlays/hardware-x570/` isola os overrides opcionais da placa Gigabyte X570 AORUS PRO WIFI (sensores IT8792E, karg SMBus, zonas ACPI falsas e RGB off da RAM ENE).
+- `overlays/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
+- `overlays/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
+- `overlays/rclone/` contém as definições de montagem automática em nuvem via Rclone.
+- `overlays/virt/` contém as configurações de autorização e Btrfs NoCOW de usuário da pilha de virtualização KVM/Libvirt.
+- `overlays/rocm/` contém as configurações da pilha de computação AMD ROCm/HIP (CDI e variáveis de ambiente).
+- `overlays/tailscale/` contém a configuração da zona confiável do firewall para a rede mesh Tailscale.
+- `overlays/nvidia/` contém os overlays NVIDIA: MOK, power limit, RGB off persistente da GPU e cache CUDA.
+- `files/dnf/` contém apenas o staging estável de repositórios RPM do módulo `dnf` (consumido por basename; nunca pousa na imagem como overlay), preservando o cache de `stage-files` nos demais módulos.
 - `PROJECTS.md` mantém o catálogo linear completo de arquitetura, hardware, arquivos e invariantes do projeto.
 - `README.md` apresenta visão geral, comandos de troca de imagem e estrutura do repositório em inglês.
 - `SECURITY.md` documenta a política de verificação Cosign, permissões mínimas do CI/CD e riscos residuais aceitos em inglês.
@@ -36,11 +37,12 @@
 
 ## Receitas BlueBuild
 
-- As receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); installer in-image fixado em `v0.9.43` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave do `cli_version` e rotações do tag flutuante quebram.
+- As receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); installer in-image fixado em `v0.9.44` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave do `cli_version` e rotações do tag flutuante quebram.
 - O digest da base é resolvido pelo BlueBuild no build (`org.opencontainers.image.base.digest`); nunca adicione `@sha256:` ou tag em `base-image`.
+- A ordem das receitas mantém RPM/akmods estáveis primeiro, `initramfs` antes das configurações voláteis e overlays/systemd no fim; o cache de camadas do BlueBuild (`use_cache`) é enviado ao registry para builds incrementais.
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` com a AMD como GPU primária de display e a NVIDIA para CUDA/offload.
-- `recipes/modules/common-files.yml`: aplica os overlays de domínio compartilhados (`base`, `desktop`, `shell`, `rclone`, `virt`, `rocm`, `tailscale`).
+- `recipes/modules/common-overlays.yml`: copia com `type: copy` os overlays de domínio compartilhados (`rclone`, `virt`, `rocm`, `tailscale`, `shell`, `base`, `desktop`), do menos ao mais volátil.
 - `recipes/modules/common-build-finalize.yml`: aplica em build-time `chmod 0440` em `/etc/sudoers.d/60-bootc-nopasswd` (sem mutação de metadata em runtime) e executa `bootc container lint` como estágio final do build.
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
@@ -48,114 +50,116 @@
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/common-tools.yml`: instala `sysstat` (métricas históricas) e `rasdaemon` (eventos MCE/EDAC/RAS) para diagnóstico de travamentos.
-- `recipes/modules/nvidia-gpu.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e não mascara `nvidia-powerd`.
+- `recipes/modules/nvidia-akmods.yml`: compila `nvidia-open` (`MULTILIB=0`) antes do `initramfs`, sem embutir configurações de usuário.
+- `recipes/modules/nvidia-config.yml`: aplica `overlays/nvidia/` e habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, sem mascarar `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
 - `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
-- `recipes/modules/hardware-x570.yml`: aplica `files/hardware-x570/` e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
+- `recipes/modules/hardware-x570.yml`: copia `overlays/hardware-x570/` e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
 
 ## Kernel Arguments e Isolamento NVIDIA
 
 - O módulo BlueBuild `akmods` gera `/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml` com blacklist `nouveau`, `nvidia-drm.modeset=1` e `initcall_blacklist=simpledrm_platform_driver_init`; o bootc aplica via `kargs.d`.
-- `files/base/usr/lib/bootc/kargs.d/10-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
-- `files/base/usr/lib/bootc/kargs.d/30-diagnostics.toml`: karg `efi_pstore.pstore_disable=0` habilita o backend EFI pstore (builtin desabilitado no Fedora) para arquivar oops/panic no próximo boot via `systemd-pstore`.
-- `files/hardware-x570/usr/lib/bootc/kargs.d/20-smbus.toml`: karg `acpi_enforce_resources=lax` libera o SMBus PIIX4 em conflito ACPI de placas Gigabyte/AORUS, necessário ao RGB off da RAM via ENE SMBus.
-- `files/nvidia/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
-- `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
-- `files/nvidia/usr/bin/nvidia-power-limit`: aplica o teto de potência (`250 W` por padrão) via `nvidia-smi -pl` somente se dentro da faixa `[min, max]` da GPU, pulando com `exit 0` em outros modelos.
-- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `250 W` via `nvidia-power-limit` no boot da `kinoite-nvidia` (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
-- `files/nvidia/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `250 W` após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
-- `files/nvidia/usr/bin/palit-gpu-rgb-off`: localiza o adaptador `NVIDIA i2c adapter 1` da Palit RTX 3080 Ti por IDs PCI/sysfs (sem endereço estático) e grava o modo Off do controlador Palit v2 (`0xE0`/`0x60`; pacote `openrgb` do Fedora sem Palit v2).
-- `files/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off.service`: oneshot no boot (`ConditionPathExists=/dev/nvidiactl`, após `nvidia-persistenced`) que executa o helper e apaga o RGB da GPU.
-- `files/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off-resume.service`: reaplica o RGB off após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`, mesmo padrão do power limit).
-- `files/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
+- `overlays/base/usr/lib/bootc/kargs.d/10-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
+- `overlays/base/usr/lib/bootc/kargs.d/30-diagnostics.toml`: karg `efi_pstore.pstore_disable=0` habilita o backend EFI pstore (builtin desabilitado no Fedora) para arquivar oops/panic no próximo boot via `systemd-pstore`.
+- `overlays/hardware-x570/usr/lib/bootc/kargs.d/20-smbus.toml`: karg `acpi_enforce_resources=lax` libera o SMBus PIIX4 em conflito ACPI de placas Gigabyte/AORUS, necessário ao RGB off da RAM via ENE SMBus.
+- `overlays/nvidia/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
+- `overlays/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
+- `overlays/nvidia/usr/bin/nvidia-power-limit`: aplica o teto de potência (`250 W` por padrão) via `nvidia-smi -pl` somente se dentro da faixa `[min, max]` da GPU, pulando com `exit 0` em outros modelos.
+- `overlays/nvidia/usr/lib/systemd/system/nvidia-power-limit.service`: aplica `250 W` via `nvidia-power-limit` no boot da `kinoite-nvidia` (`ConditionPathExists=/dev/nvidiactl`), sem `NoNewPrivileges` (evita negação SELinux `nnp_transition`).
+- `overlays/nvidia/usr/lib/systemd/system/nvidia-power-limit-resume.service`: reaplica `250 W` após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`), sem `NoNewPrivileges` e com falha visível.
+- `overlays/nvidia/usr/bin/palit-gpu-rgb-off`: localiza o adaptador `NVIDIA i2c adapter 1` da Palit RTX 3080 Ti por IDs PCI/sysfs (sem endereço estático) e grava o modo Off do controlador Palit v2 (`0xE0`/`0x60`; pacote `openrgb` do Fedora sem Palit v2).
+- `overlays/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off.service`: oneshot no boot (`ConditionPathExists=/dev/nvidiactl`, após `nvidia-persistenced`) que executa o helper e apaga o RGB da GPU.
+- `overlays/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off-resume.service`: reaplica o RGB off após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`, mesmo padrão do power limit).
+- `overlays/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
 
 ## Armazenamento, ZRAM, Memória e Segurança
 
-- `files/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
-- `files/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
-- `files/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
-- `files/base/usr/lib/sysctl.d/90-diagnostics.conf`: converte hardlockup do NMI watchdog em panic (`kernel.hardlockup_panic=1`) para o EFI pstore capturar o dump antes do watchdog de hardware.
-- `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: vincula sysctls em `/run/sysctl.d/` (memória, rede e diagnóstico) para prevalecer sobre `TuneD` (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
-- `files/base/usr/lib/sysctl.d/90-network.conf`: aplica bloqueio de redirects ICMP.
-- `files/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), `DNSSEC=no` e `MulticastDNS=no` (`avahi-daemon`); `Override local DNS` no tailnet faz `tailscale0` sombrear o servidor global.
-- `files/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
+- `overlays/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
+- `overlays/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
+- `overlays/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
+- `overlays/base/usr/lib/sysctl.d/90-diagnostics.conf`: converte hardlockup do NMI watchdog em panic (`kernel.hardlockup_panic=1`) para o EFI pstore capturar o dump antes do watchdog de hardware.
+- `overlays/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: vincula sysctls em `/run/sysctl.d/` (memória, rede e diagnóstico) para prevalecer sobre `TuneD` (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
+- `overlays/base/usr/lib/sysctl.d/90-network.conf`: aplica bloqueio de redirects ICMP.
+- `overlays/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), `DNSSEC=no` e `MulticastDNS=no` (`avahi-daemon`); `Override local DNS` no tailnet faz `tailscale0` sombrear o servidor global.
+- `overlays/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
 - `files/dnf/tailscale.repo`: configura o repositório oficial da Tailscale com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (mesma justificativa do Terra: evitando falhas transitórias de CDN em `repomd.xml.asc`).
 - `files/dnf/terra.repo`: configura o repositório Terra da Fyra Labs com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (evitando falhas transitórias de CDN em `repomd.xml.asc`).
-- `files/base/usr/lib/bootc/install/20-btrfs-sigpolicy.toml`: define `[install.filesystem.root] type = "btrfs"` e `enforce-container-sigpolicy = true` para instalações Bootc.
-- `files/base/etc/sudoers.d/60-bootc-nopasswd`: libera ao grupo `%wheel` com `NOPASSWD` apenas `/usr/bin/bootc upgrade`, `/usr/bin/bootc upgrade --quiet` e `/usr/bin/bootc status` (subcomandos como argumentos explícitos, correspondência exata).
+- `overlays/base/usr/lib/bootc/install/20-btrfs-sigpolicy.toml`: define `[install.filesystem.root] type = "btrfs"` e `enforce-container-sigpolicy = true` para instalações Bootc.
+- `overlays/base/etc/sudoers.d/60-bootc-nopasswd`: libera ao grupo `%wheel` com `NOPASSWD` apenas `/usr/bin/bootc upgrade`, `/usr/bin/bootc upgrade --quiet` e `/usr/bin/bootc status` (subcomandos como argumentos explícitos, correspondência exata).
 - A permissão `0440 root:root` exigida pelo `sudo` em `/etc/sudoers.d/60-bootc-nopasswd` é aplicada em build-time por `recipes/modules/common-build-finalize.yml`, sem `tmpfiles` `z` em runtime (bootc trata mudança de metadata em `/etc` como edição local).
 
 ## Serviços, Timers e Manutenção
 
 - Timers de atualização rodam com prioridade ociosa (`Nice=19`, `CPUSchedulingPolicy=idle`, `IOSchedulingClass=idle`), jitter e `nm-online`; units de usuário usam `ConditionUser=!@system`.
-- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/60-idle.conf`: executa `bootc upgrade --quiet` em prioridade ociosa.
-- `files/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/60-schedule.conf`: agenda busca de updates do SO após 1m do boot e a cada 1h, com delay aleatório de 1m.
-- `files/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: recarrega o systemd (`daemon-reload`) se `/etc/fstab` estiver mais novo que `/run/systemd/generator`.
-- `files/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera `crypto-policies` quando `/etc` precisa de atualização (`ConditionNeedsUpdate=/etc`), ordenado antes de `systemd-confext.service`; `ca-trust` fica com o `atomic-update-ca-trust` upstream.
-- `files/base/usr/lib/systemd/system/flatpak-nuke-fedora.service`: remove remotes Flatpak residuais `fedora`/`fedora-testing` (inclusive desabilitados, com `--force`) a cada boot, mantendo apenas Flathub e propagando falhas.
-- `files/base/usr/lib/systemd/system/systemd-remount-fs.service.d/60-composefs.conf`: aplica `ConditionPathIsReadWrite=/` para pular a remontagem em root composefs `ro` (Bugzilla 2348934).
-- `files/base/usr/lib/systemd/system.conf.d/70-watchdog.conf`: ativa `RuntimeWatchdogSec=60s` no watchdog SP5100 TCO (`/dev/watchdog0`) para reiniciar o host em travamento total.
-- `files/desktop/usr/lib/systemd/system/flatpak-system-update.service`: atualiza Flatpaks de sistema e remove runtimes órfãos apenas com rede online.
-- `files/desktop/usr/lib/systemd/system/flatpak-system-update.timer`: dispara atualização de Flatpaks de sistema após 10m do boot e a cada 6h (sem `Persistent=true`, para o atraso pós-boot valer também após períodos desligado).
-- `files/desktop/usr/lib/systemd/user/flatpak-user-update.service`: atualiza Flatpaks de usuário e limpa runtimes sem uso apenas com rede online (`ConditionUser=!@system`).
-- `files/desktop/usr/lib/systemd/user/flatpak-user-update.timer`: dispara atualização de Flatpaks de usuário após 12m do login e a cada 6h (`ConditionUser=!@system`, sem `Persistent=true` para o atraso pós-login valer também após logout).
-- `files/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf` e `files/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
-- `files/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `files/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf`: `ConditionUser=!@system`.
-- `files/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplica `ConditionUser=!@system` ao timer de auto-update do Podman.
-- `files/base/usr/bin/luks-tpm-setup`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
-- `files/base/usr/bin/bootupd-grub-menu`: instala/atualiza `/boot/grub2/custom.cfg` de forma idempotente, remontando `/boot` rw apenas no namespace privado da unidade.
-- `files/base/usr/share/workstation/grub-custom.cfg`: drop-in lido pelo `41_custom.cfg` do bootupd que oculta o menu do GRUB com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), respeitando `menu_auto_hide=0` e `menu_show_once_timeout`.
-- `files/base/usr/lib/bootupd/grub2-static/configs.d/12-menu-hidden.cfg`: aplica o menu oculto de 1s em instalações novas/regeneração do `grub.cfg` estático antes do `14_menu_show_once.cfg`.
-- `files/base/usr/lib/systemd/system/bootupd-grub-menu.service`: oneshot `PrivateMounts=yes` habilitada em `common-systemd.yml` para instalar o `custom.cfg` em instalações existentes a cada boot, sem mascarar falhas do script.
-- `files/hardware-x570/usr/bin/ene-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
-- `files/hardware-x570/usr/lib/systemd/system/ene-ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
-- `files/hardware-x570/usr/lib/systemd/system/ene-ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
-- `files/hardware-x570/usr/bin/x570-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
-- `files/hardware-x570/usr/lib/systemd/system/x570-acpitz-disable.service`: oneshot de boot habilitada em `hardware-x570.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
+- `overlays/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/60-idle.conf`: executa `bootc upgrade --quiet` em prioridade ociosa.
+- `overlays/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/60-schedule.conf`: agenda busca de updates do SO após 1m do boot e a cada 1h, com delay aleatório de 1m.
+- `overlays/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: recarrega o systemd (`daemon-reload`) se `/etc/fstab` estiver mais novo que `/run/systemd/generator`.
+- `overlays/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera `crypto-policies` quando `/etc` precisa de atualização (`ConditionNeedsUpdate=/etc`), ordenado antes de `systemd-confext.service`; `ca-trust` fica com o `atomic-update-ca-trust` upstream.
+- `overlays/base/usr/lib/systemd/system/flatpak-nuke-fedora.service`: remove remotes Flatpak residuais `fedora`/`fedora-testing` (inclusive desabilitados, com `--force`) a cada boot, mantendo apenas Flathub e propagando falhas.
+- `overlays/base/usr/lib/systemd/system/systemd-remount-fs.service.d/60-composefs.conf`: aplica `ConditionPathIsReadWrite=/` para pular a remontagem em root composefs `ro` (Bugzilla 2348934).
+- `overlays/base/usr/lib/systemd/system.conf.d/70-watchdog.conf`: ativa `RuntimeWatchdogSec=60s` no watchdog SP5100 TCO (`/dev/watchdog0`) para reiniciar o host em travamento total.
+- `overlays/desktop/usr/lib/systemd/system/flatpak-system-update.service`: atualiza Flatpaks de sistema e remove runtimes órfãos apenas com rede online.
+- `overlays/desktop/usr/lib/systemd/system/flatpak-system-update.timer`: dispara atualização de Flatpaks de sistema após 10m do boot e a cada 6h (sem `Persistent=true`, para o atraso pós-boot valer também após períodos desligado).
+- `overlays/desktop/usr/lib/systemd/user/flatpak-user-update.service`: atualiza Flatpaks de usuário e limpa runtimes sem uso apenas com rede online (`ConditionUser=!@system`).
+- `overlays/desktop/usr/lib/systemd/user/flatpak-user-update.timer`: dispara atualização de Flatpaks de usuário após 12m do login e a cada 6h (`ConditionUser=!@system`, sem `Persistent=true` para o atraso pós-login valer também após logout).
+- `overlays/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf` e `overlays/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
+- `overlays/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `overlays/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf`: `ConditionUser=!@system`.
+- `overlays/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplica `ConditionUser=!@system` ao timer de auto-update do Podman.
+- `overlays/base/usr/bin/luks-tpm-setup`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
+- `overlays/base/usr/bin/bootupd-grub-menu`: instala/atualiza `/boot/grub2/custom.cfg` de forma idempotente, remontando `/boot` rw apenas no namespace privado da unidade.
+- `overlays/base/usr/share/workstation/grub-custom.cfg`: drop-in lido pelo `41_custom.cfg` do bootupd que oculta o menu do GRUB com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), respeitando `menu_auto_hide=0` e `menu_show_once_timeout`.
+- `overlays/base/usr/lib/bootupd/grub2-static/configs.d/12-menu-hidden.cfg`: aplica o menu oculto de 1s em instalações novas/regeneração do `grub.cfg` estático antes do `14_menu_show_once.cfg`.
+- `overlays/base/usr/lib/systemd/system/bootupd-grub-menu.service`: oneshot `PrivateMounts=yes` habilitada em `common-systemd.yml` para instalar o `custom.cfg` em instalações existentes a cada boot, sem mascarar falhas do script.
+- `overlays/hardware-x570/usr/bin/ene-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
+- `overlays/hardware-x570/usr/lib/systemd/system/ene-ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
+- `overlays/hardware-x570/usr/lib/systemd/system/ene-ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
+- `overlays/hardware-x570/usr/bin/x570-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
+- `overlays/hardware-x570/usr/lib/systemd/system/x570-acpitz-disable.service`: oneshot de boot habilitada em `hardware-x570.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
 
 ## Desktop KDE, Navegadores e Terminal
 
-- `files/desktop/usr/share/fontconfig/conf.avail/64-font-aliases.conf`: define aliases de fontes (`Inter Variable`, `JetBrainsMono Nerd Font`, `FiraCode Nerd Font`); symlink build-time em `files/desktop/etc/fonts/conf.d/64-font-aliases.conf`.
-- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kwinrc`: preserva os defaults Wayland do `kde-settings` (`InputMethod`, `VirtualKeyboardEnabled`) e ativa o script KWin `window-center`; `Placement=Centered` é default compilado do KWin.
-- `files/desktop/usr/share/kwin/scripts/window-center/metadata.json`: registra o manifesto KWin/Script `window-center` para o Plasma 6.
-- `files/desktop/usr/share/kwin/scripts/window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
-- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `files/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland nativo, ANGLE/GL, rasterização/zero-copy, decode/encode VA-API AMD e redução de telemetria; Vulkan é incompatível com Ozone Wayland).
-- `files/desktop/usr/share/workstation/brave-policies/managed/60-resource-policy.json`: política gerenciada do Brave Flatpak com `HardwareAccelerationModeEnabled=true`, `HighEfficiencyModeEnabled=false` e `BackgroundModeEnabled=false`.
-- `files/desktop/etc/brave/policies/managed/60-resource-policy.json`: symlink relativo para a política em `/usr/share` (caminho lido pelo wrapper Flatpak).
-- `files/desktop/usr/share/workstation/flatpak-overrides/com.brave.Browser`: concede `host-os:ro` ao Flatpak do Brave para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
-- `files/desktop/usr/share/workstation/flatpak-overrides/com.google.Chrome`: concede `host-os:ro` ao Flatpak do Chrome para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
-- `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: cria diretórios e substitui `brave-flags.conf`/`chrome-flags.conf` e os overrides Flatpak por symlinks (`L+`) para a imagem.
-- `files/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
-- `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Workstation.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
-- `files/desktop/usr/share/konsole/Workstation.profile`: JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, scrollbar oculta, `AutoCopySelectedText`, underline de links e `UseFontLineChararacters`.
-- `files/desktop/usr/share/konsole/TokyoNight.colorscheme`: define paleta escura Tokyo Night com vidro fosco (`Opacity=0.92`, `Blur=true`).
-- `files/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda; `50-shell-prompt.sh` prioriza o arquivo de `/usr/share/` sobre configuração local.
-- `files/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado sempre por `50-shell-prompt.sh` com precedência sobre configuração local.
-- `files/shell/usr/share/workstation/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa, fora de IDEs; symlink build-time em `files/shell/etc/profile.d/50-shell-prompt.sh`.
-- `files/shell/usr/share/workstation/profile.d/60-shell-aliases.sh`: aliases de terminal, proteção interativa, wrapper `_ws_topgrade` e atalhos GPU; symlink build-time em `files/shell/etc/profile.d/60-shell-aliases.sh`.
-- `files/shell/usr/share/topgrade/topgrade.toml`: Topgrade não interativo com `bootc = true`; passo `gearlever` nativo desabilitado e substituído por comando customizado com `--force` (AppImage em execução).
+- `overlays/desktop/usr/share/fontconfig/conf.avail/64-font-aliases.conf`: define aliases de fontes (`Inter Variable`, `JetBrainsMono Nerd Font`, `FiraCode Nerd Font`); symlink build-time em `overlays/desktop/etc/fonts/conf.d/64-font-aliases.conf`.
+- `overlays/desktop/usr/share/kde-settings/kde-profile/default/xdg/kwinrc`: preserva os defaults Wayland do `kde-settings` (`InputMethod`, `VirtualKeyboardEnabled`) e ativa o script KWin `window-center`; `Placement=Centered` é default compilado do KWin.
+- `overlays/desktop/usr/share/kwin/scripts/window-center/metadata.json`: registra o manifesto KWin/Script `window-center` para o Plasma 6.
+- `overlays/desktop/usr/share/kwin/scripts/window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
+- `overlays/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
+- `overlays/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland nativo, ANGLE/GL, rasterização/zero-copy, decode/encode VA-API AMD e redução de telemetria; Vulkan é incompatível com Ozone Wayland).
+- `overlays/desktop/usr/share/workstation/brave-policies/managed/60-resource-policy.json`: política gerenciada do Brave Flatpak com `HardwareAccelerationModeEnabled=true`, `HighEfficiencyModeEnabled=false` e `BackgroundModeEnabled=false`.
+- `overlays/desktop/etc/brave/policies/managed/60-resource-policy.json`: symlink relativo para a política em `/usr/share` (caminho lido pelo wrapper Flatpak).
+- `overlays/desktop/usr/share/workstation/flatpak-overrides/com.brave.Browser`: concede `host-os:ro` ao Flatpak do Brave para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
+- `overlays/desktop/usr/share/workstation/flatpak-overrides/com.google.Chrome`: concede `host-os:ro` ao Flatpak do Chrome para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
+- `overlays/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: cria diretórios e substitui `brave-flags.conf`/`chrome-flags.conf` e os overrides Flatpak por symlinks (`L+`) para a imagem.
+- `overlays/desktop/usr/share/wireplumber/wireplumber.conf.d/60-bluetooth-hfp.conf`: mantém os codecs A2DP (incluindo aptX), remove os HFP de banda larga (`msbc`, `lc3_swb`, `lc3_a127`) e força o microfone Bluetooth em CVSD pelo bug de eSCO duplicado (bluez/bluez#2562).
+- `overlays/desktop/usr/share/kde-settings/kde-profile/default/xdg/konsolerc`: define `Workstation.profile` como padrão e oculta a barra de menus via `[MainWindow] MenuBar=Disabled`.
+- `overlays/desktop/usr/share/konsole/Workstation.profile`: JetBrainsMono Nerd Font 10.5, espaçamento de linha, margem 12px, cursor sublinhado fixo, scrollbar oculta, `AutoCopySelectedText`, underline de links e `UseFontLineChararacters`.
+- `overlays/desktop/usr/share/konsole/TokyoNight.colorscheme`: define paleta escura Tokyo Night com vidro fosco (`Opacity=0.92`, `Blur=true`).
+- `overlays/shell/usr/share/starship/starship.toml`: configura prompt Starship em duas linhas estilo minimalista com `right_format`, status de erro, duração e linguagens sob demanda; `50-shell-prompt.sh` prioriza o arquivo de `/usr/share/` sobre configuração local.
+- `overlays/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado sempre por `50-shell-prompt.sh` com precedência sobre configuração local.
+- `overlays/shell/usr/share/workstation/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa, fora de IDEs; symlink build-time em `overlays/shell/etc/profile.d/50-shell-prompt.sh`.
+- `overlays/shell/usr/share/workstation/profile.d/60-shell-aliases.sh`: aliases de terminal, proteção interativa, wrapper `_ws_topgrade` e atalhos GPU; symlink build-time em `overlays/shell/etc/profile.d/60-shell-aliases.sh`.
+- `overlays/shell/usr/share/topgrade/topgrade.toml`: Topgrade não interativo com `bootc = true`; passo `gearlever` nativo desabilitado e substituído por comando customizado com `--force` (AppImage em execução).
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem
 
-- `files/rocm/usr/share/workstation/cdi/amdgpu.yaml`: expõe `/dev/kfd` e monta `/dev/dri/amdgpu-render`/`amdgpu-card` em `renderD128`/`card0` com `HSA_OVERRIDE_GFX_VERSION=10.3.0` via CDI `amd.com/gpu` (Podman rootless).
-- `files/rocm/usr/lib/tmpfiles.d/60-rocm-cdi.conf`: vincula `amdgpu.yaml` em `/run/cdi/` efêmero (padrão escaneado pelo Podman, sem arquivos em `/etc/cdi/`).
-- `files/rocm/usr/lib/environment.d/60-rocm.conf`: exporta `HSA_OVERRIDE_GFX_VERSION=10.3.0` para compatibilidade AMD ROCm/HIP na RX 6600 XT (`gfx1032` → `gfx1030`) e ativa `RUSTICL_ENABLE=radeonsi` para OpenCL no host.
-- `files/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi` para aceleração de vídeo AMD determinística; não define `FLATPAK_GL_DRIVERS` global, evitando conflito entre a poda no ambiente do usuário e a reinstalação pelo serviço de sistema.
-- `files/hardware-x570/etc/sensors.d/60-x570.conf`: oculta os canais falsos do IT8792E (`temp2`, `in6`, `intrusion0`) no `sensors`, já que o IT8688E principal não é suportado pelo driver `it87` mainline.
-- `files/base/usr/lib/udev/rules.d/70-hardware.rules`: aplica `uaccess` em USB/Android ADB-Fastboot (`dc0201`/`ff4201`/`ff4203`, OPPO `22d9`), mantém `renderD*` 0666 do upstream e cria symlinks `dri/amdgpu-render`/`amdgpu-card` por driver.
-- `files/virt/usr/share/user-tmpfiles.d/60-virt-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) em imagens de VMs de usuário (`libvirt` e `gnome-boxes`).
-- `files/virt/usr/share/polkit-1/rules.d/60-libvirt.rules`: permite ao grupo `wheel` gerenciar libvirt/KVM localmente sem prompt de senha.
-- `files/rclone/usr/lib/systemd/user/rclone@.service`: monta remotos Rclone em `/run/user/%U/cloud/%i` com cache VFS e `EnvironmentFile` de `/usr/share/rclone/env/%i.env` sem override local (`ConditionUser=!@system`).
-- `files/rclone/usr/share/rclone/env/GoogleDrive.env`: configura rate limits (12 TPS), chunks de 64M, lixeira e ocultação de Google Docs.
-- `files/rclone/usr/share/rclone/env/OneDrive.env`: configura rate limits (5 TPS), Delta API e chunks de 50M para Microsoft Graph.
-- `files/rclone/usr/share/user-tmpfiles.d/60-rclone-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache VFS do Rclone (`~/.cache/rclone`).
+- `overlays/rocm/usr/share/workstation/cdi/amdgpu.yaml`: expõe `/dev/kfd` e monta `/dev/dri/amdgpu-render`/`amdgpu-card` em `renderD128`/`card0` com `HSA_OVERRIDE_GFX_VERSION=10.3.0` via CDI `amd.com/gpu` (Podman rootless).
+- `overlays/rocm/usr/lib/tmpfiles.d/60-rocm-cdi.conf`: vincula `amdgpu.yaml` em `/run/cdi/` efêmero (padrão escaneado pelo Podman, sem arquivos em `/etc/cdi/`).
+- `overlays/rocm/usr/lib/environment.d/60-rocm.conf`: exporta `HSA_OVERRIDE_GFX_VERSION=10.3.0` para compatibilidade AMD ROCm/HIP na RX 6600 XT (`gfx1032` → `gfx1030`) e ativa `RUSTICL_ENABLE=radeonsi` para OpenCL no host.
+- `overlays/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi` para aceleração de vídeo AMD determinística; não define `FLATPAK_GL_DRIVERS` global, evitando conflito entre a poda no ambiente do usuário e a reinstalação pelo serviço de sistema.
+- `overlays/hardware-x570/etc/sensors.d/60-x570.conf`: oculta os canais falsos do IT8792E (`temp2`, `in6`, `intrusion0`) no `sensors`, já que o IT8688E principal não é suportado pelo driver `it87` mainline.
+- `overlays/base/usr/lib/udev/rules.d/70-hardware.rules`: aplica `uaccess` em USB/Android ADB-Fastboot (`dc0201`/`ff4201`/`ff4203`, OPPO `22d9`), mantém `renderD*` 0666 do upstream e cria symlinks `dri/amdgpu-render`/`amdgpu-card` por driver.
+- `overlays/virt/usr/share/user-tmpfiles.d/60-virt-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) em imagens de VMs de usuário (`libvirt` e `gnome-boxes`).
+- `overlays/virt/usr/share/polkit-1/rules.d/60-libvirt.rules`: permite ao grupo `wheel` gerenciar libvirt/KVM localmente sem prompt de senha.
+- `overlays/rclone/usr/lib/systemd/user/rclone@.service`: monta remotos Rclone em `/run/user/%U/cloud/%i` com cache VFS e `EnvironmentFile` de `/usr/share/rclone/env/%i.env` sem override local (`ConditionUser=!@system`).
+- `overlays/rclone/usr/share/rclone/env/GoogleDrive.env`: configura rate limits (12 TPS), chunks de 64M, lixeira e ocultação de Google Docs.
+- `overlays/rclone/usr/share/rclone/env/OneDrive.env`: configura rate limits (5 TPS), Delta API e chunks de 50M para Microsoft Graph.
+- `overlays/rclone/usr/share/user-tmpfiles.d/60-rclone-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache VFS do Rclone (`~/.cache/rclone`).
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`, `nvidia` ou `all` via BlueBuild (`chunkah: true`, `max_layers: 256`, `zstd`, `verify_install: true`, `maximize_build_space: true`) e assina com Cosign.
-- `.github/workflows/check-updates.yml`: descobre receitas dinamicamente a cada 2 horas (`23 */2 * * *`) e dispara build se o digest difere do último publicado (guarda de run duplicado, retentativa pós-falha e gate `ostree.linux`/akmods para `nvidia`).
-- `.github/workflows/cleanup.yml`: remove versões antigas das imagens mantendo as 15 mais recentes (`latest` isenta) e limpa históricos de runs diariamente em horário off-peak (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
+- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah`, `use_cache`, `max_layers: 256`, `zstd`) e assina com Cosign.
+- `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
+- `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate akmods `nvidia`).
+- `.github/workflows/cleanup.yml`: remove versões antigas das imagens mantendo as 15 mais recentes (`latest`/`latest-cache` isentas) e limpa históricos de runs diariamente em horário off-peak (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
 
@@ -166,8 +170,8 @@
 - É proibido desativar `sulogin` em modos de resgate ou emergência.
 - É proibido adicionar kargs obsoletos ou redundantes (`preempt=full`, `nowatchdog`, `tsc=reliable`, `amd_iommu=on`, `iommu=pt`, `amd_pstate=active`).
 - É proibido codificar endereços PCI estáticos (`pci-0000:..`) em regras `udev`, specs CDI ou scripts quando houver detecção por driver.
-- É proibido escrever em `/usr/etc/` no build (gerado pelo `bootc`/`ostree`) ou mutar `/etc/` em runtime via `tmpfiles.d` `L+` (drift local). Use `/usr/lib/`, `/usr/share/` ou `/run/`; em subsistemas exclusivos de `/etc/`, use `files/<source>/etc/` no build (symlink se upstream).
-- Exceções mantidas em `files/*/etc/`: `sudoers.d` (`sudo`), `sensors.d` (`libsensors`), `pki/akmods/certs` (MOK do `akmods`), e symlinks relativos em `fonts/conf.d` (`fontconfig`) e `profile.d` (`profile`/`bashrc`).
+- É proibido escrever em `/usr/etc/` no build (gerado pelo `bootc`/`ostree`) ou mutar `/etc/` em runtime via `tmpfiles.d` `L+`; use `/usr/lib/`, `/usr/share/`, `/run/` ou `overlays/<domain>/etc/` para exceções de build.
+- Exceções mantidas em `overlays/*/etc/`: `sudoers.d` (`sudo`), `sensors.d` (`libsensors`), `pki/akmods/certs` (MOK do `akmods`), e symlinks relativos em `fonts/conf.d` (`fontconfig`) e `profile.d` (`profile`/`bashrc`).
 - Defaults KDE vão em `/usr/share/kde-settings/kde-profile/default/xdg/` e ICD EGL em `/usr/share/glvnd/egl_vendor.d/`.
 - É proibido fazer downgrade de pacotes base ou usar `type: script` nas receitas quando houver solução declarativa.
 - Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceção: `gnome-boxes` RPM para integração direta com libvirt/virgl/SPICE).

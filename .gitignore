@@ -15,7 +15,7 @@ cosign.key
 *.cer
 *.der
 # Tracked public MOK certificate; any future public .der needs an explicit negation here.
-!files/nvidia/etc/pki/akmods/certs/akmods-ublue.der
+!overlays/nvidia/etc/pki/akmods/certs/akmods-ublue.der
 *.p7b
 id_rsa*
 id_ed25519*
@@ -40,7 +40,7 @@ auth.json
 *.env.local
 *.local.env
 *.env
-!files/rclone/usr/share/rclone/env/*.env
+!overlays/rclone/usr/share/rclone/env/*.env
 
 # BlueBuild temporary files
 /.bluebuild-scripts_*

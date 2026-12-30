@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+
+# Domain overlays copied with native COPY layers. Do not use the BlueBuild
+# `files` module here: the template bind-mounts `files/` into every module RUN,
+# so any change under `files/` invalidates all cached module layers. Domains are
+# ordered from least to most frequently changed so config-only edits rebuild
+# only trailing COPY layers.
+modules:
+  - type: copy
+    src: overlays/rclone
+    dest: /
+  - type: copy
+    src: overlays/virt
+    dest: /
+  - type: copy
+    src: overlays/rocm
+    dest: /
+  - type: copy
+    src: overlays/tailscale
+    dest: /
+  - type: copy
+    src: overlays/shell
+    dest: /
+  - type: copy
+    src: overlays/base
+    dest: /
+  - type: copy
+    src: overlays/desktop
+    dest: /
