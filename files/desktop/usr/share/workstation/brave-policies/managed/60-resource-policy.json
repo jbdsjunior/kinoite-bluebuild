@@ -1,4 +1,5 @@
 {
   "BackgroundModeEnabled": false,
-  "HighEfficiencyModeEnabled": true
+  "HardwareAccelerationModeEnabled": true,
+  "HighEfficiencyModeEnabled": false
 }

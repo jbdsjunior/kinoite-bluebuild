@@ -120,8 +120,8 @@
 - `files/desktop/usr/share/kwin/scripts/window-center/metadata.json`: registra o manifesto KWin/Script `window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `files/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland, rasterização GPU AMD, scroll suave e redução de telemetria; sem zero-copy/VA-API experimental para evitar erros SharedImage no Flatpak/Mesa).
-- `files/desktop/usr/share/workstation/brave-policies/managed/60-resource-policy.json`: política gerenciada do Brave Flatpak com `HighEfficiencyModeEnabled=true` e `BackgroundModeEnabled=false`.
+- `files/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland, ANGLE/Vulkan, rasterização/zero-copy, decode/encode VA-API AMD e redução de telemetria; perfil máximo, com `--use-angle=gl` como fallback).
+- `files/desktop/usr/share/workstation/brave-policies/managed/60-resource-policy.json`: política gerenciada do Brave Flatpak com `HardwareAccelerationModeEnabled=true`, `HighEfficiencyModeEnabled=false` e `BackgroundModeEnabled=false`.
 - `files/desktop/etc/brave/policies/managed/60-resource-policy.json`: symlink relativo para a política em `/usr/share` (caminho lido pelo wrapper Flatpak).
 - `files/desktop/usr/share/workstation/flatpak-overrides/com.brave.Browser`: concede `host-os:ro` ao Flatpak do Brave para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
 - `files/desktop/usr/share/workstation/flatpak-overrides/com.google.Chrome`: concede `host-os:ro` ao Flatpak do Chrome para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
