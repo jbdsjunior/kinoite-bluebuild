@@ -157,7 +157,7 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah`, `use_cache`, `max_layers: 256`, `zstd`) e assina com Cosign.
+- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah`, `use_cache`, `max_layers: 128`, `zstd`) e assina com Cosign.
 - `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate akmods `nvidia`).
 - `.github/workflows/cleanup.yml`: mantém as 15 versões de imagem mais recentes (`latest`/cache isentos), poda versões de cache de camadas com hash 64-hex além de 128 e limpa históricos de runs diariamente (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
