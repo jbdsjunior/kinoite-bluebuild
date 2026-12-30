@@ -86,6 +86,7 @@ AGENTS.md
 *.local.md
 .kinoite-bluebuild/docs/PROMPT.md
 .kinoite-bluebuild/archive/
+.kinoite-bluebuild/bin/
 .kinoite-bluebuild/tmp/
 
 # Local validation & diagnostic scripts (kept local-only)
