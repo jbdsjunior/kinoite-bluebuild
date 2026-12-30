@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
 
 modules:
-  - type: default-flatpaks
+  - type: default-flatpaks@v2
     configurations:
       - notify: false
         scope: system

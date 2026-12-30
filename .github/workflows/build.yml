@@ -174,4 +174,6 @@ jobs:
           # skipped unchanged dnf/akmods/initramfs/flatpak modules on rebuilds.
           use_cache: true
           # zstd decompresses faster than gzip during installs and updates.
-          build_opts: --compression-format zstd
+          # Pin Chunkah instead of the CLI default floating latest; CLI 0.9.44
+          # cannot parse full 64-char digests (SHA256_LEN=32), so use a tag.
+          build_opts: --compression-format zstd --chunkah-version v0.7.1

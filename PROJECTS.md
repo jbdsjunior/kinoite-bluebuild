@@ -41,6 +41,7 @@
 - As receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); installer in-image fixado em `v0.9.44` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave do `cli_version` e rotações do tag flutuante quebram.
 - O digest da base é resolvido pelo BlueBuild no build (`org.opencontainers.image.base.digest`); nunca adicione `@sha256:` ou tag em `base-image`.
 - A ordem das receitas mantém RPM/akmods estáveis primeiro, `initramfs` antes das configurações voláteis e overlays/systemd no fim; o cache de camadas do BlueBuild (`use_cache`) é enviado ao registry para builds incrementais.
+- Os módulos oficiais do repositório BlueBuild são fixados pela major tag (`@v1`; `default-flatpaks@v2`); apenas `copy` é embutido no CLI e não usa tag.
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` com a AMD como GPU primária de display e a NVIDIA para CUDA/offload.
 - `recipes/modules/common-overlays.yml`: copia com `type: copy` os overlays de domínio compartilhados (`rclone`, `virt`, `rocm`, `tailscale`, `shell`, `base`, `desktop`), do menos ao mais volátil.
@@ -92,7 +93,7 @@
 ## Serviços, Timers e Manutenção
 
 - Timers de atualização rodam com prioridade ociosa (`Nice=19`, `CPUSchedulingPolicy=idle`, `IOSchedulingClass=idle`), jitter e `nm-online`; units de usuário usam `ConditionUser=!@system`.
-- `overlays/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/60-idle.conf`: executa `bootc upgrade --quiet` em prioridade ociosa.
+- `overlays/base/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/60-idle.conf`: troca `bootc upgrade --apply` upstream (reboot imediato) por `bootc upgrade --quiet` ocioso; staged para aplicar no próximo boot/desligamento, sem reboot automático.
 - `overlays/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/60-schedule.conf`: agenda busca de updates do SO após 1m do boot e a cada 1h, com delay aleatório de 1m.
 - `overlays/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: recarrega o systemd (`daemon-reload`) se `/etc/fstab` estiver mais novo que `/run/systemd/generator`.
 - `overlays/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera `crypto-policies` quando `/etc` precisa de atualização (`ConditionNeedsUpdate=/etc`), ordenado antes de `systemd-confext.service`; `ca-trust` fica com o `atomic-update-ca-trust` upstream.
@@ -157,7 +158,7 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah`, `use_cache`, `max_layers: 128`, `zstd`) e assina com Cosign.
+- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah` fixado em `v0.7.1`, `use_cache`, `max_layers: 128`, `zstd`) e assina com Cosign.
 - `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate akmods `nvidia`).
 - `.github/workflows/cleanup.yml`: mantém as 15 versões de imagem mais recentes (`latest`/cache isentos), poda versões de cache de camadas com hash 64-hex além de 128 e limpa históricos de runs diariamente (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.

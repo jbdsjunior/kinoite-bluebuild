@@ -8,7 +8,7 @@ modules:
     src: overlays/nvidia
     dest: /
 
-  - type: systemd
+  - type: systemd@v1
     system:
       enabled:
         - nvidia-persistenced.service

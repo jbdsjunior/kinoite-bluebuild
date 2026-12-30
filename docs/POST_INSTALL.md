@@ -76,6 +76,8 @@ Os diretórios montados ficam em `/run/user/`, excluídos do indexador Baloo, e 
 
 ## 4. Rollback e recuperação
 
+O timer `bootc-fetch-apply-updates.timer` busca e **estagia** atualizações a cada hora sem reiniciar; o `bootc` aplica o deployment staged no próximo desligamento/boot. Para aplicar imediatamente, reinicie de forma planejada.
+
 ```bash
 sudo bootc rollback && systemctl reboot
 sudo bootc switch quay.io/fedora/fedora-kinoite:latest   # voltar ao upstream oficial

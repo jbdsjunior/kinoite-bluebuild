@@ -2,7 +2,7 @@
 
 modules:
   # Monospace & Terminal Icon Fonts (Nerd Fonts)
-  - type: fonts
+  - type: fonts@v1
     fonts:
       nerd-fonts:
         - FiraCode
@@ -10,7 +10,7 @@ modules:
         - NerdFontsSymbolsOnly
 
   # System UI Typography (RPM)
-  - type: dnf
+  - type: dnf@v1
     install:
       packages:
         - rsms-inter-vf-fonts

@@ -26,7 +26,7 @@ modules:
   - from-file: modules/nvidia-akmods.yml
 
   # Initramfs before volatile overlays; no config overlay affects dracut.
-  - type: initramfs
+  - type: initramfs@v1
     env:
       DRACUT_NO_XATTR: '1'
 
@@ -38,7 +38,7 @@ modules:
   - from-file: modules/nvidia-config.yml
   - from-file: modules/common-systemd.yml
 
-  - type: signing
+  - type: signing@v1
 
   # Build-time sudoers mode + bootc container lint
   - from-file: modules/common-build-finalize.yml

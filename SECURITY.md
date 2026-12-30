@@ -24,6 +24,7 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
 ## Supply Chain and Secret Governance
 
 - **Zero Credentials in Code:** Secrets, OAuth tokens, SSH keys, and VPN profiles (WireGuard `wg*.conf`/`wireguard/`, OpenVPN `*.ovpn`, NetworkManager `*.nmconnection`) are excluded via `.gitignore`; review diffs before committing (no secret-scanning automation is configured).
+- **Pinned Build Inputs:** the BlueBuild CLI is pinned to `v0.9.44` with SLSA verification, Chunkah to `v0.7.1` (CLI default floats on `latest`), and official modules to major tags (`@v1`; `default-flatpaks@v2`).
 - **Least-Privilege Workflow Tokens:** each workflow declares the minimum scope it needs and third-party actions are pinned to commit SHAs:
 
   | Workflow | `contents` | `packages` | `actions` |

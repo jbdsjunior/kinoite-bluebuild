@@ -8,7 +8,7 @@ modules:
     src: overlays/hardware-x570
     dest: /
 
-  - type: systemd
+  - type: systemd@v1
     system:
       enabled:
         - x570-acpitz-disable.service
