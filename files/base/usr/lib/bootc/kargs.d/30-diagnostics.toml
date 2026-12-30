@@ -1,0 +1,3 @@
+# EFI pstore (builtin, disabled by default in Fedora kernels): persist
+# oops/panic dmesg in UEFI variables for systemd-pstore to archive on next boot.
+kargs = ["efi_pstore.pstore_disable=0"]

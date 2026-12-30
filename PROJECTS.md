@@ -47,15 +47,17 @@
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
+- `recipes/modules/common-tools.yml`: instala `sysstat` (métricas históricas) e `rasdaemon` (eventos MCE/EDAC/RAS) para diagnóstico de travamentos.
 - `recipes/modules/nvidia-gpu.yml`: compila `nvidia-open` (`MULTILIB=0`), aplica `files/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e não mascara `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
-- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`bootupd-grub-menu`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
 - `recipes/modules/hardware-x570.yml`: aplica `files/hardware-x570/` e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
 
 ## Kernel Arguments e Isolamento NVIDIA
 
 - O módulo BlueBuild `akmods` gera `/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml` com blacklist `nouveau`, `nvidia-drm.modeset=1` e `initcall_blacklist=simpledrm_platform_driver_init`; o bootc aplica via `kargs.d`.
 - `files/base/usr/lib/bootc/kargs.d/10-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
+- `files/base/usr/lib/bootc/kargs.d/30-diagnostics.toml`: karg `efi_pstore.pstore_disable=0` habilita o backend EFI pstore (builtin desabilitado no Fedora) para arquivar oops/panic no próximo boot via `systemd-pstore`.
 - `files/hardware-x570/usr/lib/bootc/kargs.d/20-smbus.toml`: karg `acpi_enforce_resources=lax` libera o SMBus PIIX4 em conflito ACPI de placas Gigabyte/AORUS, necessário ao RGB off da RAM via ENE SMBus.
 - `files/nvidia/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
 - `files/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
@@ -72,7 +74,8 @@
 - `files/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
 - `files/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
 - `files/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
-- `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: vincula sysctls em `/run/sysctl.d/` para prevalecer sobre `TuneD` (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
+- `files/base/usr/lib/sysctl.d/90-diagnostics.conf`: converte hardlockup do NMI watchdog em panic (`kernel.hardlockup_panic=1`) para o EFI pstore capturar o dump antes do watchdog de hardware.
+- `files/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: vincula sysctls em `/run/sysctl.d/` (memória, rede e diagnóstico) para prevalecer sobre `TuneD` (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
 - `files/base/usr/lib/sysctl.d/90-network.conf`: aplica bloqueio de redirects ICMP.
 - `files/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), `DNSSEC=no` e `MulticastDNS=no` (`avahi-daemon`); `Override local DNS` no tailnet faz `tailscale0` sombrear o servidor global.
 - `files/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
@@ -91,6 +94,7 @@
 - `files/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera `crypto-policies` quando `/etc` precisa de atualização (`ConditionNeedsUpdate=/etc`), ordenado antes de `systemd-confext.service`; `ca-trust` fica com o `atomic-update-ca-trust` upstream.
 - `files/base/usr/lib/systemd/system/flatpak-nuke-fedora.service`: remove remotes Flatpak residuais `fedora`/`fedora-testing` (inclusive desabilitados, com `--force`) a cada boot, mantendo apenas Flathub e propagando falhas.
 - `files/base/usr/lib/systemd/system/systemd-remount-fs.service.d/60-composefs.conf`: aplica `ConditionPathIsReadWrite=/` para pular a remontagem em root composefs `ro` (Bugzilla 2348934).
+- `files/base/usr/lib/systemd/system.conf.d/70-watchdog.conf`: ativa `RuntimeWatchdogSec=60s` no watchdog SP5100 TCO (`/dev/watchdog0`) para reiniciar o host em travamento total.
 - `files/desktop/usr/lib/systemd/system/flatpak-system-update.service`: atualiza Flatpaks de sistema e remove runtimes órfãos apenas com rede online.
 - `files/desktop/usr/lib/systemd/system/flatpak-system-update.timer`: dispara atualização de Flatpaks de sistema após 10m do boot e a cada 6h (sem `Persistent=true`, para o atraso pós-boot valer também após períodos desligado).
 - `files/desktop/usr/lib/systemd/user/flatpak-user-update.service`: atualiza Flatpaks de usuário e limpa runtimes sem uso apenas com rede online (`ConditionUser=!@system`).
@@ -116,7 +120,9 @@
 - `files/desktop/usr/share/kwin/scripts/window-center/metadata.json`: registra o manifesto KWin/Script `window-center` para o Plasma 6.
 - `files/desktop/usr/share/kwin/scripts/window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `files/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `files/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland, rasterização/zero-copy, decode VA-API AMD e redução de telemetria; encode VA-API desabilitado por instabilidade no Flatpak/Mesa).
+- `files/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland, rasterização GPU AMD, scroll suave e redução de telemetria; sem zero-copy/VA-API experimental para evitar erros SharedImage no Flatpak/Mesa).
+- `files/desktop/usr/share/workstation/brave-policies/managed/60-resource-policy.json`: política gerenciada do Brave Flatpak com `HighEfficiencyModeEnabled=true` e `BackgroundModeEnabled=false`.
+- `files/desktop/etc/brave/policies/managed/60-resource-policy.json`: symlink relativo para a política em `/usr/share` (caminho lido pelo wrapper Flatpak).
 - `files/desktop/usr/share/workstation/flatpak-overrides/com.brave.Browser`: concede `host-os:ro` ao Flatpak do Brave para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
 - `files/desktop/usr/share/workstation/flatpak-overrides/com.google.Chrome`: concede `host-os:ro` ao Flatpak do Chrome para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
 - `files/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: cria diretórios e substitui `brave-flags.conf`/`chrome-flags.conf` e os overrides Flatpak por symlinks (`L+`) para a imagem.

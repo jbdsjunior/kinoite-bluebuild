@@ -90,3 +90,10 @@ Para impedir edição da linha do kernel por quem tem acesso físico (`init=/bin
 
 1. **GRUB:** `sudo grub2-setpassword` — o boot segue normal, mas editar parâmetros com `e` passa a exigir usuário `root` e a senha definida.
 2. **Root:** `sudo passwd root` — no modo `emergency`/`rescue`, o shell de manutenção passa a exigir essa senha.
+
+## 6. Diagnóstico de travamentos
+
+- Kernel/journal do boot anterior: `journalctl -b -1 -k --no-pager`.
+- Métricas históricas do sysstat: `sar -u -r -d -n DEV -f /var/log/sa/saDD` (substitua `DD` pelo dia).
+- Erros de hardware (MCE/EDAC/RAS): `ras-mc-ctl --errors`.
+- Dumps após panic: `ls -l /var/lib/systemd/pstore/` e `coredumpctl list`.

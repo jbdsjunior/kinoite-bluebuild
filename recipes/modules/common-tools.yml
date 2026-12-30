@@ -29,6 +29,11 @@ modules:
         - lm_sensors
         - topgrade
 
+        # Diagnostics: historical activity accounting (sysstat) and hardware
+        # error logging (rasdaemon: MCE/EDAC/RAS)
+        - rasdaemon
+        - sysstat
+
         # Networking, VPN & Cloud Sync
         - rclone
         - tailscale

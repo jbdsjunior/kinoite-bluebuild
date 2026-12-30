@@ -65,7 +65,7 @@ This image follows an immutable-first layout aligned with **bootc**, **BlueBuild
 
 - **`/usr/lib/` and `/usr/share/` (immutable vendor tree):** preferred target for all subsystems that support vendor defaults (systemd, udev, sysctl, `environment.d`, `tmpfiles.d`, `user-tmpfiles.d`, `bootc`, `bootupd`, Polkit, WirePlumber, KDE defaults, Konsole, KWin, Starship, Fastfetch, Topgrade). Updates replace these atomically without local drift.
 - **`/run/` (ephemeral runtime overrides):** used via `tmpfiles.d` (`L+`) when a subsystem needs volatile registration or precedence over `TuneD` (such as `/run/sysctl.d/` and `/run/cdi/`), keeping `/etc/` clean.
-- **`/etc/` (build-time exceptions only):** kept strictly for subsystems without a `/usr/` search path on Fedora (`sudoers.d`, `sensors.d`, `pki/akmods/certs`) and build-time relative symlinks required by upstream readers (`fonts/conf.d`, `profile.d`). This follows BlueBuild's `files` module guidance (never write to `/usr/etc/` at build time) while minimizing `bootc` 3-way merge surface.
+- **`/etc/` (build-time exceptions only):** kept strictly for subsystems without a `/usr/` search path on Fedora (`sudoers.d`, `sensors.d`, `pki/akmods/certs`) and build-time relative symlinks required by upstream readers (`fonts/conf.d`, `profile.d`, `brave/policies`). This follows BlueBuild's `files` module guidance (never write to `/usr/etc/` at build time) while minimizing `bootc` 3-way merge surface.
 - **No runtime `/etc/` mutations:** `tmpfiles.d` never writes content or permissions (`z`) into `/etc/` at boot.
 
 ---
@@ -86,13 +86,13 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 
 | Path | Purpose |
 | :--- | :--- |
-| [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) | Operational post-install guide (TPM 2.0, Rclone FUSE, recovery) |
+| [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) | Operational post-install guide (TPM 2.0, Rclone FUSE, diagnostics, recovery) |
 | [`SECURITY.md`](SECURITY.md) | Cosign signature verification policy, workflow permissions and vulnerability reporting |
 | [`cosign.pub`](cosign.pub) | Public Cosign verification key (the signing key lives in `SIGNING_SECRET`) |
 | [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-nvidia.yml`, `modules/*.yml`) |
 | [`files/base/`](files/base/) | Portable core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security, boot/kargs) and utilities (`luks-tpm-setup`, `bootupd-grub-menu`) |
 | [`files/hardware-x570/`](files/hardware-x570/) | Optional Gigabyte X570 workstation overrides (IT8792E sensor filter, SMBus karg, ACPI thermal workaround, ENE RAM RGB off) |
-| [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma vendor defaults, fonts, Konsole, browser flags, Flatpak timers) |
+| [`files/desktop/`](files/desktop/) | Desktop overlays (KDE Plasma vendor defaults, fonts, Konsole, browser flags/policies, Flatpak timers) |
 | [`files/shell/`](files/shell/) | Shell & CLI overlays (`/usr/share/workstation/profile.d/` with build-time symlinks in `/etc/profile.d/`, Starship, Fastfetch, Topgrade) |
 | [`files/rclone/`](files/rclone/) | Cloud storage overlays (Rclone user service and Google Drive / OneDrive profiles) |
 | [`files/virt/`](files/virt/) | Virtualization overlays (KVM/libvirt polkit rule and user VM Btrfs NoCOW) |

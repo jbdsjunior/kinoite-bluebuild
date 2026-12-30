@@ -28,6 +28,14 @@ modules:
         # pin the upstream preset dependency explicitly
         - tuned.service
 
+        # Diagnostics: historical metrics (sysstat) and RAS/MCE logging
+        - rasdaemon.service
+        - ras-mc-ctl.service
+        - sysstat.service
+        - sysstat-collect.timer
+        - sysstat-summary.timer
+        - sysstat-rotate.timer
+
       masked:
         # Prevent Fedora Flatpak remote from being re-added on boot
         - flatpak-add-fedora-repos.service
