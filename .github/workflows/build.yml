@@ -17,6 +17,7 @@ on:
       - "files/**"
       - "recipes/**"
       - "cosign.pub"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
     inputs:
       flavor:
@@ -210,23 +211,16 @@ jobs:
           maximize_build_space: true
           retry_push_count: 3
           # Pinned BlueBuild CLI release (Dependabot does not cover this input).
-          # v0.9.44+ required: it pushes the layer cache when chunkah is enabled.
           cli_version: v0.9.44
           # Verify the BlueBuild CLI/modules installer images via SLSA/cosign before building.
           verify_install: true
           use_unstable_cli: false
           skip_checkout: true
-          max_layers: 128
-          # Content-based OCI rechunking via CoreOS chunkah: keeps debloated files
-          # out of base layers and minimizes bootc upgrade download deltas.
-          chunkah: true
           # Layer cache in the registry (use_cache only works with push: true):
           # skipped unchanged dnf/akmods/initramfs/flatpak modules on rebuilds.
           use_cache: true
           # zstd decompresses faster than gzip during installs and updates.
-          # Pin Chunkah instead of the CLI default floating latest; CLI 0.9.44
-          # cannot parse full 64-char digests (SHA256_LEN=32), so use a tag.
-          build_opts: --compression-format zstd --chunkah-version v0.7.1
+          build_opts: --compression-format zstd
 
       - name: Remove MOK signing key
         if: always()
@@ -266,44 +260,3 @@ jobs:
           subject-name: ghcr.io/${{ steps.repo.outputs.owner }}/kinoite-${{ matrix.flavor }}
           subject-digest: ${{ steps.verify.outputs.digest }}
           push-to-registry: true
-
-      - name: Generate SBOM
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        env:
-          # Fedora packages live in the RPM database; skip full file/language scans.
-          SYFT_DEFAULT_CATALOGERS: rpm-db-cataloger
-          SYFT_SELECT_CATALOGERS: "-file"
-        with:
-          image: ghcr.io/${{ steps.repo.outputs.owner }}/kinoite-${{ matrix.flavor }}@${{ steps.verify.outputs.digest }}
-          registry-username: ${{ github.actor }}
-          registry-password: ${{ github.token }}
-          format: spdx-json
-          output-file: sbom-${{ matrix.flavor }}.spdx.json
-          syft-version: v1.58.0
-          upload-artifact: false
-          upload-release-assets: false
-
-      - name: Attest SBOM
-        env:
-          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
-          OWNER: ${{ steps.repo.outputs.owner }}
-          FLAVOR: ${{ matrix.flavor }}
-          DIGEST: ${{ steps.verify.outputs.digest }}
-        run: |
-          set -euo pipefail
-          image="ghcr.io/${OWNER}/kinoite-${FLAVOR}@${DIGEST}"
-          predicate="sbom-${FLAVOR}.spdx.json"
-          attempt=1
-          max_attempts=5
-          until cosign attest --yes --timeout 2m --key env://COSIGN_PRIVATE_KEY \
-            --predicate "$predicate" --type spdxjson "$image"; do
-            if (( attempt >= max_attempts )); then
-              echo "ERROR: cosign attest failed after ${attempt} attempts" >&2
-              exit 1
-            fi
-            delay=$(( attempt * 15 ))
-            echo "WARN: cosign attest failed (attempt ${attempt}/${max_attempts}); retrying in ${delay}s" >&2
-            sleep "$delay"
-            attempt=$(( attempt + 1 ))
-          done
-          cosign verify-attestation --key cosign.pub --type spdxjson "$image" >/dev/null

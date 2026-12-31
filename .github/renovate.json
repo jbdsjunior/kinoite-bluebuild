@@ -32,19 +32,6 @@
       "depNameTemplate": "blue-build/cli",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v?(?<version>.*)$"
-    },
-    {
-      "customType": "regex",
-      "description": "Chunkah version pin in build workflow",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/build\\.yml$/"
-      ],
-      "matchStrings": [
-        "--chunkah-version\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
-      ],
-      "depNameTemplate": "coreos/chunkah",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v?(?<version>.*)$"
     }
   ],
   "packageRules": [

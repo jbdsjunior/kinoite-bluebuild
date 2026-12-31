@@ -58,11 +58,3 @@ jobs:
               "Pinned upstream update: blue-build/cli" \
               "cli_version atual: \`v${cli_pinned}\`; última release: \`v${cli_latest}\`. Atualize cli_version/blue-build-tag e valide as imagens."
           fi
-
-          chunkah_pinned="$(sed -n 's/.*--chunkah-version v\([^ ]*\).*/\1/p' .github/workflows/build.yml | head -n 1)"
-          chunkah_latest="$(gh api repos/coreos/chunkah/releases/latest --jq .tag_name | sed 's/^v//')"
-          if [[ -n "$chunkah_pinned" && -n "$chunkah_latest" && "$chunkah_pinned" != "$chunkah_latest" ]]; then
-            report_outdated \
-              "Pinned upstream update: coreos/chunkah" \
-              "chunkah-version atual: \`v${chunkah_pinned}\`; última release: \`v${chunkah_latest}\`."
-          fi
