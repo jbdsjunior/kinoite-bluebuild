@@ -112,7 +112,8 @@ dispatched every 2 hours by `check-updates.yml` for each recipe whose upstream
 base digest differs from the last successful published image (with a
 duplicate-run guard; a failed build leaves the image stale and is retried on
 the next check; `nvidia` waits until the akmods kernel matches the base
-kernel). BlueBuild layer cache and chunkah keep config-only changes small:
+kernel and rebuilds when the akmods fingerprint changes for the same kernel).
+BlueBuild layer cache and chunkah keep config-only changes small:
 overlay edits rebuild only trailing `COPY` layers instead of RPM/akmods/
 initramfs layers. Official BlueBuild modules are major-pinned (`@v1`;
 `default-flatpaks@v2`) and Chunkah is pinned to `v0.7.1`. Every recipe ends

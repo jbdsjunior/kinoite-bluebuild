@@ -138,6 +138,41 @@ jobs:
         id: repo
         run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
 
+      - name: Install verification tools
+        run: |
+          set -euo pipefail
+          missing=()
+          for tool in skopeo yq jq; do
+            command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+          done
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+
+      - name: Resolve NVIDIA akmods fingerprint
+        if: matrix.flavor == 'nvidia'
+        run: |
+          set -euo pipefail
+          base_image="$(yq -r '.["base-image"]' recipes/recipe-nvidia.yml)"
+          image_version="$(yq -r '.["image-version"]' recipes/recipe-nvidia.yml)"
+          base_kernel="$(skopeo inspect --override-os linux --override-arch amd64 \
+            "docker://${base_image}:${image_version}" | jq -r '.Labels["ostree.linux"] // ""')"
+          if [[ "$base_kernel" =~ \.fc([0-9]+) ]]; then
+            major="${BASH_REMATCH[1]}"
+          else
+            echo "ERROR: cannot derive Fedora major from base kernel label: ${base_kernel}" >&2
+            exit 1
+          fi
+          akmods_ref="ghcr.io/ublue-os/akmods-nvidia-open:main-${major}"
+          fingerprint="$(skopeo inspect --override-os linux --override-arch amd64 \
+            "docker://${akmods_ref}" | jq -r '.Labels["io.github.ublue-os.akmods.fingerprint"] // ""')"
+          if [[ -z "$fingerprint" ]]; then
+            echo "ERROR: akmods fingerprint missing from ${akmods_ref}" >&2
+            exit 1
+          fi
+          echo "AKMODS_FINGERPRINT=${fingerprint}" >> "$GITHUB_ENV"
+
       - name: Verify signing secret
         env:
           SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
@@ -194,3 +229,31 @@ jobs:
       - name: Remove MOK signing key
         if: always()
         run: rm -rf .kinoite-bluebuild/secrets
+
+      - name: Verify published image
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ steps.repo.outputs.owner }}
+          FLAVOR: ${{ matrix.flavor }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${OWNER}/kinoite-${FLAVOR}:latest"
+          cosign verify --key cosign.pub "$image" >/dev/null
+          meta="$(skopeo inspect --creds "${GITHUB_ACTOR}:${GH_TOKEN}" \
+            --override-os linux --override-arch amd64 "docker://${image}")"
+          digest="$(jq -r '.Digest // ""' <<<"$meta")"
+          base_name="$(jq -r '.Labels["org.opencontainers.image.base.name"] // ""' <<<"$meta")"
+          base_digest="$(jq -r '.Labels["org.opencontainers.image.base.digest"] // ""' <<<"$meta")"
+          if [[ -z "$digest" || "$base_name" != "quay.io/fedora/fedora-kinoite:latest" || "$base_digest" != sha256:* ]]; then
+            echo "ERROR: unexpected published image metadata" >&2
+            exit 1
+          fi
+          if [[ "$FLAVOR" == "nvidia" ]]; then
+            fp="$(jq -r '.Labels["io.github.jbdsjunior.akmods.fingerprint"] // ""' <<<"$meta")"
+            if [[ -z "$AKMODS_FINGERPRINT" || "$fp" != "$AKMODS_FINGERPRINT" ]]; then
+              echo "ERROR: published akmods fingerprint (${fp}) != resolved (${AKMODS_FINGERPRINT:-missing})" >&2
+              exit 1
+            fi
+          fi
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"

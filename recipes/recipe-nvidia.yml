@@ -14,6 +14,11 @@ blue-build-tag: v0.9.44
 platforms:
   - linux/amd64
 
+# Resolved in .github/workflows/build.yml from the akmods image labels so
+# check-updates can rebuild when the NVIDIA akmods changes for the same kernel.
+labels:
+  io.github.jbdsjunior.akmods.fingerprint: "${AKMODS_FINGERPRINT}"
+
 modules:
   # Stable RPM layers first: cached across overlay/recipe-only changes.
   - from-file: modules/common-debloat.yml
