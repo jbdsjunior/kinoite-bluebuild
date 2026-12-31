@@ -49,7 +49,7 @@
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` com a AMD como GPU primária de display e a NVIDIA para CUDA/offload. Registra o label `io.github.jbdsjunior.akmods.fingerprint` para o check-updates detectar atualização do akmods NVIDIA.
 - `recipes/modules/common-overlays.yml`: copia com `type: copy` os overlays de domínio compartilhados (`rclone`, `virt`, `rocm`, `tailscale`, `shell`, `base`, `desktop`), do menos ao mais volátil.
-- `recipes/modules/common-build-finalize.yml`: aplica `chmod 0440` no sudoers drop-in, remove ACLs herdadas do runner, restaura modos RPM em `/usr`/`/etc` (falha com ACL ou world-writable residual) e roda `bootc container lint` no fim.
+- `recipes/modules/common-build-finalize.yml`: aplica `chmod 0440` no sudoers drop-in, executa e remove o helper de permissões e roda `bootc container lint` no fim.
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
@@ -117,6 +117,7 @@
 - `overlays/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf` e `overlays/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
 - `overlays/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `overlays/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf`: `ConditionUser=!@system`.
 - `overlays/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplica `ConditionUser=!@system` ao timer de auto-update do Podman.
+- `overlays/base/usr/libexec/normalize-image-permissions`: helper de build que remove ACLs herdadas do runner e restaura modos RPM em `/usr`/`/etc` (falha com ACL ou world-writable residual); executado e removido por `common-build-finalize.yml`.
 - `overlays/base/usr/bin/luks-tpm-setup`: vincula partição LUKS2 ao fTPM 2.0 (PCRs 7+14) com suporte a PIN, chave de recuperação e atualização segura de `/etc/crypttab`.
 - `overlays/base/usr/bin/bootupd-grub-menu`: instala/atualiza `/boot/grub2/custom.cfg` de forma idempotente, remontando `/boot` rw apenas no namespace privado da unidade.
 - `overlays/base/usr/share/workstation/grub-custom.cfg`: drop-in lido pelo `41_custom.cfg` do bootupd que oculta o menu do GRUB com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), respeitando `menu_auto_hide=0` e `menu_show_once_timeout`.
