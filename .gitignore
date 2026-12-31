@@ -1,7 +1,5 @@
 # Secrets, credentials, and signing material
 cosign.key
-# Local Cosign artifacts (signatures/bundles generated on this machine;
-# regenerable — the tracked public key above/below is cosign.pub)
 *.sig
 *.bundle
 *.pem
@@ -14,7 +12,6 @@ cosign.key
 *.crt
 *.cer
 *.der
-# Tracked public MOK certificate; any future public .der needs an explicit negation here.
 !overlays/nvidia/etc/pki/akmods/certs/akmods-ublue.der
 !overlays/hardware-x570/usr/share/it87/mok.der
 *.p7b
@@ -33,7 +30,7 @@ wireguard/
 credentials*
 auth.json
 
-# Local environment and override files
+# Local environment and overrides
 .env
 .envrc
 .env.*
@@ -43,21 +40,18 @@ auth.json
 *.env
 !overlays/rclone/usr/share/rclone/env/*.env
 
-# BlueBuild temporary files
+# BlueBuild temporary files and image outputs
 /.bluebuild-scripts_*
 /Containerfile
-# Local BlueBuild archive outputs (bluebuild build --archive)
 /*.tar
 /*.tar.gz
 /*.tgz
 *.ociarchive
-# Local VM/image test outputs (regenerable; add an explicit negation if a
-# public test image ever needs tracking, like the akmods .der above)
 *.qcow2
 *.img
 *.raw
 
-# Local development/runtime artifacts
+# Runtime and development artifacts
 *.log
 *.logs
 *.tmp
@@ -67,8 +61,6 @@ auth.json
 *~
 *.swp
 *.swo
-
-# Python bytecode and tooling caches from local validation
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -81,15 +73,13 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Agent local overrides, skills, rules, and runtime caches (kept local-only)
+# Local agent support, validation scripts, caches, and secrets
 .agents/
 AGENTS.md
 *.local.md
+scripts/
 .kinoite-bluebuild/docs/PROMPT.md
 .kinoite-bluebuild/archive/
 .kinoite-bluebuild/bin/
 .kinoite-bluebuild/tmp/
 .kinoite-bluebuild/secrets/
-
-# Local validation & diagnostic scripts (kept local-only)
-scripts/

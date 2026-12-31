@@ -36,9 +36,7 @@
 - `SECURITY.md` documenta a política de verificação Cosign, permissões mínimas do CI/CD e riscos residuais aceitos em inglês.
 - `docs/POST_INSTALL.md` documenta o guia pós-instalação de TPM 2.0, Rclone e recuperação em português do Brasil.
 - `LICENSE` declara a licença Apache 2.0 do projeto.
-- `.gitignore` exclui artefatos locais e temporários mantendo regras, documentação e chaves públicas rastreados.
-- `.aiignore` exclui segredos, caches, artefatos locais e suporte de agente dos indexadores; `.ignore` é symlink para `.aiignore`.
-- `.containerignore` limita o contexto de build aos insumos da imagem (`overlays/`, `files/`, `cosign.pub`, futuros `modules/`/`containerfiles/`) e exclui `.git`, suporte local, docs e segredos; `.dockerignore` é symlink para `.containerignore`.
+- `.gitignore` exclui segredos, artefatos locais e temporários mantendo regras, documentação e chaves públicas rastreados.
 
 ## Receitas BlueBuild
 
@@ -171,7 +169,7 @@
 
 - `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah` fixado em `v0.7.1`, `use_cache`, `max_layers: 128`, `zstd`), assina com Cosign e verifica os labels da imagem publicada (incluindo fingerprint do akmods na NVIDIA).
 - `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
-- `.github/workflows/build.yml`: prepara o secret `IT87_MOK_KEY` em `.kinoite-bluebuild/secrets/it87-mok.key` antes do build e remove após o job (assinatura estável do driver it87).
+- `.github/workflows/build.yml`: expõe `IT87_MOK_KEY` via env ao build (sem arquivo no workspace) para assinar o driver it87.
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate de kernel).
 - `.github/workflows/cleanup.yml`: mantém as 15 versões de imagem mais recentes (`latest`/cache isentos), poda cache de camadas 64-hex além de 128 com retry/backoff e resumo no step summary, e limpa runs diariamente (`17 4 * * *`, 7 dias/mínimo 5).
 - `.github/dependabot.yml`: verifica semanalmente (segunda, 05:23 UTC) GitHub Actions com cooldown 7/30/7/3 dias, grupos separados para security-updates, minor/patch e major.

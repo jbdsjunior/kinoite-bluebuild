@@ -1,27 +1,9 @@
 name: check-updates
 
-# Scheduled freshness check (every 2 hours, off-peak minute :23), stateless by design:
-#
-#   upstream digest = digest of the tag the recipe declares (`base-image` +
-#                     `image-version`), resolved by skopeo for linux/amd64
-#   current digest  = `org.opencontainers.image.base.digest` label of the image
-#                     already published to GHCR (written by the build)
-#
-# The recipes deliberately stay tag-based (`base-image` is a bare repository
-# name, no tag/digest): BlueBuild resolves the tag to a digest once per build
-# and pins it in the generated Containerfile, so both sides of this comparison
-# are the same tag-level digest. Pinning `@sha256:` in a recipe would make
-# `bluebuild generate`/`build` fail (invalid reference) and would freeze this
-# gate at "up to date" forever.
-#
-# Each recipe is discovered dynamically. A build is dispatched only when the
-# published image (the last successful build) is missing or its recorded base
-# digest differs from the upstream digest; registry errors abort the check
-# without triggering false rebuilds. A failed build never updates :latest, so
-# its flavor stays stale and is retried by the next check (only an active build
-# for the same flavor blocks dispatch).
-# NOTE: build.yml titles are `build (flavor)` for manual dispatches and
-# `build (push)` for push-triggered builds; keep the matcher below in sync.
+# Every 2 hours, compare each recipe's base tag digest with the published
+# image base digest (and NVIDIA akmods fingerprint/kernel gate) and dispatch
+# build.yml when stale. Recipes stay tag-based so BlueBuild resolves the digest.
+# build.yml titles are build (flavor) and build (push); keep the matcher in sync.
 
 on:
   schedule:

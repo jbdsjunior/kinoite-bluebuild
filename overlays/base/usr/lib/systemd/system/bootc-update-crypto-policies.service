@@ -1,4 +1,4 @@
-# Regenerate backend files preserved by the /etc three-way merge after image upgrades.
+# Regenerate backend files preserved by the /etc three-way merge.
 [Unit]
 Description=Regenerate crypto-policies backend configuration
 ConditionPathIsMountPoint=/sysroot
@@ -9,7 +9,6 @@ Requires=local-fs.target
 After=local-fs.target
 Before=systemd-update-done.service
 Before=systemd-resolved.service
-# systemd-confext may merge overlays on top of /etc, making it read-only.
 Before=systemd-confext.service
 Before=sysinit.target
 
@@ -17,8 +16,7 @@ Before=sysinit.target
 Type=oneshot
 RemainAfterExit=yes
 ProtectHome=yes
-# No PrivateTmp=yes: it implies After=systemd-tmpfiles-setup.service, which
-# cycles with Before=systemd-confext.service (confext orders before tmpfiles).
+# PrivateTmp=yes cycles with systemd-confext ordering (before tmpfiles).
 NoNewPrivileges=yes
 ExecStart=/bin/bash -ec 'policy=$(/usr/bin/update-crypto-policies --show); exec /usr/bin/update-crypto-policies --set "$$policy"'
 

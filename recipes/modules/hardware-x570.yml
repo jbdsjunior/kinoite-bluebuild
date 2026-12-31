@@ -12,8 +12,8 @@ modules:
   # public cert is tracked at overlays/hardware-x570/usr/share/it87/mok.der).
   - type: script@v1
     secrets:
-      - type: file
-        source: ./.kinoite-bluebuild/secrets/it87-mok.key
+      - type: env
+        name: IT87_MOK_KEY
         mount:
           type: file
           destination: /tmp/it87-mok.key
