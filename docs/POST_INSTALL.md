@@ -113,3 +113,7 @@ Para impedir edição da linha do kernel por quem tem acesso físico (`init=/bin
 - Histórico de sensores: `journalctl -u hwmon-snapshot.service`; alertas SMART/térmicos: `journalctl -u smartd.service`.
 - Scrub Btrfs mensal: `systemctl list-timers btrfs-scrub-home.timer` e `journalctl -u btrfs-scrub-home.service`.
 - Dumps após panic: `ls -l /var/lib/systemd/pstore/` e `coredumpctl list`.
+
+## 7. Backup e assinatura Git (recomendados)
+
+A imagem é imutável e não define destino de backup. Configure backup externo do `/var/home` (ex.: `restic` ou `btrfs send/receive` para outro disco/máquina) e teste uma restauração. Para histórico verificável, assine commits/tags Git com chave SSH (`git config --global gpg.format ssh`, `commit.gpgsign true`, `tag.gpgsign true`).

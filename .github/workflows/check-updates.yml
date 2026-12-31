@@ -78,6 +78,7 @@ jobs:
           declare -A UPSTREAM_CACHE=()
           declare -A BASE_KERNEL_CACHE=()
           declare -A AKMODS_KERNEL_CACHE=()
+          declare -A AKMODS_FP_CACHE=()
           STALE_FLAVORS=()
           ERR_FILE="$(mktemp)"
           trap 'rm -f "$ERR_FILE"' EXIT
@@ -141,12 +142,15 @@ jobs:
             CURRENT_NAME=""
             CURRENT_DIGEST=""
             CURRENT_CREATED=""
+            CURRENT_AKMODS_FP=""
+            STALE_REASON="base changed"
             MISSING_PUBLISHED=0
 
             if IMAGE_META="$(inspect_image --creds "${GHCR_ACTOR}:${GHCR_TOKEN}" "docker://${PUBLISHED}" 2>"$ERR_FILE")"; then
-              IFS='|' read -r CURRENT_NAME CURRENT_DIGEST CURRENT_CREATED < <(
-                jq -r '[.Labels["org.opencontainers.image.base.name"] // "", .Labels["org.opencontainers.image.base.digest"] // "", .Created // ""] | join("|")' <<<"$IMAGE_META"
-              )
+              CURRENT_NAME="$(jq -r '.Labels["org.opencontainers.image.base.name"] // ""' <<<"$IMAGE_META")"
+              CURRENT_DIGEST="$(jq -r '.Labels["org.opencontainers.image.base.digest"] // ""' <<<"$IMAGE_META")"
+              CURRENT_CREATED="$(jq -r '.Created // ""' <<<"$IMAGE_META")"
+              CURRENT_AKMODS_FP="$(jq -r '.Labels["io.github.jbdsjunior.akmods.fingerprint"] // ""' <<<"$IMAGE_META")"
             else
               ERR_MSG="$(cat "$ERR_FILE")"
               if grep -qiE 'manifest unknown|name unknown|not found' <<<"$ERR_MSG"; then
@@ -162,61 +166,75 @@ jobs:
             echo "Published   : ${PUBLISHED}"
             echo "Image base  : ${CURRENT_NAME:-<none>}@${CURRENT_DIGEST:-<none>}"
             echo "Published created: ${CURRENT_CREATED:-<none>}"
+            echo "Published akmods fp: ${CURRENT_AKMODS_FP:-<none>}"
 
+            STATUS=""
             if [[ "$MISSING_PUBLISHED" -eq 0 && "$CURRENT_NAME" == "$BASE_REF" && "$CURRENT_DIGEST" == "$UPSTREAM_DIGEST" ]]; then
               STATUS="up to date"
+              DISPATCH_READY=0
             else
-              DISPATCH_READY=1
               # A published image without the base-digest label falls through
               # and dispatches: rebuilding rewrites the label. Waiting here
               # would deadlock, since only a rebuild sets it.
-              if [[ "$flavor" == "nvidia" ]]; then
-                if [[ -z "$BASE_KERNEL" ]]; then
-                  waiting "waiting (base kernel label missing)"
-                else
-                  # image-version floats on 'latest': derive the Fedora major
-                  # from the base kernel label (…fc45…) for the akmods tag
-                  AKMODS_VERSION="${IMAGE_VERSION}"
-                  if [[ ! "${AKMODS_VERSION}" =~ ^[0-9]+$ ]]; then
-                    if [[ "${BASE_KERNEL}" =~ \.fc([0-9]+) ]]; then
-                      AKMODS_VERSION="${BASH_REMATCH[1]}"
-                    else
-                      AKMODS_VERSION=""
-                    fi
-                  fi
-                  if [[ -z "${AKMODS_VERSION}" ]]; then
-                    waiting "waiting (akmods version unknown)"
-                  else
-                    AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${AKMODS_VERSION}"
-                    if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
-                      if AKMODS_META="$(inspect_image "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
-                        AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
-                        echo "INFO: ${AKMODS_REF} digest=$(jq -r '.Digest // "?"' <<<"$AKMODS_META") kernel=${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
-                      else
-                        echo "WARNING: failed to inspect ${AKMODS_REF}: $(cat "$ERR_FILE")" >&2
-                        AKMODS_KERNEL_CACHE[$AKMODS_REF]="__INSPECT_ERROR__"
-                      fi
-                    fi
-                    AKMODS_KERNEL="${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
-                    if [[ "$AKMODS_KERNEL" == "__INSPECT_ERROR__" ]]; then
-                      waiting "waiting (akmods inspect failed)"
-                    elif [[ -z "$AKMODS_KERNEL" ]]; then
-                      waiting "waiting (akmods kernel label missing)"
-                    elif [[ "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
-                      waiting "waiting (kernel ${BASE_KERNEL} != akmods ${AKMODS_KERNEL})"
-                    fi
-                  fi
-                fi
-              fi
+              DISPATCH_READY=1
+            fi
 
-              if [[ "$DISPATCH_READY" -eq 1 ]]; then
-                if [[ "$MISSING_PUBLISHED" -eq 1 ]]; then
-                  STATUS="stale (missing)"
-                else
-                  STATUS="stale (base changed)"
+            if [[ "$flavor" == "nvidia" ]]; then
+              if [[ -z "$BASE_KERNEL" ]]; then
+                waiting "waiting (base kernel label missing)"
+              else
+                # image-version floats on 'latest': derive the Fedora major
+                # from the base kernel label (…fc45…) for the akmods tag
+                AKMODS_VERSION="${IMAGE_VERSION}"
+                if [[ ! "${AKMODS_VERSION}" =~ ^[0-9]+$ ]]; then
+                  if [[ "${BASE_KERNEL}" =~ \.fc([0-9]+) ]]; then
+                    AKMODS_VERSION="${BASH_REMATCH[1]}"
+                  else
+                    AKMODS_VERSION=""
+                  fi
                 fi
-                STALE_FLAVORS+=("$flavor")
+                if [[ -z "${AKMODS_VERSION}" ]]; then
+                  waiting "waiting (akmods version unknown)"
+                else
+                  AKMODS_REF="ghcr.io/ublue-os/akmods-nvidia-open:main-${AKMODS_VERSION}"
+                  if [[ -z "${AKMODS_KERNEL_CACHE[$AKMODS_REF]+_}" ]]; then
+                    if AKMODS_META="$(inspect_image "docker://${AKMODS_REF}" 2>"$ERR_FILE")"; then
+                      AKMODS_KERNEL_CACHE[$AKMODS_REF]="$(jq -r '.Labels["ostree.linux"] // ""' <<<"$AKMODS_META")"
+                      AKMODS_FP_CACHE[$AKMODS_REF]="$(jq -r '.Labels["io.github.ublue-os.akmods.fingerprint"] // ""' <<<"$AKMODS_META")"
+                      echo "INFO: ${AKMODS_REF} digest=$(jq -r '.Digest // "?"' <<<"$AKMODS_META") kernel=${AKMODS_KERNEL_CACHE[$AKMODS_REF]} fp=${AKMODS_FP_CACHE[$AKMODS_REF]:-<none>}"
+                    else
+                      echo "WARNING: failed to inspect ${AKMODS_REF}: $(cat "$ERR_FILE")" >&2
+                      AKMODS_KERNEL_CACHE[$AKMODS_REF]="__INSPECT_ERROR__"
+                    fi
+                  fi
+                  AKMODS_KERNEL="${AKMODS_KERNEL_CACHE[$AKMODS_REF]}"
+                  if [[ "$AKMODS_KERNEL" == "__INSPECT_ERROR__" ]]; then
+                    waiting "waiting (akmods inspect failed)"
+                  elif [[ -z "$AKMODS_KERNEL" ]]; then
+                    waiting "waiting (akmods kernel label missing)"
+                  elif [[ "$BASE_KERNEL" != "$AKMODS_KERNEL" ]]; then
+                    waiting "waiting (kernel ${BASE_KERNEL} != akmods ${AKMODS_KERNEL})"
+                  elif [[ -z "${AKMODS_FP_CACHE[$AKMODS_REF]:-}" ]]; then
+                    waiting "waiting (akmods fingerprint missing)"
+                  elif [[ "$CURRENT_AKMODS_FP" != "${AKMODS_FP_CACHE[$AKMODS_REF]}" ]]; then
+                    if [[ "$STATUS" == "up to date" ]]; then
+                      STALE_REASON="akmods updated"
+                    fi
+                    DISPATCH_READY=1
+                  fi
+                fi
               fi
+            fi
+
+            if [[ "$DISPATCH_READY" -eq 1 ]]; then
+              if [[ "$MISSING_PUBLISHED" -eq 1 ]]; then
+                STATUS="stale (missing)"
+              elif [[ "$CURRENT_NAME" != "$BASE_REF" || "$CURRENT_DIGEST" != "$UPSTREAM_DIGEST" ]]; then
+                STATUS="stale (base changed)"
+              else
+                STATUS="stale (${STALE_REASON})"
+              fi
+              STALE_FLAVORS+=("$flavor")
             fi
 
             echo "Status      : ${STATUS}"

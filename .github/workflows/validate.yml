@@ -1,0 +1,174 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install validation tools
+        run: |
+          set -euo pipefail
+          missing=()
+          for tool in curl tar xz jq shellcheck openssl python3; do
+            command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+          done
+          if ! python3 -c 'import yaml' 2>/dev/null; then
+            missing+=(python3-yaml)
+          fi
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+          tools="${RUNNER_TEMP}/tools"
+          install -d -m 0755 "$tools"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/actionlint.tgz" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  ${RUNNER_TEMP}/actionlint.tgz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/actionlint.tgz" -C "$tools" actionlint
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/zizmor.tgz" \
+            https://github.com/zizmorcore/zizmor/releases/download/v1.34.0/zizmor-x86_64-unknown-linux-gnu.tar.gz
+          echo "00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50  ${RUNNER_TEMP}/zizmor.tgz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/zizmor.tgz" -C "$tools" zizmor
+          echo "$tools" >> "${GITHUB_PATH}"
+
+      - name: Install pinned BlueBuild CLI
+        run: |
+          set -euo pipefail
+          sudo docker create --name bb-cli ghcr.io/blue-build/cli:v0.9.44-installer
+          sudo docker cp bb-cli:/out/bluebuild /usr/local/bin/bluebuild
+          sudo docker rm bb-cli
+          sudo chmod 0755 /usr/local/bin/bluebuild
+          bluebuild --version
+
+      - name: Workflow and shell lint
+        run: |
+          set -euo pipefail
+          actionlint
+          zizmor .github/workflows
+          mapfile -t shell_files < <(
+            git ls-files 'overlays/**' | while IFS= read -r file; do
+              [[ -f "$file" ]] || continue
+              first="$(head -n 1 "$file" 2>/dev/null || true)"
+              [[ "$first" =~ ^#!.*(bash|sh)$ ]] && printf '%s\n' "$file"
+            done
+          )
+          for file in "${shell_files[@]}"; do
+            bash -n "$file"
+          done
+          shellcheck --severity=warning "${shell_files[@]}"
+
+      - name: Static config and policy checks
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, re, subprocess, sys, tomllib
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          import yaml
+
+          files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          errors = []
+
+          for name in files:
+              path = Path(name)
+              if not path.is_file():
+                  continue
+              try:
+                  if name.endswith((".yml", ".yaml")):
+                      yaml.safe_load(path.read_text(encoding="utf-8"))
+                  elif name.endswith(".json"):
+                      json.loads(path.read_text(encoding="utf-8"))
+                  elif name.endswith(".jsonc"):
+                      raw = path.read_text(encoding="utf-8")
+                      try:
+                          json.loads(raw)
+                      except json.JSONDecodeError:
+                          cleaned = "\n".join(line for line in raw.splitlines() if not line.strip().startswith("//"))
+                          json.loads(cleaned)
+                  elif name.endswith(".toml"):
+                      tomllib.loads(path.read_text(encoding="utf-8"))
+                  elif name.endswith(".xml"):
+                      ET.parse(name)
+              except Exception as exc:
+                  errors.append(f"PARSE {name}: {exc}")
+
+          md_allowed = {"README.md", "PROJECTS.md", "SECURITY.md", "docs/POST_INSTALL.md"}
+          for name in files:
+              if name.endswith(".md") and name not in md_allowed:
+                  errors.append(f"Unauthorized markdown file: {name}")
+
+          pm = Path("PROJECTS.md").read_text(encoding="utf-8")
+          for name in files:
+              if not re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(name) + r"(?![A-Za-z0-9_./-])", pm):
+                  errors.append(f"Missing from PROJECTS.md: {name}")
+          for idx, line in enumerate(pm.splitlines(), 1):
+              if line.startswith("- ") and len(line) > 280:
+                  errors.append(f"PROJECTS.md line {idx} exceeds 280 chars ({len(line)})")
+
+          build = Path(".github/workflows/build.yml").read_text(encoding="utf-8")
+          cli = re.search(r"^\s*cli_version:\s*v?(\S+)", build, re.M)
+          if not cli:
+              errors.append("cli_version missing in build.yml")
+          else:
+              for recipe in sorted(Path("recipes").glob("recipe-*.yml")):
+                  data = yaml.safe_load(recipe.read_text(encoding="utf-8"))
+                  tag = str(data.get("blue-build-tag", ""))
+                  if tag != cli.group(1):
+                      errors.append(f"{recipe}: blue-build-tag {tag!r} != cli_version {cli.group(1)!r}")
+
+          for name in files:
+              if name.startswith("overlays/") and "/usr/bin/" in name:
+                  if not (Path(name).stat().st_mode & 0o111):
+                      errors.append(f"Missing executable bit: {name}")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"[OK] Config checks passed for {len(files)} tracked files")
+          PY
+          openssl x509 -inform DER -in overlays/hardware-x570/usr/share/it87/mok.der \
+            -noout -subject -fingerprint -sha256 -checkend 15552000
+
+      - name: Validate BlueBuild recipes
+        run: |
+          set -euo pipefail
+          bluebuild validate recipes/recipe-amd.yml
+          bluebuild validate recipes/recipe-nvidia.yml
+
+      - name: Verify systemd units
+        run: |
+          set -euo pipefail
+          if ! command -v systemd-analyze >/dev/null 2>&1; then
+            echo "systemd-analyze unavailable; skipping unit verification"
+            exit 0
+          fi
+          while IFS= read -r unit; do
+            out="$(systemd-analyze verify "$unit" 2>&1)" || true
+            filtered="$(printf '%s\n' "$out" | grep -vE "Command .* is not executable|\(man\)|Can't show |Failed to prepare filename|Unit .* not found|Failed to load" || true)"
+            if [[ -n "$(printf '%s' "$filtered" | tr -d '[:space:]')" ]]; then
+              echo "ERROR: systemd-analyze verify failed: $unit"
+              printf '%s\n' "$filtered"
+              exit 1
+            fi
+          done < <(git ls-files | grep -E '^overlays/.*\.(service|timer|socket)$' || true)

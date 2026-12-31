@@ -47,7 +47,7 @@
 - A ordem das receitas mantém RPM/akmods estáveis primeiro, `initramfs` antes das configurações voláteis e overlays/systemd no fim; o cache de camadas do BlueBuild (`use_cache`) é enviado ao registry para builds incrementais.
 - Os módulos oficiais do repositório BlueBuild são fixados pela major tag (`@v1`; `default-flatpaks@v2`); apenas `copy` é embutido no CLI e não usa tag.
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
-- `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` com a AMD como GPU primária de display e a NVIDIA para CUDA/offload.
+- `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` com a AMD como GPU primária de display e a NVIDIA para CUDA/offload. Registra o label `io.github.jbdsjunior.akmods.fingerprint` para o check-updates detectar atualização do akmods NVIDIA.
 - `recipes/modules/common-overlays.yml`: copia com `type: copy` os overlays de domínio compartilhados (`rclone`, `virt`, `rocm`, `tailscale`, `shell`, `base`, `desktop`), do menos ao mais volátil.
 - `recipes/modules/common-build-finalize.yml`: aplica em build-time `chmod 0440` em `/etc/sudoers.d/60-bootc-nopasswd` (sem mutação de metadata em runtime) e executa `bootc container lint` como estágio final do build.
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
@@ -169,12 +169,21 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah` fixado em `v0.7.1`, `use_cache`, `max_layers: 128`, `zstd`) e assina com Cosign.
+- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah` v0.7.1, `use_cache`, `max_layers: 128`, `zstd`), assina com Cosign, verifica a imagem publicada, atesta proveniência e SBOM.
 - `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
 - `.github/workflows/build.yml`: prepara o secret `IT87_MOK_KEY` em `.kinoite-bluebuild/secrets/it87-mok.key` antes do build e remove após o job (assinatura estável do driver it87).
-- `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate akmods `nvidia`).
+- `.github/workflows/check-updates.yml`: descobre receitas a cada 2h (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar; guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate de kernel.
 - `.github/workflows/cleanup.yml`: mantém as 15 versões de imagem mais recentes (`latest`/cache isentos), poda versões de cache de camadas com hash 64-hex além de 128 e limpa históricos de runs diariamente (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
+- `.github/workflows/validate.yml`: CI de validação em PR/push com `actionlint`, `zizmor`, `shellcheck`, parsing de configs, pinos CLI, cobertura de `PROJECTS.md`, validade da MOK, `bluebuild validate` e `systemd-analyze`.
+- `.github/workflows/check-pins.yml`: checagem semanal dos pinos upstream (`frankcrawford/it87`, BlueBuild CLI, Chunkah) com issue única quando defasados.
+- `.github/workflows/notify-failures.yml`: `workflow_run` abre/comenta issue única em falha de build, check-updates, validate, security-scan ou check-pins na `main`.
+- `.github/workflows/scorecard.yml`: OpenSSF Scorecard semanal com SARIF no code scanning.
+- `.github/workflows/security-scan.yml`: varredura Trivy semanal (v0.77.0 fixado por SHA-256) de `kinoite-amd`/`kinoite-nvidia` HIGH/CRITICAL, resumo e issue.
+- `.github/renovate.json`: Renovate regex para `cli_version`, `blue-build-tag` e `chunkah-version`.
+- `overlays/base/usr/bin/status-alert`: registra alerta crítico no journal e via `wall` quando uma unidade falha.
+- `overlays/base/usr/lib/systemd/system/status-alert@.service`: unidade template acionada por `OnFailure`.
+- `overlays/base/usr/lib/systemd/system/fwupd-refresh.service.d/60-alert.conf`: `OnFailure=status-alert@%N.service` para o refresh do fwupd.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
 
 ## Invariantes e Critérios de Software

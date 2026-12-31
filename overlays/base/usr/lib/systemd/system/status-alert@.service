@@ -1,0 +1,10 @@
+[Unit]
+Description=Alert on failed unit %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/status-alert %i
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
