@@ -17,6 +17,7 @@ mok_key=/tmp/it87-mok.key
 cert=/usr/share/it87/mok.der
 [[ -r "$mok_key" ]] || { echo "ERROR: build secret IT87_MOK_KEY missing" >&2; exit 1; }
 [[ -r "$cert" ]] || { echo "ERROR: missing $cert" >&2; exit 1; }
+openssl x509 -inform DER -in "$cert" -checkend 0 >/dev/null || { echo "ERROR: $cert is expired" >&2; exit 1; }
 
 kver="$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | sort -V | tail -n1)"
 [[ -n "$kver" ]] || { echo "ERROR: could not determine image kernel version" >&2; exit 1; }

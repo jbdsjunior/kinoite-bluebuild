@@ -288,3 +288,14 @@ jobs:
                   fh.write("\n".join(rows) + "\n")
           print(f"Checked {len(rows)} modules; {len(outdated)} outdated.")
           PY
+
+      - name: Check it87 MOK certificate expiration
+        run: |
+          set -euo pipefail
+          cert="overlays/x570/usr/share/it87/mok.der"
+          enddate="$(openssl x509 -inform DER -in "$cert" -noout -enddate | cut -d= -f2)"
+          if ! openssl x509 -inform DER -in "$cert" -checkend "$((180 * 86400))" >/dev/null 2>&1; then
+            echo "::warning::${cert} expires within 180 days (${enddate}); plan MOK rotation."
+          else
+            echo "OK: ${cert} valid until ${enddate}."
+          fi

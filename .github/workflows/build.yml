@@ -66,8 +66,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    env:
-      IT87_MOK_KEY: ${{ secrets.IT87_MOK_KEY }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.setup.outputs.matrix) }}
@@ -132,6 +130,7 @@ jobs:
       - name: Verify signing secrets
         env:
           SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
+          IT87_MOK_KEY: ${{ secrets.IT87_MOK_KEY }}
         run: |
           if [[ -z "${SIGNING_SECRET:-}" ]]; then
             echo "ERROR: secrets.SIGNING_SECRET is not configured." >&2
@@ -144,6 +143,8 @@ jobs:
 
       - name: Build Custom ${{ matrix.flavor }} Image
         uses: blue-build/github-action@3a328f18d881fbaeacabc338776775a6c12057a8 # v1.15.1
+        env:
+          IT87_MOK_KEY: ${{ secrets.IT87_MOK_KEY }}
         with:
           recipe: ${{ matrix.recipe }}
           cosign_private_key: ${{ secrets.SIGNING_SECRET }}
