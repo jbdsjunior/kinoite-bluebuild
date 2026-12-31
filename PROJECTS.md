@@ -167,7 +167,7 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah` fixado em `v0.7.1`, `use_cache`, `max_layers: 128`, `zstd`), assina com Cosign e verifica os labels da imagem publicada (incluindo fingerprint do akmods na NVIDIA).
+- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `use_cache`, `zstd`; `chunkah` desativado por vazamento de ACL do runner), assina com Cosign e verifica labels publicados (inclui fingerprint akmods NVIDIA).
 - `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
 - `.github/workflows/build.yml`: expõe `IT87_MOK_KEY` via env ao build (sem arquivo no workspace) para assinar o driver it87.
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate de kernel).

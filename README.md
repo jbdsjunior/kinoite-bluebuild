@@ -113,11 +113,11 @@ base digest differs from the last successful published image (with a
 duplicate-run guard; a failed build leaves the image stale and is retried on
 the next check; `nvidia` waits until the akmods kernel matches the base
 kernel and rebuilds when the akmods fingerprint changes for the same kernel).
-BlueBuild layer cache and chunkah keep config-only changes small:
-overlay edits rebuild only trailing `COPY` layers instead of RPM/akmods/
-initramfs layers. Official BlueBuild modules are major-pinned (`@v1`;
-`default-flatpaks@v2`) and Chunkah is pinned to `v0.7.1`. Every recipe ends
-with `bootc container lint` at build time.
+Overlay edits rebuild only trailing `COPY` layers instead of RPM/akmods/
+initramfs layers. Chunkah is temporarily disabled while the runner storage ACL
+leak is fixed; plain OCI layers avoid exporting inherited ACL xattrs. Official
+BlueBuild modules are major-pinned (`@v1`; `default-flatpaks@v2`). Every
+recipe ends with `bootc container lint` at build time.
 
 Convention: `README.md`/`SECURITY.md` and code/CI/assets in English; `docs/POST_INSTALL.md` in pt-BR.
 

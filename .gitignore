@@ -73,13 +73,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Local agent support, validation scripts, caches, and secrets
+# Local agent support, validation scripts, and caches
 .agents/
 AGENTS.md
 *.local.md
 scripts/
-.kinoite-bluebuild/docs/PROMPT.md
-.kinoite-bluebuild/archive/
-.kinoite-bluebuild/bin/
-.kinoite-bluebuild/tmp/
-.kinoite-bluebuild/secrets/
+.kinoite-bluebuild/

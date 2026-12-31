@@ -24,7 +24,7 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
 ## Supply Chain and Secret Governance
 
 - **Zero Credentials in Code:** Secrets, OAuth tokens, SSH keys, and VPN profiles (WireGuard `wg*.conf`/`wireguard/`, OpenVPN `*.ovpn`, NetworkManager `*.nmconnection`) are excluded via `.gitignore`; review diffs before committing (no secret-scanning automation is configured).
-- **Pinned Build Inputs:** the BlueBuild CLI is pinned to `v0.9.44` with SLSA verification, Chunkah to `v0.7.1` (CLI default floats on `latest`), and official modules to major tags (`@v1`; `default-flatpaks@v2`).
+- **Pinned Build Inputs:** the BlueBuild CLI is pinned to `v0.9.44` with SLSA verification, and official modules to major tags (`@v1`; `default-flatpaks@v2`). Chunkah is temporarily disabled while the runner storage ACL leak is fixed.
 - **Least-Privilege Workflow Tokens:** each workflow declares the minimum scope it needs and third-party actions are pinned to commit SHAs:
 
   | Workflow | `contents` | `packages` | `actions` |
@@ -34,7 +34,7 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
   | `cleanup.yml` | – | write | write |
 
   `packages: write` is required to publish signed images to GHCR (build) and delete old versions (cleanup); `actions: write` dispatches/deletes workflow runs.
-- **Public Key Only:** Only the public verification key (`cosign.pub`) is tracked in the repository; the Cosign private key stays in the `SIGNING_SECRET` repository secret.
+- **Public Keys Only:** Only public certificates/keys (`cosign.pub`, `overlays/hardware-x570/usr/share/it87/mok.der`) are tracked; private keys stay in the `SIGNING_SECRET` and `IT87_MOK_KEY` repository secrets, with `IT87_MOK_KEY` injected as a build-time env secret rather than a workspace file.
 - **External RPM Repositories:** Terra and Tailscale are consumed with `gpgcheck=1` (RPM signatures are enforced) but `repo_gpgcheck=0`, to avoid transient CDN failures on `repomd.xml.asc`. Residual risk: repository metadata itself is unsigned, so a compromised or replayed metadata stream could attempt a downgrade/replay of otherwise validly signed packages.
 
 ## Accepted Residual Risks
