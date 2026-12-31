@@ -2,6 +2,9 @@ name: cleanup
 on:
   schedule:
     - cron: "17 4 * * *"
+  push:
+    paths:
+      - ".github/workflows/cleanup.yml"
   workflow_dispatch:
 
 permissions: {}
@@ -31,11 +34,12 @@ jobs:
           package-type: "container"
           min-versions-to-keep: 15
           delete-only-untagged-versions: "false"
-          # Keep the 15 newest image versions; "latest", "latest-cache" and
-          # 64-hex Buildah cache tags are exempt (cache pruning is the next step).
-          ignore-versions: "^(latest|latest-cache|[0-9a-f]{64})$"
+          # Keep the 15 newest image versions; "latest", "latest-cache",
+          # 64-hex Buildah cache tags and obsolete PoC tags are exempt
+          # (cache/PoC pruning and removal are in the next step).
+          ignore-versions: "^(latest|latest-cache|[0-9a-f]{64}|.*poc-it87.*)$"
 
-      - name: Prune old layer-cache versions
+      - name: Prune obsolete PoC and layer-cache versions
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER: ${{ github.repository_owner }}
@@ -61,6 +65,7 @@ jobs:
           keep = max(1, int(os.environ.get("KEEP_CACHE_VERSIONS", "128")))
           max_deletions = max(1, int(os.environ.get("MAX_DELETIONS", "100")))
           cache_tag = re.compile(r"^[0-9a-f]{64}$")
+          poc_tag = re.compile(r"^(br-poc-it87-|[0-9a-f]{7}-poc-it87-)")
           headers = {
               "Accept": "application/vnd.github+json",
               "Authorization": f"Bearer {token}",
@@ -96,17 +101,25 @@ jobs:
               versions.extend(page_data)
 
           cache_versions = []
+          poc_versions = []
           for version in versions:
               tags = ((version.get("metadata") or {}).get("container") or {}).get("tags") or []
-              if tags and all(cache_tag.fullmatch(tag) for tag in tags):
+              if not tags:
+                  continue
+              if all(cache_tag.fullmatch(tag) for tag in tags):
                   cache_versions.append(version)
+              elif all(poc_tag.match(tag) for tag in tags):
+                  poc_versions.append(version)
 
           cache_versions.sort(key=lambda v: (v.get("created_at", ""), v.get("id", 0)))
-          to_delete = cache_versions[:-keep] if len(cache_versions) > keep else []
+          to_delete = list(poc_versions)
+          if len(cache_versions) > keep:
+              to_delete.extend(cache_versions[:-keep])
           to_delete = to_delete[:max_deletions]
           print(
               f"{package}: {len(versions)} package versions, "
-              f"{len(cache_versions)} cache versions, keeping {keep}, deleting {len(to_delete)}"
+              f"{len(cache_versions)} cache versions (keep {keep}), "
+              f"{len(poc_versions)} obsolete PoC versions, deleting {len(to_delete)}"
           )
           for version in to_delete:
               vid = version["id"]
@@ -135,3 +148,56 @@ jobs:
           repository: ${{ github.repository }}
           retain_days: 7
           keep_minimum_runs: 5
+
+      - name: Delete obsolete PoC workflow runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          api = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["REPO"]
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          runs = []
+          page = 1
+          while True:
+              req = urllib.request.Request(
+                  f"{api}/repos/{repo}/actions/runs?per_page=100&page={page}", headers=headers
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  data = json.load(resp)
+              batch = data.get("workflow_runs", [])
+              runs.extend(batch)
+              if len(batch) < 100:
+                  break
+              page += 1
+
+          deleted = 0
+          for run in runs:
+              if run.get("name") != "build-poc-it87" or run.get("status") != "completed":
+                  continue
+              req = urllib.request.Request(
+                  f"{api}/repos/{repo}/actions/runs/{run['id']}", method="DELETE", headers=headers
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      if resp.status not in (204, 404):
+                          raise SystemExit(f"unexpected delete status {resp.status} for run {run['id']}")
+              except urllib.error.HTTPError as exc:
+                  if exc.code != 404:
+                      raise
+              deleted += 1
+          print(f"deleted {deleted} obsolete build-poc-it87 workflow runs")
+          PY
