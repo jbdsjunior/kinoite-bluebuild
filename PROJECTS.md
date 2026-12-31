@@ -174,7 +174,7 @@
 - `.github/workflows/build.yml`: prepara o secret `IT87_MOK_KEY` em `.kinoite-bluebuild/secrets/it87-mok.key` antes do build e remove após o job (assinatura estável do driver it87).
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate de kernel).
 - `.github/workflows/cleanup.yml`: mantém as 15 versões de imagem mais recentes (`latest`/cache isentos), poda cache de camadas 64-hex além de 128 com retry/backoff e resumo no step summary, e limpa runs diariamente (`17 4 * * *`, 7 dias/mínimo 5).
-- `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions (minor/patch agrupados, major separado).
+- `.github/dependabot.yml`: verifica semanalmente (segunda, 05:23 UTC) GitHub Actions com cooldown 7/30/7/3 dias, grupos separados para security-updates, minor/patch e major.
 - `overlays/base/usr/bin/status-alert`: registra alerta crítico no journal e via `wall` quando uma unidade falha.
 - `overlays/base/usr/lib/systemd/system/status-alert@.service`: unidade template acionada por `OnFailure`.
 - `overlays/base/usr/lib/systemd/system/fwupd-refresh.service.d/60-alert.conf`: `OnFailure=status-alert@%p.service` para o refresh do fwupd.
