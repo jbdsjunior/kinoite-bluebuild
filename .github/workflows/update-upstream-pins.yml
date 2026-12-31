@@ -104,10 +104,12 @@ jobs:
           for path in sorted(pathlib.Path("recipes").glob("recipe-*.yml")):
               text = path.read_text()
               pattern = re.compile(r"^([ \t]*blue-build-tag:[ \t]*)v[0-9][^ \t\r\n]*([ \t]*)$", re.M)
-              text, count = pattern.subn(r"\g<1>v" + new + r"\g<2>", text)
+              updated, count = pattern.subn(r"\g<1>v" + new + r"\g<2>", text)
               if count != 1:
                   raise SystemExit(f"ERROR: expected 1 blue-build-tag entry in {path}, got {count}")
-              path.write_text(text)
+              if len(updated.splitlines()) != len(text.splitlines()) or "platforms:" not in updated:
+                  raise SystemExit(f"ERROR: unexpected recipe structure change in {path}")
+              path.write_text(updated)
           PY
               cat > "$CLI_BODY" <<EOF
           Atualiza o pino manual do BlueBuild CLI:
