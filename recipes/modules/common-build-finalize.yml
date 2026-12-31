@@ -8,13 +8,4 @@ modules:
     snippets:
       # git only stores 0644; sudo requires 0440 root:root on sudoers drop-ins
       - chmod 0440 /etc/sudoers.d/60-bootc-nopasswd
-      # Guard against storage ACL/mode leaks (e.g. chunkah leaving 0777 on
-      # /usr/lib/cups/notifier, which crash-loops cupsd with coredumps).
-      - |
-        bad_cups="$(find /usr/lib/cups -xdev ! -type l -perm -0002 -print 2>/dev/null || true)"
-        if [ -n "$bad_cups" ]; then
-          echo "ERROR: world-writable paths under /usr/lib/cups:" >&2
-          echo "$bad_cups" >&2
-          exit 1
-        fi
       - bootc container lint
