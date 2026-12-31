@@ -10,6 +10,8 @@ image-version: latest
 # floating latest-installer breaks on key rotations. Use the bare version;
 # the CLI appends "-installer" itself.
 blue-build-tag: v0.9.45
+
+platforms:
   - linux/amd64
 
 # Resolved in .github/workflows/build.yml from the akmods image labels so
