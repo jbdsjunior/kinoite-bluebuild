@@ -37,7 +37,6 @@ modules:
 
         # Diagnostics: historical metrics (sysstat) and RAS/MCE logging
         - rasdaemon.service
-        - ras-mc-ctl.service
         - sysstat.service
         - sysstat-collect.timer
         - sysstat-summary.timer

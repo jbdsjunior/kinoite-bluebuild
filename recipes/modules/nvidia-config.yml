@@ -22,4 +22,6 @@ modules:
         # rely on the akmods package preset alone.
         - nvidia-cdi-refresh.service
         - nvidia-cdi-refresh.path
-      # nvidia-powerd stays unmasked: it should follow its own preset.
+      masked:
+        # Dynamic Boost is unsupported on desktop AMD Ryzen + RTX 3080 Ti
+        - nvidia-powerd.service

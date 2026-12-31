@@ -55,7 +55,7 @@
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/common-tools.yml`: instala `sysstat` (métricas históricas) e `rasdaemon` (eventos MCE/EDAC/RAS) para diagnóstico de travamentos.
 - `recipes/modules/nvidia-akmods.yml`: compila `nvidia-open` (`MULTILIB=0`) antes do `initramfs`, sem embutir configurações de usuário.
-- `recipes/modules/nvidia-config.yml`: aplica `overlays/nvidia/` e habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, sem mascarar `nvidia-powerd`.
+- `recipes/modules/nvidia-config.yml`: aplica `overlays/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e mascara `nvidia-powerd.service` (sem suporte a Dynamic Boost no desktop).
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
 - `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `fwupd-refresh`, `btrfs-scrub-home`, `hwmon-snapshot`; serviços `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`.
 - `recipes/modules/common-systemd.yml`: mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `intel_lpmd`, `thermald`, `mcelog` e `grub-boot-success.timer`.
@@ -84,7 +84,7 @@
 - `overlays/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
 - `overlays/base/usr/lib/sysctl.d/90-diagnostics.conf`: converte hardlockup do NMI watchdog em panic (`kernel.hardlockup_panic=1`) para o EFI pstore capturar o dump antes do watchdog de hardware.
 - `overlays/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: vincula sysctls em `/run/sysctl.d/` (memória, rede e diagnóstico) para prevalecer sobre `TuneD` (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
-- `overlays/base/usr/lib/sysctl.d/90-network.conf`: bloqueia redirects ICMP e seleciona BBR com `fq`; `overlays/base/usr/lib/modules-load.d/60-network-bbr.conf` carrega `tcp_bbr`/`sch_fq` antes do `systemd-sysctl`.
+- `overlays/base/usr/lib/sysctl.d/90-network.conf`: bloqueia redirects ICMP (mantendo `fq_codel` e `cubic` do upstream Fedora/kernel).
 - `overlays/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), `DNSSEC=no` e `MulticastDNS=no` (`avahi-daemon`); `Override local DNS` no tailnet faz `tailscale0` sombrear o servidor global.
 - `overlays/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
 - `files/dnf/tailscale.repo`: configura o repositório oficial da Tailscale com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (mesma justificativa do Terra: evitando falhas transitórias de CDN em `repomd.xml.asc`).
