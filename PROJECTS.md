@@ -40,7 +40,7 @@
 
 ## Receitas BlueBuild
 
-- As receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); installer in-image fixado em `v0.9.44` (`blue-build-tag` = `cli_version`) porque `verify_install` usa a chave do `cli_version` e rotações do tag flutuante quebram.
+- As receitas usam `base-image: quay.io/fedora/fedora-kinoite` e `image-version: latest` (oficial, flutua); `blue-build-tag` fixa o CLI e o installer in-image (o `build.yml` lê esse valor) porque `verify_install` usa a chave da release e tag flutuante quebra.
 - O digest da base é resolvido pelo BlueBuild no build (`org.opencontainers.image.base.digest`); nunca adicione `@sha256:` ou tag em `base-image`.
 - A ordem das receitas mantém RPM/akmods estáveis primeiro, `initramfs` antes das configurações voláteis e overlays/systemd no fim; o cache de camadas do BlueBuild (`use_cache`) é enviado ao registry para builds incrementais.
 - Os módulos oficiais do repositório BlueBuild são fixados pela major tag (`@v1`; `default-flatpaks@v2`); apenas `copy` é embutido no CLI e não usa tag.
@@ -167,11 +167,11 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `use_cache`, `zstd`; `chunkah` desativado por vazamento de ACL do runner), assina com Cosign e verifica labels publicados (inclui fingerprint akmods NVIDIA).
+- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (CLI lido de `blue-build-tag`, `use_cache`, `zstd`; `chunkah` desativado por vazamento de ACL do runner), assina com Cosign e verifica labels publicados (inclui fingerprint akmods NVIDIA).
 - `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
 - `.github/workflows/build.yml`: expõe `IT87_MOK_KEY` via env ao build (sem arquivo no workspace) para assinar o driver it87.
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate de kernel).
-- `.github/workflows/check-pins.yml`: semanalmente (segunda, 05:29 UTC) atualiza pinos manuais (`cli_version` + `blue-build-tag`, commit/SHA-256 do `frankcrawford/it87`) e abre ou atualiza PR automático quando há mudanças.
+- `.github/workflows/check-pins.yml`: semanalmente (segunda, 05:29 UTC) atualiza `blue-build-tag` das receitas e commit/SHA-256 do `frankcrawford/it87`, abrindo ou atualizando PR automático quando há mudanças.
 - `.github/workflows/cleanup.yml`: mantém as 15 versões de imagem mais recentes (`latest`/cache isentos), poda cache de camadas 64-hex além de 128 com retry/backoff e resumo no step summary, e limpa runs diariamente (`17 4 * * *`, 7 dias/mínimo 5).
 - `.github/dependabot.yml`: verifica semanalmente (segunda, 05:23 UTC) GitHub Actions com cooldown 7/30/7/3 dias, grupos separados para security-updates, minor/patch e major.
 - `overlays/base/usr/bin/status-alert`: registra alerta crítico no journal e via `wall` quando uma unidade falha.

@@ -152,6 +152,19 @@ jobs:
             sudo apt-get install -y --no-install-recommends "${missing[@]}"
           fi
 
+      - name: Resolve BlueBuild CLI version
+        id: cli
+        env:
+          RECIPE: ${{ matrix.recipe }}
+        run: |
+          set -euo pipefail
+          version="$(yq -r '.["blue-build-tag"] // ""' "recipes/${RECIPE}")"
+          if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "ERROR: invalid or missing blue-build-tag in recipes/${RECIPE}: ${version}" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
       - name: Resolve NVIDIA akmods fingerprint
         if: matrix.flavor == 'nvidia'
         run: |
@@ -200,8 +213,8 @@ jobs:
           # Built-in runner disk cleanup (replaces the old manual rm -rf step)
           maximize_build_space: true
           retry_push_count: 3
-          # Pinned BlueBuild CLI release (Dependabot does not cover this input).
-          cli_version: v0.9.44
+          # Pinned per recipe blue-build-tag (Dependabot does not cover it; check-pins updates).
+          cli_version: ${{ steps.cli.outputs.version }}
           # Verify the BlueBuild CLI/modules installer images via SLSA/cosign before building.
           verify_install: true
           use_unstable_cli: false

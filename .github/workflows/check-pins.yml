@@ -81,37 +81,37 @@ jobs:
             UPDATES+=("- \`frankcrawford/it87\`: \`${it87_pinned}\` -> \`${it87_latest}\` (COMMIT e SHA-256 atualizados).")
           fi
 
-          cli_pinned="$(sed -n 's/^[[:space:]]*cli_version:[[:space:]]*v\([^[:space:]]*\).*/\1/p' .github/workflows/build.yml | head -n 1)"
-          if [[ -z "$cli_pinned" ]]; then
-            echo "ERROR: could not parse cli_version" >&2
+          recipe_tags="$(sed -n 's/^[[:space:]]*blue-build-tag:[[:space:]]*v\([^[:space:]]*\).*/\1/p' recipes/recipe-*.yml | tr '\n' ' ')"
+          if [[ -z "$recipe_tags" ]]; then
+            echo "ERROR: could not parse blue-build-tag from recipes" >&2
             exit 1
           fi
+          cli_pinned="${recipe_tags%% *}"
           cli_latest="$(gh api repos/blue-build/cli/releases/latest --jq .tag_name | sed 's/^v//')"
           if [[ ! "$cli_latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
             echo "ERROR: unexpected blue-build/cli release: ${cli_latest}" >&2
             exit 1
           fi
-          if [[ "$cli_pinned" != "$cli_latest" ]]; then
-            python3 - "$cli_pinned" "$cli_latest" <<'PY'
+          cli_outdated=0
+          for tag in $recipe_tags; do
+            [[ "$tag" == "$cli_latest" ]] || cli_outdated=1
+          done
+          if (( cli_outdated )); then
+            python3 - "$cli_latest" <<'PY'
           import pathlib
           import re
           import sys
 
-          old, new = sys.argv[1:]
-          targets = [
-              (pathlib.Path(".github/workflows/build.yml"), "cli_version"),
-              (pathlib.Path("recipes/recipe-amd.yml"), "blue-build-tag"),
-              (pathlib.Path("recipes/recipe-nvidia.yml"), "blue-build-tag"),
-          ]
-          for path, key in targets:
+          (new,) = sys.argv[1:]
+          for path in sorted(pathlib.Path("recipes").glob("recipe-*.yml")):
               text = path.read_text()
-              pattern = re.compile(r"^([ \t]*" + re.escape(key) + r":[ \t]*)" + "v" + re.escape(old) + r"([ \t]*)$", re.M)
+              pattern = re.compile(r"^([ \t]*blue-build-tag:[ \t]*)v[0-9][^ \t]*([ \t]*)$", re.M)
               text, count = pattern.subn(r"\g<1>v" + new + r"\g<2>", text)
               if count != 1:
-                  raise SystemExit(f"ERROR: expected 1 {key} entry in {path}, got {count}")
+                  raise SystemExit(f"ERROR: expected 1 blue-build-tag entry in {path}, got {count}")
               path.write_text(text)
           PY
-            UPDATES+=("- \`blue-build/cli\`: \`v${cli_pinned}\` -> \`v${cli_latest}\` (\`cli_version\` e \`blue-build-tag\` atualizados).")
+            UPDATES+=("- \`blue-build/cli\`: \`v${cli_pinned}\` -> \`v${cli_latest}\` (\`blue-build-tag\` das receitas atualizado).")
           fi
 
           if (( ${#UPDATES[@]} == 0 )); then
@@ -131,7 +131,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           gh auth setup-git
           git checkout -B "$BRANCH"
-          git add .github/workflows/build.yml recipes/recipe-amd.yml recipes/recipe-nvidia.yml overlays/hardware-x570/usr/libexec/it87-build
+          git add recipes/recipe-*.yml overlays/hardware-x570/usr/libexec/it87-build
           if git diff --cached --quiet; then
             echo "No file changes to commit."
             exit 0

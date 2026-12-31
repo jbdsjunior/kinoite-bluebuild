@@ -5,10 +5,10 @@ description: "Customized Fedora Kinoite image with AMD primary display and NVIDI
 
 base-image: quay.io/fedora/fedora-kinoite
 image-version: latest
-# Pin the in-image installer to cli_version in .github/workflows/build.yml:
-# verify_install keys the signature policy to that release's cosign key, so
-# floating latest-installer breaks on key rotations (e.g. v0.9.44). Use the
-# bare version; the CLI appends "-installer" itself.
+# Pin the BlueBuild CLI and in-image installer; build.yml reads this value.
+# verify_install keys the signature policy to this release's cosign key, so
+# floating latest-installer breaks on key rotations. Use the bare version;
+# the CLI appends "-installer" itself.
 blue-build-tag: v0.9.44
 
 platforms:
