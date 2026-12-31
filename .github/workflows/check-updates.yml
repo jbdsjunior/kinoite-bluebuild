@@ -3,7 +3,7 @@ name: check-updates
 # Every 2 hours, compare each recipe's base tag digest with the published
 # image base digest (and NVIDIA akmods fingerprint/kernel gate) and dispatch
 # build.yml when stale. Recipes stay tag-based so BlueBuild resolves the digest.
-# build.yml titles are build (flavor) and build (push); keep the matcher in sync.
+# build.yml title is build (flavor); keep the matcher in sync.
 
 on:
   schedule:
@@ -266,8 +266,7 @@ jobs:
             RUNNING="$(jq -r --arg f "$flavor" '
               def matches:
                 (((.displayTitle // "") | contains("(" + $f + ")"))
-                  or ((.displayTitle // "") | contains("(all)"))
-                  or ((.displayTitle // "") | contains("(push)")));
+                  or ((.displayTitle // "") | contains("(all)")));
               [(first(.[]
                   | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting" or .status == "requested")
                   | select(matches)

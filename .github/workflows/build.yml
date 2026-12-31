@@ -1,22 +1,13 @@
 name: build
 
 # Single entry point for image builds:
-# - push to main: build only flavors affected by changed image inputs;
 # - workflow_dispatch: build the selected flavor manually;
 # - check-updates.yml: dispatch when the upstream base digest changed.
 
 # NOTE: check-updates.yml matches running builds by this title format; keep in sync.
-run-name: build (${{ inputs.flavor || 'push' }})
+run-name: build (${{ inputs.flavor }})
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "overlays/**"
-      - "files/**"
-      - "recipes/**"
-      - "cosign.pub"
   workflow_dispatch:
     inputs:
       flavor:
@@ -41,68 +32,24 @@ jobs:
     name: Setup build matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: read
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
-      has_work: ${{ steps.set-matrix.outputs.has_work }}
     steps:
-      - name: Checkout repo
-        if: github.event_name == 'push'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
       - name: Set build matrix
         id: set-matrix
         env:
           FLAVOR: ${{ inputs.flavor }}
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
 
-          flavors=()
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            case "$FLAVOR" in
-              amd|nvidia) flavors=("$FLAVOR") ;;
-              all) flavors=(amd nvidia) ;;
-              *)
-                echo "ERROR: unknown flavor: $FLAVOR" >&2
-                exit 1
-                ;;
-            esac
-          else
-            want_amd=0
-            want_nvidia=0
-            changed="$(mktemp)"
-            trap 'rm -f "$changed"' EXIT
-            if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-              git diff --name-only "$BEFORE" "$SHA" > "$changed"
-            else
-              echo "WARNING: previous commit unavailable; building both flavors" >&2
-              echo "__all__" > "$changed"
-            fi
-            while IFS= read -r path; do
-              [[ -n "$path" ]] || continue
-              case "$path" in
-                recipes/recipe-amd.yml)
-                  want_amd=1
-                  ;;
-                recipes/recipe-nvidia.yml|recipes/modules/nvidia-*|overlays/nvidia/*)
-                  want_nvidia=1
-                  ;;
-                *)
-                  want_amd=1
-                  want_nvidia=1
-                  ;;
-              esac
-            done < "$changed"
-            (( want_amd )) && flavors+=(amd)
-            (( want_nvidia )) && flavors+=(nvidia)
-          fi
+          case "$FLAVOR" in
+            amd|nvidia) flavors=("$FLAVOR") ;;
+            all) flavors=(amd nvidia) ;;
+            *)
+              echo "ERROR: unknown flavor: $FLAVOR" >&2
+              exit 1
+              ;;
+          esac
 
           items=()
           for flavor in "${flavors[@]}"; do
@@ -110,16 +57,10 @@ jobs:
           done
           matrix="{\"include\":[$(IFS=,; echo "${items[*]}")]}"
           echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
-          if (( ${#flavors[@]} > 0 )); then
-            echo "has_work=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_work=false" >> "$GITHUB_OUTPUT"
-          fi
 
   build:
     name: Build Custom ${{ matrix.flavor == 'nvidia' && 'NVIDIA' || 'AMD' }} Image
     needs: setup
-    if: needs.setup.outputs.has_work == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
