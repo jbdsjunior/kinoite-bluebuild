@@ -27,6 +27,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Ensure Python YAML is available
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || {
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends python3-yaml
+          }
+
       - name: Update pinned upstream revisions
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,6 +57,31 @@ jobs:
             ts_epoch="$(date -u -d "$ts" +%s)" || return 1
             now="$(date -u +%s)"
             (( now - ts_epoch >= COOLDOWN_DAYS * 86400 ))
+          }
+
+          validate_recipes() {
+            python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+          import yaml
+
+          tags = []
+          for path in sorted(pathlib.Path("recipes").glob("recipe-*.yml")):
+              data = yaml.safe_load(path.read_text(encoding="utf-8"))
+              if not isinstance(data, dict):
+                  raise SystemExit(f"ERROR: {path} is not a YAML mapping")
+              tag = str(data.get("blue-build-tag", ""))
+              if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?", tag):
+                  raise SystemExit(f"ERROR: invalid blue-build-tag in {path}: {tag!r}")
+              if "linux/amd64" not in (data.get("platforms") or []):
+                  raise SystemExit(f"ERROR: missing linux/amd64 platform in {path}")
+              if "modules" not in data:
+                  raise SystemExit(f"ERROR: missing modules in {path}")
+              tags.append(tag)
+          if len(set(tags)) != 1:
+              raise SystemExit(f"ERROR: blue-build-tag mismatch across recipes: {tags}")
+          PY
           }
 
           open_pr() {
@@ -111,6 +143,7 @@ jobs:
                   raise SystemExit(f"ERROR: unexpected recipe structure change in {path}")
               path.write_text(updated)
           PY
+              validate_recipes
               cat > "$CLI_BODY" <<EOF
           Atualiza o pino manual do BlueBuild CLI:
 
@@ -170,6 +203,7 @@ jobs:
                   raise SystemExit(f"ERROR: expected 1 hash entry for {name}, got {count}")
           path.write_text(text)
           PY
+              bash -n overlays/hardware-x570/usr/libexec/it87-build
               cat > "$IT87_BODY" <<EOF
           Atualiza o pino manual do driver it87:
 
