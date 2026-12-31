@@ -228,6 +228,10 @@ jobs:
           # cannot parse full 64-char digests (SHA256_LEN=32), so use a tag.
           build_opts: --compression-format zstd --chunkah-version v0.7.1
 
+      - name: Remove MOK signing key
+        if: always()
+        run: rm -rf .kinoite-bluebuild/secrets
+
       - name: Verify published image
         id: verify
         env:
@@ -303,7 +307,3 @@ jobs:
             attempt=$(( attempt + 1 ))
           done
           cosign verify-attestation --key cosign.pub --type spdxjson "$image" >/dev/null
-
-      - name: Remove MOK signing key
-        if: always()
-        run: rm -rf .kinoite-bluebuild/secrets
