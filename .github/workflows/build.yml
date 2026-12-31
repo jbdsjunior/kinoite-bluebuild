@@ -17,7 +17,6 @@ on:
       - "files/**"
       - "recipes/**"
       - "cosign.pub"
-      - ".github/workflows/build.yml"
   workflow_dispatch:
     inputs:
       flavor:
@@ -35,7 +34,7 @@ concurrency:
   # Single group per ref: `all` and single-flavor dispatches must never publish
   # the same :latest tag concurrently.
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   setup:
