@@ -1,14 +1,14 @@
-name: update-upstream-pins
+name: update-upstream
 
 on:
   schedule:
-    - cron: "29 5 * * 1"
+    - cron: "29 5 * * *"
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: update-upstream-pins
+  group: update-upstream
   cancel-in-progress: false
 
 jobs:
@@ -217,3 +217,50 @@ jobs:
                 overlays/hardware-x570/usr/libexec/it87-build
             fi
           fi
+
+      - name: Check BlueBuild module major versions
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import re
+          import urllib.request
+          import yaml
+
+          used = {}
+          pattern = re.compile(r"^\s*-\s*type:\s*([a-z0-9-]+)@v([0-9]+)\s*$", re.M)
+          for path in sorted(pathlib.Path("recipes").rglob("*.yml")):
+              for name, major in pattern.findall(path.read_text(encoding="utf-8")):
+                  used.setdefault(name, set()).add(int(major))
+
+          rows = []
+          outdated = []
+          for name in sorted(used):
+              pinned = max(used[name])
+              url = f"https://raw.githubusercontent.com/blue-build/modules/main/modules/{name}/module.yml"
+              with urllib.request.urlopen(url, timeout=15) as resp:
+                  meta = yaml.safe_load(resp.read().decode("utf-8"))
+              versions = meta.get("versions") if isinstance(meta, dict) else None
+              if versions:
+                  majors = [int(str(v["version"]).lstrip("v")) for v in versions if isinstance(v, dict) and str(v.get("version", "")).startswith("v")]
+                  latest = max(majors) if majors else 1
+              else:
+                  latest = 1
+              if latest > pinned:
+                  status = f"outdated (v{latest} available)"
+                  outdated.append((name, pinned, latest))
+                  print(f"::warning::BlueBuild module {name} has v{latest} available (pinned @v{pinned}); review schema migration.")
+              else:
+                  status = "up to date"
+              rows.append(f"| `{name}` | `v{pinned}` | `v{latest}` | {status} |")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write("### BlueBuild Modules Major Check\n\n")
+                  fh.write("| Module | Pinned | Latest | Status |\n")
+                  fh.write("| :--- | :--- | :--- | :--- |\n")
+                  fh.write("\n".join(rows) + "\n")
+          print(f"Checked {len(rows)} modules; {len(outdated)} outdated.")
+          PY
