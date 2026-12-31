@@ -21,6 +21,13 @@ modules:
         # Flatpak system update automation (no upstream preset)
         - flatpak-system-update.timer
 
+        # Firmware metadata refresh (LVFS; IG5236 NVMe is not covered)
+        - fwupd-refresh.timer
+
+        # Periodic Btrfs integrity scrub (/var/home) and hwmon telemetry
+        - btrfs-scrub-home.timer
+        - hwmon-snapshot.timer
+
         # Mesh VPN (tailscale package ships no systemd preset)
         - tailscaled.service
 
@@ -42,6 +49,11 @@ modules:
 
         # Avoid ~7.7s synchronous network wait during desktop boot
         - NetworkManager-wait-online.service
+
+        # Intel-only daemons on AMD Ryzen/X570 and mcelog superseded by rasdaemon
+        - intel_lpmd.service
+        - thermald.service
+        - mcelog.service
 
     user:
       enabled:

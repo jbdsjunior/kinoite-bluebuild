@@ -1,0 +1,15 @@
+[Unit]
+Description=Scrub Btrfs filesystem mounted at /var/home
+Documentation=man:btrfs-scrub(8)
+ConditionPathIsMountPoint=/var/home
+RequiresMountsFor=/var/home
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/btrfs scrub start -B /var/home
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes

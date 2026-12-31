@@ -98,4 +98,6 @@ Para impedir edição da linha do kernel por quem tem acesso físico (`init=/bin
 - Kernel/journal do boot anterior: `journalctl -b -1 -k --no-pager`.
 - Métricas históricas do sysstat: `sar -u -r -d -n DEV -f /var/log/sa/saDD` (substitua `DD` pelo dia).
 - Erros de hardware (MCE/EDAC/RAS): `ras-mc-ctl --errors`.
+- Histórico de sensores: `journalctl -u hwmon-snapshot.service`; alertas SMART/térmicos: `journalctl -u smartd.service`.
+- Scrub Btrfs mensal: `systemctl list-timers btrfs-scrub-home.timer` e `journalctl -u btrfs-scrub-home.service`.
 - Dumps após panic: `ls -l /var/lib/systemd/pstore/` e `coredumpctl list`.

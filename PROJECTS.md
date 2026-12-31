@@ -18,7 +18,7 @@
 - `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; `nvidia-akmods.yml` e `nvidia-config.yml` são exclusivos da `kinoite-nvidia`.
 - `overlays/` contém os trees de configuração separados por domínio e copiados com módulos `copy` (camadas OCI nativas, sem o bind-mount de `files/` em cada `RUN`), promovendo cache incremental na mudança de configurações.
 - `overlays/base/` contém as configurações fundamentais portáveis do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
-- `overlays/hardware-x570/` isola os overrides opcionais da placa Gigabyte X570 AORUS PRO WIFI (sensores IT8792E, karg SMBus, zonas ACPI falsas e RGB off da RAM ENE).
+- `overlays/hardware-x570/` isola os overrides opcionais da placa Gigabyte X570 AORUS PRO WIFI (sensores IT8792E com autoload, karg SMBus, zonas ACPI falsas e RGB off da RAM ENE).
 - `overlays/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
 - `overlays/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `overlays/rclone/` contém as definições de montagem automática em nuvem via Rclone.
@@ -55,7 +55,8 @@
 - `recipes/modules/nvidia-akmods.yml`: compila `nvidia-open` (`MULTILIB=0`) antes do `initramfs`, sem embutir configurações de usuário.
 - `recipes/modules/nvidia-config.yml`: aplica `overlays/nvidia/` e habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, sem mascarar `nvidia-powerd`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
-- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc e `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`; mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `fwupd-refresh`, `btrfs-scrub-home`, `hwmon-snapshot`; serviços `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`.
+- `recipes/modules/common-systemd.yml`: mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `intel_lpmd`, `thermald`, `mcelog` e `grub-boot-success.timer`.
 - `recipes/modules/hardware-x570.yml`: copia `overlays/hardware-x570/` e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
 
 ## Kernel Arguments e Isolamento NVIDIA
@@ -81,7 +82,7 @@
 - `overlays/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
 - `overlays/base/usr/lib/sysctl.d/90-diagnostics.conf`: converte hardlockup do NMI watchdog em panic (`kernel.hardlockup_panic=1`) para o EFI pstore capturar o dump antes do watchdog de hardware.
 - `overlays/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: vincula sysctls em `/run/sysctl.d/` (memória, rede e diagnóstico) para prevalecer sobre `TuneD` (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
-- `overlays/base/usr/lib/sysctl.d/90-network.conf`: aplica bloqueio de redirects ICMP.
+- `overlays/base/usr/lib/sysctl.d/90-network.conf`: bloqueia redirects ICMP e seleciona BBR com `fq`; `overlays/base/usr/lib/modules-load.d/60-network-bbr.conf` carrega `tcp_bbr`/`sch_fq` antes do `systemd-sysctl`.
 - `overlays/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), `DNSSEC=no` e `MulticastDNS=no` (`avahi-daemon`); `Override local DNS` no tailnet faz `tailscale0` sombrear o servidor global.
 - `overlays/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
 - `files/dnf/tailscale.repo`: configura o repositório oficial da Tailscale com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (mesma justificativa do Terra: evitando falhas transitórias de CDN em `repomd.xml.asc`).
@@ -100,6 +101,11 @@
 - `overlays/base/usr/lib/systemd/system/flatpak-nuke-fedora.service`: remove remotes Flatpak residuais `fedora`/`fedora-testing` (inclusive desabilitados, com `--force`) a cada boot, mantendo apenas Flathub e propagando falhas.
 - `overlays/base/usr/lib/systemd/system/systemd-remount-fs.service.d/60-composefs.conf`: aplica `ConditionPathIsReadWrite=/` para pular a remontagem em root composefs `ro` (Bugzilla 2348934).
 - `overlays/base/usr/lib/systemd/system.conf.d/70-watchdog.conf`: ativa `RuntimeWatchdogSec=60s` no watchdog SP5100 TCO (`/dev/watchdog0`) para reiniciar o host em travamento total.
+- `overlays/base/usr/lib/modprobe.d/60-hda-powersave.conf`: mantém codecs HDA ligados no desktop (`power_save=0`, `power_save_controller=N`) evitando pops/cliques e latência de áudio.
+- `overlays/base/usr/lib/systemd/system/btrfs-scrub-home.service` e `overlays/base/usr/lib/systemd/system/btrfs-scrub-home.timer`: scrub Btrfs mensal ocioso em `/var/home`.
+- `overlays/base/usr/lib/systemd/system/hwmon-snapshot.service` e `overlays/base/usr/lib/systemd/system/hwmon-snapshot.timer`: snapshot `sensors -j` a cada 15 min no journal.
+- `overlays/base/usr/lib/systemd/system/smartd.service.d/60-alerts.conf` e `overlays/base/usr/share/workstation/smartmontools/smartd.conf`: preservam `DEVICESCAN`/notificador e adicionam `-u -W 4,55,65` (NVMe e temperatura).
+- `overlays/base/usr/lib/NetworkManager/conf.d/60-wifi-powersave-off.conf`: desativa powersave Wi-Fi no desktop (AX210).
 - `overlays/desktop/usr/lib/systemd/system/flatpak-system-update.service`: atualiza Flatpaks de sistema e remove runtimes órfãos apenas com rede online.
 - `overlays/desktop/usr/lib/systemd/system/flatpak-system-update.timer`: dispara atualização de Flatpaks de sistema após 10m do boot e a cada 6h (sem `Persistent=true`, para o atraso pós-boot valer também após períodos desligado).
 - `overlays/desktop/usr/lib/systemd/user/flatpak-user-update.service`: atualiza Flatpaks de usuário e limpa runtimes sem uso apenas com rede online (`ConditionUser=!@system`).
@@ -147,7 +153,8 @@
 - `overlays/rocm/usr/lib/tmpfiles.d/60-rocm-cdi.conf`: vincula `amdgpu.yaml` em `/run/cdi/` efêmero (padrão escaneado pelo Podman, sem arquivos em `/etc/cdi/`).
 - `overlays/rocm/usr/lib/environment.d/60-rocm.conf`: exporta `HSA_OVERRIDE_GFX_VERSION=10.3.0` para compatibilidade AMD ROCm/HIP na RX 6600 XT (`gfx1032` → `gfx1030`) e ativa `RUSTICL_ENABLE=radeonsi` para OpenCL no host.
 - `overlays/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi` para aceleração de vídeo AMD determinística; não define `FLATPAK_GL_DRIVERS` global, evitando conflito entre a poda no ambiente do usuário e a reinstalação pelo serviço de sistema.
-- `overlays/hardware-x570/etc/sensors.d/60-x570.conf`: oculta os canais falsos do IT8792E (`temp2`, `in6`, `intrusion0`) no `sensors`, já que o IT8688E principal não é suportado pelo driver `it87` mainline.
+- `overlays/hardware-x570/etc/sensors.d/60-x570.conf`: oculta canais falsos do IT8792E e aplica labels/computes por endereço ISA (`*-isa-0a40`/`*-isa-0a60`, compatível com nome mainline e com sufixo SIV do driver out-of-tree).
+- `overlays/hardware-x570/usr/lib/modules-load.d/60-it87.conf`: carrega o driver `it87` no boot para expor o IT8792E (e o IT8688E nas imagens PoC).
 - `overlays/base/usr/lib/udev/rules.d/70-hardware.rules`: aplica `uaccess` em USB/Android ADB-Fastboot (`dc0201`/`ff4201`/`ff4203`, OPPO `22d9`), mantém `renderD*` 0666 do upstream e cria symlinks `dri/amdgpu-render`/`amdgpu-card` por driver.
 - `overlays/virt/usr/share/user-tmpfiles.d/60-virt-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) em imagens de VMs de usuário (`libvirt` e `gnome-boxes`).
 - `overlays/virt/usr/share/polkit-1/rules.d/60-libvirt.rules`: permite ao grupo `wheel` gerenciar libvirt/KVM localmente sem prompt de senha.

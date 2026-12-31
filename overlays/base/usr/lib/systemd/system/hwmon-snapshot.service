@@ -1,0 +1,15 @@
+[Unit]
+Description=Log hardware monitoring JSON snapshot
+Documentation=man:sensors(1)
+ConditionPathExists=/usr/bin/sensors
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sensors -j
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
