@@ -12,13 +12,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
+  update:
     name: Update pinned upstream sources
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
+    env:
+      COOLDOWN_DAYS: "7"
     steps:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,9 +34,93 @@ jobs:
         run: |
           set -euo pipefail
 
-          BRANCH="chore/update-upstream-pins"
-          BODY_FILE="${RUNNER_TEMP}/pin-updates.md"
-          UPDATES=()
+          BRANCH_CLI="chore/update-bluebuild-cli"
+          BRANCH_IT87="chore/update-it87"
+          CLI_BODY="${RUNNER_TEMP}/pr-bluebuild-cli.md"
+          IT87_BODY="${RUNNER_TEMP}/pr-it87.md"
+          BASE_SHA="$(git rev-parse HEAD)"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+
+          is_cooled_down() {
+            local ts="$1" ts_epoch now
+            [[ -n "$ts" ]] || return 1
+            ts_epoch="$(date -u -d "$ts" +%s)" || return 1
+            now="$(date -u +%s)"
+            (( now - ts_epoch >= COOLDOWN_DAYS * 86400 ))
+          }
+
+          open_pr() {
+            local branch="$1" title="$2" body_file="$3"
+            shift 3
+            git checkout -B "$branch"
+            git add "$@"
+            if git diff --cached --quiet; then
+              echo "No file changes for ${branch}."
+              git checkout --detach "$BASE_SHA"
+              return 0
+            fi
+            git commit -m "$title"
+            git push --force origin "HEAD:refs/heads/${branch}"
+            local pr_number
+            pr_number="$(gh pr list --repo "$REPO" --head "$branch" --state open --json number --jq '.[0].number // empty')"
+            if [[ -n "$pr_number" ]]; then
+              gh pr edit "$pr_number" --repo "$REPO" --title "$title" --body-file "$body_file" --add-label dependencies
+              echo "Updated PR #${pr_number} (${branch})"
+            else
+              gh pr create --repo "$REPO" --base main --head "$branch" --title "$title" --body-file "$body_file" --label dependencies
+            fi
+            git checkout --detach "$BASE_SHA"
+          }
+
+          recipe_tags="$(sed -n 's/^[[:space:]]*blue-build-tag:[[:space:]]*v\([^[:space:]]*\).*/\1/p' recipes/recipe-*.yml | tr '\n' ' ')"
+          if [[ -z "$recipe_tags" ]]; then
+            echo "ERROR: could not parse blue-build-tag from recipes" >&2
+            exit 1
+          fi
+          cli_pinned="${recipe_tags%% *}"
+          read -r cli_raw_tag cli_published <<<"$(gh api repos/blue-build/cli/releases/latest --jq '.tag_name + " " + (.published_at // "")')"
+          cli_latest="${cli_raw_tag#v}"
+          if [[ ! "$cli_latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "ERROR: unexpected blue-build/cli release: ${cli_latest}" >&2
+            exit 1
+          fi
+          cli_outdated=0
+          for tag in $recipe_tags; do
+            [[ "$tag" == "$cli_latest" ]] || cli_outdated=1
+          done
+          if (( cli_outdated )); then
+            if ! is_cooled_down "$cli_published"; then
+              echo "Skipping blue-build/cli v${cli_latest}: cooldown (${COOLDOWN_DAYS}d, published ${cli_published:-unknown})."
+            else
+              python3 - "$cli_latest" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          (new,) = sys.argv[1:]
+          for path in sorted(pathlib.Path("recipes").glob("recipe-*.yml")):
+              text = path.read_text()
+              pattern = re.compile(r"^([ \t]*blue-build-tag:[ \t]*)v[0-9][^ \t\r\n]*([ \t]*)$", re.M)
+              text, count = pattern.subn(r"\g<1>v" + new + r"\g<2>", text)
+              if count != 1:
+                  raise SystemExit(f"ERROR: expected 1 blue-build-tag entry in {path}, got {count}")
+              path.write_text(text)
+          PY
+              cat > "$CLI_BODY" <<EOF
+          Atualiza o pino manual do BlueBuild CLI:
+
+          - \`blue-build/cli\`: \`v${cli_pinned}\` -> \`v${cli_latest}\`
+          - Release: https://github.com/blue-build/cli/releases/tag/v${cli_latest}
+
+          Valide o build antes do merge.
+          EOF
+              open_pr "$BRANCH_CLI" "chore(deps): bump blue-build/cli to v${cli_latest}" "$CLI_BODY" \
+                recipes/recipe-amd.yml recipes/recipe-nvidia.yml
+            fi
+          fi
 
           it87_pinned="$(sed -n 's/^COMMIT="\([0-9a-f]\{40\}\)"$/\1/p' overlays/hardware-x570/usr/libexec/it87-build)"
           if [[ -z "$it87_pinned" ]]; then
@@ -51,14 +137,18 @@ jobs:
               echo "ERROR: unexpected it87 HEAD: ${it87_latest}" >&2
               exit 1
             fi
-            src_dir="$(mktemp -d)"
-            trap 'rm -rf "$src_dir"' EXIT
-            for file in it87.c compat.h Makefile COPYING; do
-              curl -fsSL --retry 3 --retry-delay 2 \
-                "https://raw.githubusercontent.com/frankcrawford/it87/${it87_latest}/${file}" \
-                -o "${src_dir}/${file}"
-            done
-            python3 - "$it87_pinned" "$it87_latest" "$src_dir" <<'PY'
+            it87_date="$(gh api "repos/frankcrawford/it87/commits/${it87_latest}" --jq '.commit.committer.date // ""')"
+            if ! is_cooled_down "$it87_date"; then
+              echo "Skipping frankcrawford/it87 ${it87_latest:0:12}: cooldown (${COOLDOWN_DAYS}d, committed ${it87_date:-unknown})."
+            else
+              src_dir="$(mktemp -d)"
+              trap 'rm -rf "$src_dir"' EXIT
+              for file in it87.c compat.h Makefile COPYING; do
+                curl -fsSL --retry 3 --retry-delay 2 \
+                  "https://raw.githubusercontent.com/frankcrawford/it87/${it87_latest}/${file}" \
+                  -o "${src_dir}/${file}"
+              done
+              python3 - "$it87_pinned" "$it87_latest" "$src_dir" <<'PY'
           import hashlib
           import pathlib
           import re
@@ -78,72 +168,16 @@ jobs:
                   raise SystemExit(f"ERROR: expected 1 hash entry for {name}, got {count}")
           path.write_text(text)
           PY
-            UPDATES+=("- \`frankcrawford/it87\`: \`${it87_pinned}\` -> \`${it87_latest}\` (COMMIT e SHA-256 atualizados).")
-          fi
+              cat > "$IT87_BODY" <<EOF
+          Atualiza o pino manual do driver it87:
 
-          recipe_tags="$(sed -n 's/^[[:space:]]*blue-build-tag:[[:space:]]*v\([^[:space:]]*\).*/\1/p' recipes/recipe-*.yml | tr '\n' ' ')"
-          if [[ -z "$recipe_tags" ]]; then
-            echo "ERROR: could not parse blue-build-tag from recipes" >&2
-            exit 1
-          fi
-          cli_pinned="${recipe_tags%% *}"
-          cli_latest="$(gh api repos/blue-build/cli/releases/latest --jq .tag_name | sed 's/^v//')"
-          if [[ ! "$cli_latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
-            echo "ERROR: unexpected blue-build/cli release: ${cli_latest}" >&2
-            exit 1
-          fi
-          cli_outdated=0
-          for tag in $recipe_tags; do
-            [[ "$tag" == "$cli_latest" ]] || cli_outdated=1
-          done
-          if (( cli_outdated )); then
-            python3 - "$cli_latest" <<'PY'
-          import pathlib
-          import re
-          import sys
+          - \`frankcrawford/it87\`: \`${it87_pinned}\` -> \`${it87_latest}\`
+          - Compare: https://github.com/frankcrawford/it87/compare/${it87_pinned}...${it87_latest}
+          - COMMIT e SHA-256 de \`it87.c\`, \`compat.h\`, \`Makefile\` e \`COPYING\` atualizados.
 
-          (new,) = sys.argv[1:]
-          for path in sorted(pathlib.Path("recipes").glob("recipe-*.yml")):
-              text = path.read_text()
-              pattern = re.compile(r"^([ \t]*blue-build-tag:[ \t]*)v[0-9][^ \t\r\n]*([ \t]*)$", re.M)
-              text, count = pattern.subn(r"\g<1>v" + new + r"\g<2>", text)
-              if count != 1:
-                  raise SystemExit(f"ERROR: expected 1 blue-build-tag entry in {path}, got {count}")
-              path.write_text(text)
-          PY
-            UPDATES+=("- \`blue-build/cli\`: \`v${cli_pinned}\` -> \`v${cli_latest}\` (\`blue-build-tag\` das receitas atualizado).")
-          fi
-
-          if (( ${#UPDATES[@]} == 0 )); then
-            echo "All pinned upstreams are current."
-            exit 0
-          fi
-
-          {
-            echo "Atualizações automáticas de pinos manuais não cobertos pelo Dependabot:"
-            echo
-            printf '%s\n' "${UPDATES[@]}"
-            echo
-            echo "Valide o build antes do merge."
-          } > "$BODY_FILE"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          gh auth setup-git
-          git checkout -B "$BRANCH"
-          git add recipes/recipe-*.yml overlays/hardware-x570/usr/libexec/it87-build
-          if git diff --cached --quiet; then
-            echo "No file changes to commit."
-            exit 0
-          fi
-          git commit -m "chore(pins): update pinned upstream revisions"
-          git push --force origin "HEAD:refs/heads/${BRANCH}"
-
-          pr_number="$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
-          if [[ -n "$pr_number" ]]; then
-            gh pr edit "$pr_number" --repo "$REPO" --body-file "$BODY_FILE"
-            echo "Updated PR #${pr_number}"
-          else
-            gh pr create --repo "$REPO" --base main --head "$BRANCH" \
-              --title "chore(pins): update pinned upstream revisions" --body-file "$BODY_FILE"
+          Valide o build antes do merge.
+          EOF
+              open_pr "$BRANCH_IT87" "chore(deps): bump frankcrawford/it87 to ${it87_latest:0:12}" "$IT87_BODY" \
+                overlays/hardware-x570/usr/libexec/it87-build
+            fi
           fi
