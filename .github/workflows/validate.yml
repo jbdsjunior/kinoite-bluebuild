@@ -160,7 +160,7 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t units < <(git ls-files | grep -E '^overlays/.*\.(service|timer|socket)$' || true)
-          sudo docker run --rm -v "$PWD:/repo:ro" -w /repo quay.io/fedora/fedora:45 \
+          sudo docker run --rm -v "$PWD:/repo:ro" -w /repo quay.io/fedora/fedora-kinoite:latest \
             bash -euo pipefail -c '
               for unit in "$@"; do
                 out="$(systemd-analyze verify "$unit" 2>&1)" || true
