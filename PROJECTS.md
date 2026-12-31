@@ -177,7 +177,7 @@
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `.github/workflows/validate.yml`: CI de validação em PR/push com `actionlint`, `zizmor`, `shellcheck`, parsing de configs, pinos CLI, cobertura de `PROJECTS.md`, validade da MOK, `bluebuild validate` e `systemd-analyze`.
 - `.github/workflows/check-pins.yml`: checagem semanal dos pinos upstream (`frankcrawford/it87`, BlueBuild CLI, Chunkah) com issue única quando defasados.
-- `.github/workflows/notify-failures.yml`: `workflow_run` abre/comenta issue única em falha de build, check-updates, validate, security-scan ou check-pins na `main`.
+- `.github/workflows/notify-failures.yml`: `workflow_run` abre/comenta issue única em falha e fecha automaticamente quando o workflow volta a passar (`main`).
 - `.github/workflows/scorecard.yml`: OpenSSF Scorecard semanal com SARIF no code scanning.
 - `.github/workflows/security-scan.yml`: varredura Trivy semanal (v0.77.0 fixado por SHA-256) de `kinoite-amd`/`kinoite-nvidia` HIGH/CRITICAL, resumo e issue.
 - `.github/renovate.json`: Renovate regex para `cli_version`, `blue-build-tag` e `chunkah-version`.

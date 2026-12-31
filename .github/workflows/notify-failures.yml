@@ -16,31 +16,35 @@ permissions: {}
 
 jobs:
   notify:
-    name: Open or update CI failure issue
-    if: >-
-      github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.head_branch == 'main'
+    name: Track CI failure issue
+    if: github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       issues: write
       actions: read
     steps:
-      - name: Record failure
+      - name: Open, update or close failure issue
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           WORKFLOW: ${{ github.event.workflow_run.name }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -euo pipefail
           title="CI failure: ${WORKFLOW}"
           existing="$(gh issue list --repo "$REPO" --state open --limit 50 --json number,title \
             --jq ".[] | select(.title == \"${title}\") | .number" | head -n 1 || true)"
-          body="Falha em \`${WORKFLOW}\` no commit \`${SHA}\`: ${RUN_URL}"
-          if [[ -n "$existing" ]]; then
-            gh issue comment "$existing" --repo "$REPO" --body "$body"
-          else
-            gh issue create --repo "$REPO" --title "$title" --body "$body"
+          body="${CONCLUSION} em \`${WORKFLOW}\` no commit \`${SHA}\`: ${RUN_URL}"
+          if [[ "$CONCLUSION" == "failure" ]]; then
+            if [[ -n "$existing" ]]; then
+              gh issue comment "$existing" --repo "$REPO" --body "$body"
+            else
+              gh issue create --repo "$REPO" --title "$title" --body "$body"
+            fi
+          elif [[ "$CONCLUSION" == "success" && -n "$existing" ]]; then
+            gh issue comment "$existing" --repo "$REPO" --body "Resolvido: ${body}"
+            gh issue close "$existing" --repo "$REPO" --reason completed
           fi
