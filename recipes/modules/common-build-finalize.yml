@@ -8,8 +8,4 @@ modules:
     snippets:
       # git only stores 0644; sudo requires 0440 root:root on sudoers drop-ins
       - chmod 0440 /etc/sudoers.d/60-bootc-nopasswd
-      # The CI build runner leaks default ACLs and permissive umask modes into
-      # the rootfs (e.g. /usr/lib/cups/notifier 0777 breaks CUPS notifiers).
-      # Strip them and restore canonical modes before chunkah preserves them.
-      - python3 /usr/libexec/normalize-image-permissions && rm -f /usr/libexec/normalize-image-permissions
       - bootc container lint

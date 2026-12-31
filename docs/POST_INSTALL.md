@@ -112,9 +112,4 @@ Para impedir edição da linha do kernel por quem tem acesso físico (`init=/bin
 - Erros de hardware (MCE/EDAC/RAS): `ras-mc-ctl --errors`.
 - Histórico de sensores: `journalctl -u hwmon-snapshot.service`; alertas SMART/térmicos: `journalctl -u smartd.service`.
 - Scrub Btrfs mensal: `systemctl list-timers btrfs-scrub-home.timer` e `journalctl -u btrfs-scrub-home.service`.
-- Dumps após panic (root): `sudo cat /var/lib/systemd/pstore/*/00*/dmesg.txt` e `coredumpctl list`.
-- Loop do CUPS com journal inflado e `cupsd` em 100% (permissões inseguras em `/usr/lib/cups/notifier`): `sudo systemctl mask --now cups.service cups.socket cups.path`; remova `/etc/cups/subscriptions.conf` antes de reativar após atualizar a imagem.
-
-## 7. Backup e assinatura Git (recomendados)
-
-A imagem é imutável e não define destino de backup. Configure backup externo do `/var/home` (ex.: `restic` ou `btrfs send/receive` para outro disco/máquina) e teste uma restauração. Para histórico verificável, assine commits/tags Git com chave SSH (`git config --global gpg.format ssh`, `commit.gpgsign true`, `tag.gpgsign true`).
+- Dumps após panic: `ls -l /var/lib/systemd/pstore/` e `coredumpctl list`.

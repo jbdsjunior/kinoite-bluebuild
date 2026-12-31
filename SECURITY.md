@@ -25,9 +25,6 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
 
 - **Zero Credentials in Code:** Secrets, OAuth tokens, SSH keys, and VPN profiles (WireGuard `wg*.conf`/`wireguard/`, OpenVPN `*.ovpn`, NetworkManager `*.nmconnection`) are excluded via `.gitignore`; review diffs before committing (no secret-scanning automation is configured).
 - **Pinned Build Inputs:** the BlueBuild CLI is pinned to `v0.9.44` with SLSA verification, Chunkah to `v0.7.1` (CLI default floats on `latest`), and official modules to major tags (`@v1`; `default-flatpaks@v2`).
-- **Build Integrity and Provenance:** `build.yml` verifies the published image with Cosign, checks base labels and attests SLSA build provenance (`actions/attest-build-provenance`); Chunkah content-based rechunking is enabled for small `bootc` updates, while SBOM generation is not part of the build workflow. `validate.yml` runs `actionlint`, `zizmor`, `shellcheck`, config/pin checks and `bluebuild validate`; `security-scan.yml` runs pinned Trivy scans with issue reporting.
-- **Signing Keys:** Cosign image signing uses an EC P-256 key; `cosign.pub` SHA-256 fingerprint `2fc94688bfd1d54c974a785f56f797aabf63435555e72bfcd61cd615f5fefb9a` (private key only in `SIGNING_SECRET`). The kernel-module MOK is `CN=kinoite-it87`, DER SHA-256 `dc4329bc52879df30aca3b091f313da809c30fe18c3c917f1591fb2f9e4d0e78`, valid until 2036-12-28 (private key only in `IT87_MOK_KEY`; CI fails if less than 180 days remain). Rotate by enrolling/distributing the new public key before switching build inputs, keeping both keys trusted during the overlap.
-- **Automation:** Renovate and `check-pins.yml` track pinned upstreams, `notify-failures.yml` opens a single issue per failing workflow, and `scorecard.yml` publishes OpenSSF Scorecard results. Enable branch protection on `main` requiring `Validate repository` and the two image build jobs before merge; signed Git commits/tags are recommended for the owner.
 - **Least-Privilege Workflow Tokens:** each workflow declares the minimum scope it needs and third-party actions are pinned to commit SHAs:
 
   | Workflow | `contents` | `packages` | `actions` |
@@ -37,7 +34,7 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
   | `cleanup.yml` | – | write | write |
 
   `packages: write` is required to publish signed images to GHCR (build) and delete old versions (cleanup); `actions: write` dispatches/deletes workflow runs.
-- **Public Keys Only:** Only public certificates/keys (`cosign.pub`, `overlays/hardware-x570/usr/share/it87/mok.der`) are tracked; private keys stay only in the `SIGNING_SECRET` and `IT87_MOK_KEY` repository secrets and are removed from the runner workspace immediately after each build.
+- **Public Key Only:** Only the public verification key (`cosign.pub`) is tracked in the repository; the Cosign private key stays in the `SIGNING_SECRET` repository secret.
 - **External RPM Repositories:** Terra and Tailscale are consumed with `gpgcheck=1` (RPM signatures are enforced) but `repo_gpgcheck=0`, to avoid transient CDN failures on `repomd.xml.asc`. Residual risk: repository metadata itself is unsigned, so a compromised or replayed metadata stream could attempt a downgrade/replay of otherwise validly signed packages.
 
 ## Accepted Residual Risks
@@ -47,7 +44,6 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
 - **Passwordless admin helpers:** `wheel` can run the exact-argument `bootc upgrade`/`bootc status` sudoers entries without a password, and active local `wheel` sessions can manage libvirt without a polkit prompt. A compromised admin desktop session is effectively root; lock the session.
 - **Browser Flatpak overrides:** Brave and Chrome receive `host-os:ro` overrides so they can read the browser flags from `/run/host/usr/share/workstation/browsers/chromium-flags.conf`; `host-os:ro` mounts host `/usr`, `/bin`, `/sbin`, `/lib*`, and `/etc` read-only under `/run/host` (root-only files stay protected by UNIX permissions, and home remains restricted).
 - **Hardware and Secure Boot relaxations:** `acpi_enforce_resources=lax` is required by the X570 SMBus RGB workaround, and the shared Universal Blue MOK certificate (`akmods-ublue.der`) trusts any module signed by that key. Both widen the trust boundary for the reference hardware/NVIDIA flavor.
-- **No per-build SBOM attestation:** SBOM generation and signing were removed from `build.yml` to keep image builds fast; provenance attestations and the weekly Trivy scan remain. Reintroduce SBOM as an asynchronous post-build workflow if supply-chain consumers require it.
 
 ## Reporting a Vulnerability
 

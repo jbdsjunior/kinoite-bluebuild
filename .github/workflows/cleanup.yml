@@ -2,9 +2,6 @@ name: cleanup
 on:
   schedule:
     - cron: "17 4 * * *"
-  push:
-    paths:
-      - ".github/workflows/cleanup.yml"
   workflow_dispatch:
 
 permissions: {}
@@ -101,9 +98,7 @@ jobs:
           cache_versions = []
           for version in versions:
               tags = ((version.get("metadata") or {}).get("container") or {}).get("tags") or []
-              if not tags:
-                  continue
-              if all(cache_tag.fullmatch(tag) for tag in tags):
+              if tags and all(cache_tag.fullmatch(tag) for tag in tags):
                   cache_versions.append(version)
 
           cache_versions.sort(key=lambda v: (v.get("created_at", ""), v.get("id", 0)))
@@ -111,8 +106,7 @@ jobs:
           to_delete = to_delete[:max_deletions]
           print(
               f"{package}: {len(versions)} package versions, "
-              f"{len(cache_versions)} cache versions (keep {keep}), "
-              f"deleting {len(to_delete)}"
+              f"{len(cache_versions)} cache versions, keeping {keep}, deleting {len(to_delete)}"
           )
           for version in to_delete:
               vid = version["id"]
