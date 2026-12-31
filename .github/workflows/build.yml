@@ -17,6 +17,7 @@ on:
       - "files/**"
       - "recipes/**"
       - "cosign.pub"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
     inputs:
       flavor:
@@ -284,8 +285,20 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/${OWNER}/kinoite-${FLAVOR}@${DIGEST}"
-          cosign attest --yes --key env://COSIGN_PRIVATE_KEY \
-            --predicate "sbom-${FLAVOR}.spdx.json" --type spdxjson "$image"
+          predicate="sbom-${FLAVOR}.spdx.json"
+          attempt=1
+          max_attempts=5
+          until cosign attest --yes --timeout 2m --key env://COSIGN_PRIVATE_KEY \
+            --predicate "$predicate" --type spdxjson "$image"; do
+            if (( attempt >= max_attempts )); then
+              echo "ERROR: cosign attest failed after ${attempt} attempts" >&2
+              exit 1
+            fi
+            delay=$(( attempt * 15 ))
+            echo "WARN: cosign attest failed (attempt ${attempt}/${max_attempts}); retrying in ${delay}s" >&2
+            sleep "$delay"
+            attempt=$(( attempt + 1 ))
+          done
           cosign verify-attestation --key cosign.pub --type spdxjson "$image" >/dev/null
 
       - name: Remove MOK signing key
