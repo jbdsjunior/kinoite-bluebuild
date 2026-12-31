@@ -52,7 +52,7 @@
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
-- `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `rsms-inter-vf-fonts`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
+- `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `rsms-inter-vf-fonts`, `i2c-tools`, CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/common-tools.yml`: instala `sysstat` (métricas históricas) e `rasdaemon` (eventos MCE/EDAC/RAS) para diagnóstico de travamentos.
 - `recipes/modules/nvidia-akmods.yml`: compila `nvidia-open` (`MULTILIB=0`) antes do `initramfs`, sem embutir configurações de usuário.
 - `recipes/modules/nvidia-config.yml`: aplica `overlays/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e mascara `nvidia-powerd.service` (sem suporte a Dynamic Boost no desktop).
