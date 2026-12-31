@@ -10,7 +10,7 @@ modules:
 
   # Stable MOK key secret (private key from GitHub Actions secret IT87_MOK_KEY;
   # public cert is tracked at overlays/hardware-x570/usr/share/it87/mok.der).
-  - type: script@v1
+  - type: script@v2
     secrets:
       - type: env
         name: IT87_MOK_KEY

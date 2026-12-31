@@ -11,8 +11,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  setup:
+    name: Discover container packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      packages: ${{ steps.discover.outputs.packages }}
+    steps:
+      - name: Checkout recipes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            recipes
+          sparse-checkout-cone-mode: true
+          persist-credentials: false
+
+      - name: List recipe package names
+        id: discover
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import re
+
+          names = []
+          for path in sorted(pathlib.Path("recipes").glob("recipe-*.yml")):
+              match = re.search(r"^name:\s*['\"]?([A-Za-z0-9._-]+)['\"]?\s*$", path.read_text(encoding="utf-8"), re.M)
+              if not match:
+                  raise SystemExit(f"ERROR: could not read name from {path}")
+              names.append(match.group(1))
+          if not names:
+              raise SystemExit("ERROR: no recipes found")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"packages={json.dumps(names)}\n")
+          PY
+
   delete-old-images:
     name: Delete Old Container Images (${{ matrix.package }})
+    needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -20,9 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package:
-          - "kinoite-amd"
-          - "kinoite-nvidia"
+        package: ${{ fromJSON(needs.setup.outputs.packages) }}
     steps:
       - name: Delete old image versions
         uses: actions/delete-package-versions@4dbb860504f6d0cde296a192842138c03915746a # main post-v5.0.0 (no newer tag; SHA-pinned)
@@ -120,11 +159,13 @@ jobs:
                   cache_versions.append(version)
 
           cache_versions.sort(key=lambda v: (v.get("created_at", ""), v.get("id", 0)))
-          to_delete = cache_versions[:-keep] if len(cache_versions) > keep else []
-          to_delete = to_delete[:max_deletions]
+          excess = max(0, len(cache_versions) - keep)
+          to_delete = cache_versions[:excess][:max_deletions]
+          remaining = max(0, excess - len(to_delete))
           print(
               f"{package}: {len(versions)} package versions, "
-              f"{len(cache_versions)} cache versions, keeping {keep}, deleting {len(to_delete)}"
+              f"{len(cache_versions)} cache versions, keeping {keep}, "
+              f"deleting {len(to_delete)}, remaining {remaining}"
           )
           for version in to_delete:
               vid = version["id"]
@@ -145,9 +186,10 @@ jobs:
 
           summary = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary:
+              note = f" (truncated: {remaining} left for next run)" if remaining else ""
               with open(summary, "a", encoding="utf-8") as fh:
                   fh.write(f"- `{package}`: {len(versions)} versions, {len(cache_versions)} cache, "
-                           f"kept {keep}, deleted {len(to_delete)} cache\n")
+                           f"kept {keep}, deleted {len(to_delete)} cache{note}\n")
           PY
 
   delete-old-runs:
@@ -156,11 +198,66 @@ jobs:
     timeout-minutes: 10
     permissions:
       actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RETAIN_DAYS: "7"
+      KEEP_MIN: "5"
     steps:
       - name: Delete workflow runs
-        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721 # v2.1.1
-        with:
-          token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          retain_days: 7
-          keep_minimum_runs: 5
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import subprocess
+
+          repo = os.environ["REPO"]
+          retain_days = int(os.environ["RETAIN_DAYS"])
+          keep_min = int(os.environ["KEEP_MIN"])
+          cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=retain_days)
+
+          def gh_json(endpoint):
+              out = subprocess.check_output(["gh", "api", "--paginate", endpoint], text=True)
+              # --paginate may emit concatenated JSON objects; parse sequentially
+              dec = json.JSONDecoder()
+              idx = 0
+              items = []
+              while idx < len(out):
+                  while idx < len(out) and out[idx].isspace():
+                      idx += 1
+                  if idx >= len(out):
+                      break
+                  obj, idx = dec.raw_decode(out, idx)
+                  items.append(obj)
+              return items
+
+          workflows = []
+          for page in gh_json(f"repos/{repo}/actions/workflows"):
+              workflows.extend(page.get("workflows") or [])
+
+          deleted = 0
+          for wf in workflows:
+              wf_id = wf["id"]
+              runs = []
+              for page in gh_json(f"repos/{repo}/actions/workflows/{wf_id}/runs?per_page=100"):
+                  runs.extend(page.get("workflow_runs") or [])
+              runs.sort(key=lambda r: r.get("created_at", ""), reverse=True)
+              for run in runs[keep_min:]:
+                  if run.get("status") != "completed":
+                      continue
+                  created = datetime.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
+                  if created < cutoff:
+                      subprocess.run(
+                          ["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/runs/{run['id']}"],
+                          check=True,
+                      )
+                      deleted += 1
+
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write(f"- Workflow runs deleted (> {retain_days}d, kept min {keep_min}/workflow): {deleted}\n")
+          print(f"Deleted {deleted} old workflow runs.")
+          PY
