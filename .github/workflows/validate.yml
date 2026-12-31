@@ -133,7 +133,7 @@ jobs:
           else:
               for recipe in sorted(Path("recipes").glob("recipe-*.yml")):
                   data = yaml.safe_load(recipe.read_text(encoding="utf-8"))
-                  tag = str(data.get("blue-build-tag", ""))
+                  tag = str(data.get("blue-build-tag", "")).removeprefix("v")
                   if tag != cli.group(1):
                       errors.append(f"{recipe}: blue-build-tag {tag!r} != cli_version {cli.group(1)!r}")
 
