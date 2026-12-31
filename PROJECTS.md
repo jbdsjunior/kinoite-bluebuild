@@ -184,6 +184,7 @@
 - Na `kinoite-nvidia`, a AMD (`amdgpu`) é a GPU primária de display e a NVIDIA fica para CUDA/offload; é proibido bloquear `amdgpu` ou a pilha `nvidia-drm` (`nvidia-drm.modeset=1` permanece na baseline do akmods).
 - É proibido fixar tag ou digest (`@sha256:`) em `base-image` nas receitas: a versão vem de `image-version` e o digest é fixado pelo BlueBuild no build.
 - É proibido desativar `sulogin` em modos de resgate ou emergência.
+- É proibido criar workflow de validação dedicado (`validate.yml` ou similar); validação fica local e no próprio workflow que altera o arquivo.
 - É proibido adicionar kargs obsoletos ou redundantes (`preempt=full`, `nowatchdog`, `tsc=reliable`, `amd_iommu=on`, `iommu=pt`, `amd_pstate=active`).
 - É proibido codificar endereços PCI estáticos (`pci-0000:..`) em regras `udev`, specs CDI ou scripts quando houver detecção por driver.
 - É proibido escrever em `/usr/etc/` no build (gerado pelo `bootc`/`ostree`) ou mutar `/etc/` em runtime via `tmpfiles.d` `L+`; use `/usr/lib/`, `/usr/share/`, `/run/` ou `overlays/<domain>/etc/` para exceções de build.
