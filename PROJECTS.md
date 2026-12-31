@@ -22,7 +22,6 @@
 - `overlays/x570/usr/libexec/it87-build`: compila o driver `frankcrawford/it87` fixado por commit/SHA-256 contra o kernel da imagem e assina com a MOK estável fornecida pelo secret `IT87_MOK_KEY`.
 - `overlays/x570/usr/bin/it87-mok-enroll`: importa `/usr/share/it87/mok.der` via `mokutil` (enrollment único por máquina).
 - `overlays/x570/usr/share/it87/mok.der`: certificado público da MOK estável do projeto (`CN=kinoite-it87`).
-- `overlays/x570/usr/share/doc/it87/README.txt`: instruções de enrollment MOK, desbloqueio TPM sem PIN e verificação.
 - `overlays/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
 - `overlays/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `overlays/rclone/` contém as definições de montagem automática em nuvem via Rclone.
