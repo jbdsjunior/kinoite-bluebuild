@@ -15,18 +15,14 @@ modules:
         # Install bootupd custom.cfg so the GRUB menu stays hidden (1s wait)
         - bootupd-grub-menu.service
 
-        # Remove residual Fedora Flatpak remotes in favor of Flathub
-        - flatpak-nuke-fedora.service
-
         # Flatpak system update automation (no upstream preset)
         - flatpak-system-update.timer
 
         # Firmware metadata refresh (LVFS; IG5236 NVMe is not covered)
         - fwupd-refresh.timer
 
-        # Periodic Btrfs integrity scrub (/var/home) and hwmon telemetry
+        # Periodic Btrfs integrity scrub (/var/home)
         - btrfs-scrub-home.timer
-        - hwmon-snapshot.timer
 
         # Mesh VPN (tailscale package ships no systemd preset)
         - tailscaled.service
@@ -53,6 +49,14 @@ modules:
         - intel_lpmd.service
         - thermald.service
         - mcelog.service
+
+        # Unused bare-metal/desktop services and timers on Btrfs/bootc
+        - ModemManager.service
+        - vboxservice.service
+        - vmtoolsd.service
+        - mdmonitor.service
+        - raid-check.timer
+        - dnf-makecache.timer
 
     user:
       enabled:

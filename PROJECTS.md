@@ -48,17 +48,17 @@
 - `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` com a AMD como GPU primária de display e a NVIDIA para CUDA/offload. Registra o label `io.github.jbdsjunior.akmods.fingerprint` para o check-updates detectar atualização do akmods NVIDIA.
 - `recipes/modules/common-overlays.yml`: copia com `type: copy` os overlays de domínio compartilhados (`rclone`, `virt`, `rocm`, `tailscale`, `shell`, `base`, `desktop`), do menos ao mais volátil.
 - `recipes/modules/common-build-finalize.yml`: aplica em build-time `chmod 0440` em `/etc/sudoers.d/60-bootc-nopasswd` (sem mutação de metadata em runtime) e executa `bootc container lint` como estágio final do build.
-- `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
+- `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
-- `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
+- `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `rsms-inter-vf-fonts`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/common-tools.yml`: instala `sysstat` (métricas históricas) e `rasdaemon` (eventos MCE/EDAC/RAS) para diagnóstico de travamentos.
 - `recipes/modules/nvidia-akmods.yml`: compila `nvidia-open` (`MULTILIB=0`) antes do `initramfs`, sem embutir configurações de usuário.
 - `recipes/modules/nvidia-config.yml`: aplica `overlays/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e mascara `nvidia-powerd.service` (sem suporte a Dynamic Boost no desktop).
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
-- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `fwupd-refresh`, `btrfs-scrub-home`, `hwmon-snapshot`; serviços `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`.
-- `recipes/modules/common-systemd.yml`: mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `intel_lpmd`, `thermald`, `mcelog` e `grub-boot-success.timer`.
+- `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `fwupd-refresh`, `btrfs-scrub-home`; serviços `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`.
+- `recipes/modules/common-systemd.yml`: mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `intel_lpmd`, `thermald`, `mcelog`, `ModemManager`, `vboxservice`, `vmtoolsd`, `mdmonitor`, `raid-check.timer`, `dnf-makecache.timer` e `grub-boot-success.timer`.
 - `recipes/modules/hardware-x570.yml`: copia `overlays/hardware-x570/`, compila/assina o driver `it87` com a MOK estável (`IT87_MOK_KEY`) e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
 
 ## Kernel Arguments e Isolamento NVIDIA
@@ -100,12 +100,10 @@
 - `overlays/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/60-schedule.conf`: agenda busca de updates do SO após 1m do boot e a cada 1h, com delay aleatório de 1m.
 - `overlays/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: recarrega o systemd (`daemon-reload`) se `/etc/fstab` estiver mais novo que `/run/systemd/generator`.
 - `overlays/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera `crypto-policies` quando `/etc` precisa de atualização (`ConditionNeedsUpdate=/etc`), ordenado antes de `systemd-confext.service`; `ca-trust` fica com o `atomic-update-ca-trust` upstream.
-- `overlays/base/usr/lib/systemd/system/flatpak-nuke-fedora.service`: remove remotes Flatpak residuais `fedora`/`fedora-testing` (inclusive desabilitados, com `--force`) a cada boot, mantendo apenas Flathub e propagando falhas.
 - `overlays/base/usr/lib/systemd/system/systemd-remount-fs.service.d/60-composefs.conf`: aplica `ConditionPathIsReadWrite=/` para pular a remontagem em root composefs `ro` (Bugzilla 2348934).
 - `overlays/base/usr/lib/systemd/system.conf.d/70-watchdog.conf`: ativa `RuntimeWatchdogSec=60s` no watchdog SP5100 TCO (`/dev/watchdog0`) para reiniciar o host em travamento total.
 - `overlays/base/usr/lib/modprobe.d/60-hda-powersave.conf`: mantém codecs HDA ligados no desktop (`power_save=0`, `power_save_controller=N`) evitando pops/cliques e latência de áudio.
 - `overlays/base/usr/lib/systemd/system/btrfs-scrub-home.service` e `overlays/base/usr/lib/systemd/system/btrfs-scrub-home.timer`: scrub Btrfs mensal ocioso em `/var/home`.
-- `overlays/base/usr/lib/systemd/system/hwmon-snapshot.service` e `overlays/base/usr/lib/systemd/system/hwmon-snapshot.timer`: snapshot `sensors -j` a cada 15 min no journal.
 - `overlays/base/usr/lib/systemd/system/smartd.service.d/60-alerts.conf` e `overlays/base/usr/share/workstation/smartmontools/smartd.conf`: preservam `DEVICESCAN`/notificador e adicionam `-u -W 4,55,65` (NVMe e temperatura).
 - `overlays/base/usr/lib/NetworkManager/conf.d/60-wifi-powersave-off.conf`: desativa powersave Wi-Fi no desktop (AX210).
 - `overlays/desktop/usr/lib/systemd/system/flatpak-system-update.service`: atualiza Flatpaks de sistema e remove runtimes órfãos apenas com rede online.
