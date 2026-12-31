@@ -80,6 +80,7 @@ jobs:
           declare -A AKMODS_KERNEL_CACHE=()
           declare -A AKMODS_FP_CACHE=()
           STALE_FLAVORS=()
+          HAD_ERROR=0
           ERR_FILE="$(mktemp)"
           trap 'rm -f "$ERR_FILE"' EXIT
 
@@ -120,7 +121,8 @@ jobs:
             if [[ -z "${UPSTREAM_CACHE[$BASE_REF]:-}" ]]; then
               if ! BASE_META="$(inspect_image "docker://${BASE_REF}" 2>"$ERR_FILE")"; then
                 echo "ERROR: could not inspect ${BASE_REF}: $(cat "$ERR_FILE")" >&2
-                row "$flavor" "$BASE_REF" "—" "—" "waiting (upstream inspect failed)"
+                HAD_ERROR=1
+                row "$flavor" "$BASE_REF" "—" "—" "error (upstream inspect failed)"
                 continue
               fi
               IFS='|' read -r UPSTREAM_DIGEST BASE_KERNEL < <(
@@ -128,7 +130,8 @@ jobs:
               )
               if [[ -z "$UPSTREAM_DIGEST" ]]; then
                 echo "ERROR: could not resolve the digest of ${BASE_REF}" >&2
-                row "$flavor" "$BASE_REF" "—" "—" "waiting (upstream digest missing)"
+                HAD_ERROR=1
+                row "$flavor" "$BASE_REF" "—" "—" "error (upstream digest missing)"
                 continue
               fi
               UPSTREAM_CACHE[$BASE_REF]="$UPSTREAM_DIGEST"
@@ -241,6 +244,11 @@ jobs:
             PUBLISHED_COL="${CURRENT_DIGEST:+\`${CURRENT_DIGEST:0:19}…\`}"
             row "$flavor" "$BASE_REF" "${UPSTREAM_DIGEST:0:19}…" "${PUBLISHED_COL:-—}" "$STATUS"
           done
+
+          if (( HAD_ERROR )); then
+            echo "ERROR: upstream inspection failed; skipping dispatch" >&2
+            exit 1
+          fi
 
           echo "stale_flavors=${STALE_FLAVORS[*]:-}" >> "$GITHUB_OUTPUT"
 

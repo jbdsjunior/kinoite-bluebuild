@@ -156,7 +156,7 @@ jobs:
           set -euo pipefail
           base_image="$(yq -r '.["base-image"]' recipes/recipe-nvidia.yml)"
           image_version="$(yq -r '.["image-version"]' recipes/recipe-nvidia.yml)"
-          base_kernel="$(skopeo inspect --override-os linux --override-arch amd64 \
+          base_kernel="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 \
             "docker://${base_image}:${image_version}" | jq -r '.Labels["ostree.linux"] // ""')"
           if [[ "$base_kernel" =~ \.fc([0-9]+) ]]; then
             major="${BASH_REMATCH[1]}"
@@ -165,7 +165,7 @@ jobs:
             exit 1
           fi
           akmods_ref="ghcr.io/ublue-os/akmods-nvidia-open:main-${major}"
-          fingerprint="$(skopeo inspect --override-os linux --override-arch amd64 \
+          fingerprint="$(skopeo inspect --override-os linux --override-arch amd64 --retry-times 3 \
             "docker://${akmods_ref}" | jq -r '.Labels["io.github.ublue-os.akmods.fingerprint"] // ""')"
           if [[ -z "$fingerprint" ]]; then
             echo "ERROR: akmods fingerprint missing from ${akmods_ref}" >&2
@@ -231,22 +231,25 @@ jobs:
         run: rm -rf .kinoite-bluebuild/secrets
 
       - name: Verify published image
-        id: verify
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER: ${{ steps.repo.outputs.owner }}
           FLAVOR: ${{ matrix.flavor }}
+          RECIPE: ${{ matrix.recipe }}
         run: |
           set -euo pipefail
           image="ghcr.io/${OWNER}/kinoite-${FLAVOR}:latest"
           cosign verify --key cosign.pub "$image" >/dev/null
           meta="$(skopeo inspect --creds "${GITHUB_ACTOR}:${GH_TOKEN}" \
-            --override-os linux --override-arch amd64 "docker://${image}")"
+            --override-os linux --override-arch amd64 --retry-times 3 "docker://${image}")"
           digest="$(jq -r '.Digest // ""' <<<"$meta")"
+          base_image="$(yq -r '.["base-image"] // ""' "recipes/${RECIPE}")"
+          image_version="$(yq -r '.["image-version"] // ""' "recipes/${RECIPE}")"
+          expected_base="${base_image}:${image_version}"
           base_name="$(jq -r '.Labels["org.opencontainers.image.base.name"] // ""' <<<"$meta")"
           base_digest="$(jq -r '.Labels["org.opencontainers.image.base.digest"] // ""' <<<"$meta")"
-          if [[ -z "$digest" || "$base_name" != "quay.io/fedora/fedora-kinoite:latest" || "$base_digest" != sha256:* ]]; then
-            echo "ERROR: unexpected published image metadata" >&2
+          if [[ -z "$digest" || -z "$base_image" || -z "$image_version" || "$base_name" != "$expected_base" || "$base_digest" != sha256:* ]]; then
+            echo "ERROR: unexpected published image metadata (expected base ${expected_base}, got ${base_name}@${base_digest})" >&2
             exit 1
           fi
           if [[ "$FLAVOR" == "nvidia" ]]; then
@@ -256,4 +259,3 @@ jobs:
               exit 1
             fi
           fi
-          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
