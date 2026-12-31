@@ -174,9 +174,6 @@
 - `.github/workflows/update-upstream-pins.yml`: semanalmente (segunda, 05:29 UTC) valida receitas/script e abre/atualiza PRs separados (label `dependencies`, cooldown 7 dias) para `blue-build-tag` das receitas e commit/SHA-256 do `frankcrawford/it87`.
 - `.github/workflows/cleanup.yml`: mantém as 15 versões de imagem mais recentes (`latest`/cache isentos), poda cache de camadas 64-hex além de 128 com retry/backoff e resumo no step summary, e limpa runs diariamente (`17 4 * * *`, 7 dias/mínimo 5).
 - `.github/dependabot.yml`: verifica semanalmente (segunda, 05:23 UTC) GitHub Actions com cooldown 7/30/7/3 dias, grupos separados para security-updates, minor/patch e major.
-- `overlays/base/usr/bin/status-alert`: registra alerta crítico no journal e via `wall` quando uma unidade falha.
-- `overlays/base/usr/lib/systemd/system/status-alert@.service`: unidade template acionada por `OnFailure`.
-- `overlays/base/usr/lib/systemd/system/fwupd-refresh.service.d/60-alert.conf`: `OnFailure=status-alert@%p.service` para o refresh do fwupd.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
 
 ## Invariantes e Critérios de Software

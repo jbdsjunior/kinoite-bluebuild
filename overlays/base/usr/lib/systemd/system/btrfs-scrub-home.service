@@ -1,5 +1,4 @@
 [Unit]
-OnFailure=status-alert@%p.service
 Description=Scrub Btrfs filesystem mounted at /var/home
 Documentation=man:btrfs-scrub(8)
 ConditionPathIsMountPoint=/var/home
