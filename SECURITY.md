@@ -47,6 +47,7 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
 - **Passwordless admin helpers:** `wheel` can run the exact-argument `bootc upgrade`/`bootc status` sudoers entries without a password, and active local `wheel` sessions can manage libvirt without a polkit prompt. A compromised admin desktop session is effectively root; lock the session.
 - **Browser Flatpak overrides:** Brave and Chrome receive `host-os:ro` overrides so they can read the browser flags from `/run/host/usr/share/workstation/browsers/chromium-flags.conf`; `host-os:ro` mounts host `/usr`, `/bin`, `/sbin`, `/lib*`, and `/etc` read-only under `/run/host` (root-only files stay protected by UNIX permissions, and home remains restricted).
 - **Hardware and Secure Boot relaxations:** `acpi_enforce_resources=lax` is required by the X570 SMBus RGB workaround, and the shared Universal Blue MOK certificate (`akmods-ublue.der`) trusts any module signed by that key. Both widen the trust boundary for the reference hardware/NVIDIA flavor.
+- **No per-build SBOM attestation:** SBOM generation and signing were removed from `build.yml` to keep image builds fast; provenance attestations and the weekly Trivy scan remain. Reintroduce SBOM as an asynchronous post-build workflow if supply-chain consumers require it.
 
 ## Reporting a Vulnerability
 
