@@ -160,8 +160,9 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t units < <(git ls-files | grep -E '^overlays/.*\.(service|timer|socket)$' || true)
-          sudo docker run --rm -v "$PWD:/repo:ro" -w /repo quay.io/fedora/fedora-kinoite:latest \
+          sudo docker run --rm -v "$PWD:/repo:ro" -w /repo quay.io/fedora/fedora:45 \
             bash -euo pipefail -c '
+              dnf -y --setopt=install_weak_deps=False install systemd >/dev/null
               for unit in "$@"; do
                 out="$(systemd-analyze verify "$unit" 2>&1)" || true
                 filtered="$(printf "%s\n" "$out" | grep -vE "Command .* is not executable|\(man\)|Can.t show " || true)"

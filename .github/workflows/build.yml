@@ -17,7 +17,6 @@ on:
       - "files/**"
       - "recipes/**"
       - "cosign.pub"
-      - ".github/workflows/build.yml"
   workflow_dispatch:
     inputs:
       flavor:

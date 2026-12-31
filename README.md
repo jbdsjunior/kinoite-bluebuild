@@ -106,9 +106,8 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 ## Builds
 
 Image builds run manually (`workflow_dispatch` of `build.yml`, pick `all`, `amd`
-or `nvidia`), on `push` to `main` when image inputs or `build.yml` change
-(`overlays/`, `files/`, `recipes/`, `cosign.pub` or `.github/workflows/build.yml`;
-only affected flavors are built), or are
+or `nvidia`), on `push` to `main` when image inputs change (`overlays/`,
+`files/`, `recipes/` or `cosign.pub`; only affected flavors are built), or are
 dispatched every 2 hours by `check-updates.yml` for each recipe whose upstream
 base digest differs from the last successful published image (with a
 duplicate-run guard; a failed build leaves the image stale and is retried on

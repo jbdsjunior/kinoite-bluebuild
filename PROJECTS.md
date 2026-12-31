@@ -170,10 +170,10 @@
 ## CI/CD e Assinatura
 
 - `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah` v0.7.1, `use_cache`, `max_layers: 128`, `zstd`), assina com Cosign, verifica a imagem, atesta proveniência e SBOM (retry em erro transitório do Rekor).
-- `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/`, `cosign.pub` e pelo próprio workflow; `workflow_dispatch` e `check-updates` seguem como entradas.
+- `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
 - `.github/workflows/build.yml`: prepara o secret `IT87_MOK_KEY` em `.kinoite-bluebuild/secrets/it87-mok.key` antes do build e remove após o job (assinatura estável do driver it87).
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2h (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar; guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate de kernel.
-- `.github/workflows/cleanup.yml`: mantém 15 versões de imagem (`latest`/cache/PoC isentos), poda cache 64-hex além de 128, remove versões/tags e runs do PoC (`build-poc-it87`) e limpa runs diariamente (`17 4 * * *`); roda em push do workflow.
+- `.github/workflows/cleanup.yml`: mantém 15 versões de imagem (`latest`/cache isentos), poda cache 64-hex além de 128 e limpa runs diariamente (`17 4 * * *`, 7 dias/mínimo 5); roda em push do workflow.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `.github/workflows/validate.yml`: CI de validação em PR/push com `actionlint`, `zizmor`, `shellcheck`, parsing de configs, pinos CLI, cobertura de `PROJECTS.md`, validade da MOK, `bluebuild validate` e `systemd-analyze`.
 - `.github/workflows/check-pins.yml`: checagem semanal dos pinos upstream (`frankcrawford/it87`, BlueBuild CLI, Chunkah) com issue única quando defasados.
