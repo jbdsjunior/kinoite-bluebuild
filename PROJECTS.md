@@ -18,11 +18,11 @@
 - `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; `nvidia-akmods.yml` e `nvidia-config.yml` são exclusivos da `kinoite-nvidia`.
 - `overlays/` contém os trees de configuração separados por domínio e copiados com módulos `copy` (camadas OCI nativas, sem o bind-mount de `files/` em cada `RUN`), promovendo cache incremental na mudança de configurações.
 - `overlays/base/` contém as configurações fundamentais portáveis do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
-- `overlays/hardware-x570/` isola os overrides opcionais da placa Gigabyte X570 AORUS PRO WIFI (driver it87 out-of-tree para IT8688E/IT8792E com MOK estável, karg SMBus, zonas ACPI falsas e RGB off da RAM ENE).
-- `overlays/hardware-x570/usr/libexec/it87-build`: compila o driver `frankcrawford/it87` fixado por commit/SHA-256 contra o kernel da imagem e assina com a MOK estável fornecida pelo secret `IT87_MOK_KEY`.
-- `overlays/hardware-x570/usr/bin/it87-mok-enroll`: importa `/usr/share/it87/mok.der` via `mokutil` (enrollment único por máquina).
-- `overlays/hardware-x570/usr/share/it87/mok.der`: certificado público da MOK estável do projeto (`CN=kinoite-it87`).
-- `overlays/hardware-x570/usr/share/doc/it87/README.txt`: instruções de enrollment MOK, desbloqueio TPM sem PIN e verificação.
+- `overlays/x570/` isola os overrides opcionais da placa Gigabyte X570 AORUS PRO WIFI (driver it87 out-of-tree para IT8688E/IT8792E com MOK estável, karg SMBus, zonas ACPI falsas e RGB off da RAM ENE).
+- `overlays/x570/usr/libexec/it87-build`: compila o driver `frankcrawford/it87` fixado por commit/SHA-256 contra o kernel da imagem e assina com a MOK estável fornecida pelo secret `IT87_MOK_KEY`.
+- `overlays/x570/usr/bin/it87-mok-enroll`: importa `/usr/share/it87/mok.der` via `mokutil` (enrollment único por máquina).
+- `overlays/x570/usr/share/it87/mok.der`: certificado público da MOK estável do projeto (`CN=kinoite-it87`).
+- `overlays/x570/usr/share/doc/it87/README.txt`: instruções de enrollment MOK, desbloqueio TPM sem PIN e verificação.
 - `overlays/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
 - `overlays/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `overlays/rclone/` contém as definições de montagem automática em nuvem via Rclone.
@@ -47,7 +47,7 @@
 - `recipes/recipe-amd.yml`: compila a imagem limpa `kinoite-amd` para sistemas exclusivos AMD.
 - `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` com a AMD como GPU primária de display e a NVIDIA para CUDA/offload. Registra o label `io.github.jbdsjunior.akmods.fingerprint` para o check-updates detectar atualização do akmods NVIDIA.
 - `recipes/modules/common-overlays.yml`: copia com `type: copy` os overlays de domínio compartilhados (`rclone`, `virt`, `rocm`, `tailscale`, `shell`, `base`, `desktop`), do menos ao mais volátil.
-- `recipes/modules/common-build-finalize.yml`: aplica em build-time `chmod 0440` em `/etc/sudoers.d/60-bootc-nopasswd` (sem mutação de metadata em runtime) e executa `bootc container lint` como estágio final do build.
+- `recipes/modules/common-finalize.yml`: aplica em build-time `chmod 0440` em `/etc/sudoers.d/60-bootc-nopasswd` (sem mutação de metadata em runtime) e executa `bootc container lint` como estágio final do build.
 - `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
@@ -59,14 +59,14 @@
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
 - `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `fwupd-refresh`, `btrfs-scrub-home`; serviços `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`.
 - `recipes/modules/common-systemd.yml`: mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `intel_lpmd`, `thermald`, `mcelog`, `ModemManager`, `vboxservice`, `vmtoolsd`, `mdmonitor`, `raid-check.timer`, `dnf-makecache.timer` e `grub-boot-success.timer`.
-- `recipes/modules/hardware-x570.yml`: copia `overlays/hardware-x570/`, compila/assina o driver `it87` com a MOK estável (`IT87_MOK_KEY`) e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
+- `recipes/modules/x570.yml`: copia `overlays/x570/`, compila/assina o driver `it87` com a MOK estável (`IT87_MOK_KEY`) e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
 
 ## Kernel Arguments e Isolamento NVIDIA
 
 - O módulo BlueBuild `akmods` gera `/usr/lib/bootc/kargs.d/00-bluebuild-nvidia-kargs.toml` com blacklist `nouveau`, `nvidia-drm.modeset=1` e `initcall_blacklist=simpledrm_platform_driver_init`; o bootc aplica via `kargs.d`.
 - `overlays/base/usr/lib/bootc/kargs.d/10-quiet-boot.toml`: kargs de boot gráfico silencioso `rd.systemd.show_status=error` e `systemd.show_status=error`, ocultando linhas de status do systemd entre Plymouth e login sem esconder falhas do journal.
 - `overlays/base/usr/lib/bootc/kargs.d/30-diagnostics.toml`: karg `efi_pstore.pstore_disable=0` habilita o backend EFI pstore (builtin desabilitado no Fedora) para arquivar oops/panic no próximo boot via `systemd-pstore`.
-- `overlays/hardware-x570/usr/lib/bootc/kargs.d/20-smbus.toml`: karg `acpi_enforce_resources=lax` libera o SMBus PIIX4 em conflito ACPI de placas Gigabyte/AORUS, necessário ao RGB off da RAM via ENE SMBus.
+- `overlays/x570/usr/lib/bootc/kargs.d/20-smbus.toml`: karg `acpi_enforce_resources=lax` libera o SMBus PIIX4 em conflito ACPI de placas Gigabyte/AORUS, necessário ao RGB off da RAM via ENE SMBus.
 - `overlays/nvidia/usr/lib/environment.d/65-nvidia-cuda.conf`: ordena CUDA por `PCI_BUS_ID` e define `CUDA_CACHE_MAXSIZE=2147483648`.
 - `overlays/nvidia/usr/share/user-tmpfiles.d/60-nvidia-cuda-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) no cache JIT CUDA de usuário (`~/.nv/ComputeCache`).
 - `overlays/nvidia/usr/bin/nvidia-power-limit`: aplica o teto de potência (`250 W` por padrão) via `nvidia-smi -pl` somente se dentro da faixa `[min, max]` da GPU, pulando com `exit 0` em outros modelos.
@@ -91,7 +91,7 @@
 - `files/dnf/terra.repo`: configura o repositório Terra da Fyra Labs com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (evitando falhas transitórias de CDN em `repomd.xml.asc`).
 - `overlays/base/usr/lib/bootc/install/20-btrfs-sigpolicy.toml`: define `[install.filesystem.root] type = "btrfs"` e `enforce-container-sigpolicy = true` para instalações Bootc.
 - `overlays/base/etc/sudoers.d/60-bootc-nopasswd`: libera ao grupo `%wheel` com `NOPASSWD` apenas `/usr/bin/bootc upgrade`, `/usr/bin/bootc upgrade --quiet` e `/usr/bin/bootc status` (subcomandos como argumentos explícitos, correspondência exata).
-- A permissão `0440 root:root` exigida pelo `sudo` em `/etc/sudoers.d/60-bootc-nopasswd` é aplicada em build-time por `recipes/modules/common-build-finalize.yml`, sem `tmpfiles` `z` em runtime (bootc trata mudança de metadata em `/etc` como edição local).
+- A permissão `0440 root:root` exigida pelo `sudo` em `/etc/sudoers.d/60-bootc-nopasswd` é aplicada em build-time por `recipes/modules/common-finalize.yml`, sem `tmpfiles` `z` em runtime (bootc trata mudança de metadata em `/etc` como edição local).
 
 ## Serviços, Timers e Manutenção
 
@@ -104,7 +104,7 @@
 - `overlays/base/usr/lib/systemd/system.conf.d/70-watchdog.conf`: ativa `RuntimeWatchdogSec=60s` no watchdog SP5100 TCO (`/dev/watchdog0`) para reiniciar o host em travamento total.
 - `overlays/base/usr/lib/modprobe.d/60-hda-powersave.conf`: mantém codecs HDA ligados no desktop (`power_save=0`, `power_save_controller=N`) evitando pops/cliques e latência de áudio.
 - `overlays/base/usr/lib/systemd/system/btrfs-scrub-home.service` e `overlays/base/usr/lib/systemd/system/btrfs-scrub-home.timer`: scrub Btrfs mensal ocioso em `/var/home`.
-- `overlays/base/usr/lib/systemd/system/smartd.service.d/60-alerts.conf` e `overlays/base/usr/share/workstation/smartmontools/smartd.conf`: preservam `DEVICESCAN`/notificador e adicionam `-u -W 4,55,65` (NVMe e temperatura).
+- `overlays/base/usr/lib/systemd/system/smartd.service.d/60-config.conf` e `overlays/base/usr/share/workstation/smartmontools/smartd.conf`: preservam `DEVICESCAN`/notificador e adicionam `-u -W 4,55,65` (NVMe e temperatura).
 - `overlays/base/usr/lib/NetworkManager/conf.d/60-wifi-powersave-off.conf`: desativa powersave Wi-Fi no desktop (AX210).
 - `overlays/desktop/usr/lib/systemd/system/flatpak-system-update.service`: atualiza Flatpaks de sistema e remove runtimes órfãos apenas com rede online.
 - `overlays/desktop/usr/lib/systemd/system/flatpak-system-update.timer`: dispara atualização de Flatpaks de sistema após 10m do boot e a cada 6h (sem `Persistent=true`, para o atraso pós-boot valer também após períodos desligado).
@@ -118,11 +118,11 @@
 - `overlays/base/usr/share/workstation/grub-custom.cfg`: drop-in lido pelo `41_custom.cfg` do bootupd que oculta o menu do GRUB com espera invisível de 1s (`Esc`/`F4`/`F8` abre o menu), respeitando `menu_auto_hide=0` e `menu_show_once_timeout`.
 - `overlays/base/usr/lib/bootupd/grub2-static/configs.d/12-menu-hidden.cfg`: aplica o menu oculto de 1s em instalações novas/regeneração do `grub.cfg` estático antes do `14_menu_show_once.cfg`.
 - `overlays/base/usr/lib/systemd/system/bootupd-grub-menu.service`: oneshot `PrivateMounts=yes` habilitada em `common-systemd.yml` para instalar o `custom.cfg` em instalações existentes a cada boot, sem mascarar falhas do script.
-- `overlays/hardware-x570/usr/bin/ene-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
-- `overlays/hardware-x570/usr/lib/systemd/system/ene-ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
-- `overlays/hardware-x570/usr/lib/systemd/system/ene-ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
-- `overlays/hardware-x570/usr/bin/x570-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
-- `overlays/hardware-x570/usr/lib/systemd/system/x570-acpitz-disable.service`: oneshot de boot habilitada em `hardware-x570.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
+- `overlays/x570/usr/bin/ene-ram-rgb-off`: localiza adaptadores SMBus PIIX4 por IDs PCI/sysfs e controladores ENE DRAM por assinatura (`0xA0`–`0xAF` e versão `DIMM_LED`/`AUDA`), gravando o modo Off (`mode`/`speed`/`direction` + apply) sem barramento ou endereço estático.
+- `overlays/x570/usr/lib/systemd/system/ene-ram-rgb-off.service`: oneshot no boot (`After=systemd-modules-load.service`) que executa o helper para apagar o RGB da RAM ENE.
+- `overlays/x570/usr/lib/systemd/system/ene-ram-rgb-off-resume.service`: reaplica o RGB off da RAM após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`).
+- `overlays/x570/usr/bin/x570-acpitz-disable`: desabilita zonas térmicas ACPI `acpitz` com trip `critical`/`hot` abaixo de 30 °C (PCT0/UAD0 falsas da Gigabyte X570), evitando o desligamento por proteção térmica após retomar de S3.
+- `overlays/x570/usr/lib/systemd/system/x570-acpitz-disable.service`: oneshot de boot habilitada em `x570.yml` para desarmar as zonas ACPI falsas antes do login/suspensão.
 
 ## Desktop KDE, Navegadores e Terminal
 
@@ -153,8 +153,8 @@
 - `overlays/rocm/usr/lib/tmpfiles.d/60-rocm-cdi.conf`: vincula `amdgpu.yaml` em `/run/cdi/` efêmero (padrão escaneado pelo Podman, sem arquivos em `/etc/cdi/`).
 - `overlays/rocm/usr/lib/environment.d/60-rocm.conf`: exporta `HSA_OVERRIDE_GFX_VERSION=10.3.0` para compatibilidade AMD ROCm/HIP na RX 6600 XT (`gfx1032` → `gfx1030`) e ativa `RUSTICL_ENABLE=radeonsi` para OpenCL no host.
 - `overlays/desktop/usr/lib/environment.d/60-desktop.conf`: exporta `LIBVA_DRIVER_NAME=radeonsi` para aceleração de vídeo AMD determinística; não define `FLATPAK_GL_DRIVERS` global, evitando conflito entre a poda no ambiente do usuário e a reinstalação pelo serviço de sistema.
-- `overlays/hardware-x570/etc/sensors.d/60-x570.conf`: oculta canais falsos do IT8792E e aplica labels/computes por endereço ISA (`*-isa-0a40`/`*-isa-0a60`, compatível com nome mainline e com sufixo SIV do driver out-of-tree).
-- `overlays/hardware-x570/usr/lib/modules-load.d/60-it87.conf`: carrega o driver `it87` no boot para expor o IT8792E (e o IT8688E nas imagens PoC).
+- `overlays/x570/etc/sensors.d/60-x570.conf`: oculta canais falsos do IT8792E e aplica labels/computes por endereço ISA (`*-isa-0a40`/`*-isa-0a60`, compatível com nome mainline e com sufixo SIV do driver out-of-tree).
+- `overlays/x570/usr/lib/modules-load.d/60-it87.conf`: carrega o driver `it87` no boot para expor o IT8792E (e o IT8688E nas imagens PoC).
 - `overlays/base/usr/lib/udev/rules.d/70-hardware.rules`: aplica `uaccess` em USB/Android ADB-Fastboot (`dc0201`/`ff4201`/`ff4203`, OPPO `22d9`), mantém `renderD*` 0666 do upstream e cria symlinks `dri/amdgpu-render`/`amdgpu-card` por driver.
 - `overlays/virt/usr/share/user-tmpfiles.d/60-virt-btrfs-nocow.conf`: aplica Btrfs NoCOW (`+C`) em imagens de VMs de usuário (`libvirt` e `gnome-boxes`).
 - `overlays/virt/usr/share/polkit-1/rules.d/60-libvirt.rules`: permite ao grupo `wheel` gerenciar libvirt/KVM localmente sem prompt de senha.

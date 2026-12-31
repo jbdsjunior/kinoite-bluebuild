@@ -34,7 +34,7 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
   | `cleanup.yml` | – | write | write |
 
   `packages: write` is required to publish signed images to GHCR (build) and delete old versions (cleanup); `actions: write` dispatches/deletes workflow runs.
-- **Public Keys Only:** Only public certificates/keys (`cosign.pub`, `overlays/hardware-x570/usr/share/it87/mok.der`) are tracked; private keys stay in the `SIGNING_SECRET` and `IT87_MOK_KEY` repository secrets, with `IT87_MOK_KEY` injected as a build-time env secret rather than a workspace file.
+- **Public Keys Only:** Only public certificates/keys (`cosign.pub`, `overlays/x570/usr/share/it87/mok.der`) are tracked; private keys stay in the `SIGNING_SECRET` and `IT87_MOK_KEY` repository secrets, with `IT87_MOK_KEY` injected as a build-time env secret rather than a workspace file.
 - **External RPM Repositories:** Terra and Tailscale are consumed with `gpgcheck=1` (RPM signatures are enforced) but `repo_gpgcheck=0`, to avoid transient CDN failures on `repomd.xml.asc`. Residual risk: repository metadata itself is unsigned, so a compromised or replayed metadata stream could attempt a downgrade/replay of otherwise validly signed packages.
 
 ## Accepted Residual Risks

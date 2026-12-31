@@ -160,7 +160,7 @@ jobs:
             fi
           fi
 
-          it87_pinned="$(sed -n 's/^COMMIT="\([0-9a-f]\{40\}\)"$/\1/p' overlays/hardware-x570/usr/libexec/it87-build)"
+          it87_pinned="$(sed -n 's/^COMMIT="\([0-9a-f]\{40\}\)"$/\1/p' overlays/x570/usr/libexec/it87-build)"
           if [[ -z "$it87_pinned" ]]; then
             echo "ERROR: could not parse it87 COMMIT" >&2
             exit 1
@@ -193,7 +193,7 @@ jobs:
           import sys
 
           old, new, src_dir = sys.argv[1:]
-          path = pathlib.Path("overlays/hardware-x570/usr/libexec/it87-build")
+          path = pathlib.Path("overlays/x570/usr/libexec/it87-build")
           text = path.read_text()
           if f'COMMIT="{old}"' not in text:
               raise SystemExit("ERROR: it87 COMMIT not found")
@@ -206,7 +206,7 @@ jobs:
                   raise SystemExit(f"ERROR: expected 1 hash entry for {name}, got {count}")
           path.write_text(text)
           PY
-              bash -n overlays/hardware-x570/usr/libexec/it87-build
+              bash -n overlays/x570/usr/libexec/it87-build
               cat > "$IT87_BODY" <<EOF
           Atualiza o pino manual do driver it87:
 
@@ -217,7 +217,7 @@ jobs:
           Valide o build antes do merge.
           EOF
               open_pr "$BRANCH_IT87" "chore(deps): bump frankcrawford/it87 to ${it87_latest:0:12}" "$IT87_BODY" \
-                overlays/hardware-x570/usr/libexec/it87-build
+                overlays/x570/usr/libexec/it87-build
             fi
           fi
 

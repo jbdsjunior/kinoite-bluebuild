@@ -5,11 +5,11 @@
 # DRAM RGB off). Remove this module from recipe-*.yml on other motherboards.
 modules:
   - type: copy
-    src: overlays/hardware-x570
+    src: overlays/x570
     dest: /
 
   # Stable MOK key secret (private key from GitHub Actions secret IT87_MOK_KEY;
-  # public cert is tracked at overlays/hardware-x570/usr/share/it87/mok.der).
+  # public cert is tracked at overlays/x570/usr/share/it87/mok.der).
   - type: script@v2
     secrets:
       - type: env

@@ -13,7 +13,7 @@ cosign.key
 *.cer
 *.der
 !overlays/nvidia/etc/pki/akmods/certs/akmods-ublue.der
-!overlays/hardware-x570/usr/share/it87/mok.der
+!overlays/x570/usr/share/it87/mok.der
 *.p7b
 id_rsa*
 id_ed25519*

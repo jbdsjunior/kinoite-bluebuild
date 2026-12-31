@@ -31,10 +31,10 @@ modules:
 
   # Configuration overlays and unit enablement last (native COPY cache).
   - from-file: modules/common-overlays.yml
-  - from-file: modules/hardware-x570.yml
+  - from-file: modules/x570.yml
   - from-file: modules/common-systemd.yml
 
   - type: signing@v1
 
   # Build-time sudoers mode + bootc container lint
-  - from-file: modules/common-build-finalize.yml
+  - from-file: modules/common-finalize.yml
