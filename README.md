@@ -114,8 +114,10 @@ duplicate-run guard; a failed build leaves the image stale and is retried on
 the next check; `nvidia` waits until the akmods kernel matches the base
 kernel). BlueBuild registry layer cache and zstd compression keep config-only
 changes small: overlay edits rebuild only trailing `COPY` layers instead of
-RPM/akmods/initramfs layers. Chunkah rechunking and SBOM generation are not
-part of the build workflow to keep builds within the 15-minute target; image
+RPM/akmods/initramfs layers. Chunkah rechunking (pinned to `v0.7.1`, up to
+128 content-based layers) keeps `bootc` upgrades small; warm-cache builds
+typically finish in 12-14 minutes, while cold or base-update builds can
+exceed 15 minutes. SBOM generation is not part of the build workflow; image
 signing, published-image verification and provenance attestation remain.
 Official BlueBuild modules are major-pinned (`@v1`; `default-flatpaks@v2`).
 Every recipe ends with `bootc container lint` at build time.

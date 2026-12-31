@@ -169,18 +169,18 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `use_cache`, `zstd`), assina com Cosign, verifica a imagem e atesta proveniência; sem chunkah/SBOM para manter o build em até 15 min.
+- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah` v0.7.1, `max_layers: 128`, `use_cache`, `zstd`), assina com Cosign, verifica a imagem e atesta proveniência; sem SBOM (build com cache ~12-14 min).
 - `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
 - `.github/workflows/build.yml`: prepara o secret `IT87_MOK_KEY` em `.kinoite-bluebuild/secrets/it87-mok.key` antes do build e remove logo após o step de build (`if: always()`; assinatura estável do driver it87).
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2h (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar; guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate de kernel.
 - `.github/workflows/cleanup.yml`: mantém 15 versões de imagem (`latest`/cache isentos), poda cache 64-hex além de 128 e limpa runs diariamente (`17 4 * * *`, 7 dias/mínimo 5); roda em push do workflow.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.
 - `.github/workflows/validate.yml`: CI de validação em PR/push com `actionlint`, `zizmor`, `shellcheck`, parsing de configs, pinos CLI, cobertura de `PROJECTS.md`, validade da MOK, `bluebuild validate` e `systemd-analyze`.
-- `.github/workflows/check-pins.yml`: checagem semanal dos pinos upstream (`frankcrawford/it87`, BlueBuild CLI) com issue única quando defasados.
+- `.github/workflows/check-pins.yml`: checagem semanal dos pinos upstream (`frankcrawford/it87`, BlueBuild CLI, Chunkah) com issue única quando defasados.
 - `.github/workflows/notify-failures.yml`: `workflow_run` abre/comenta issue única em falha e fecha automaticamente quando o workflow volta a passar (`main`).
 - `.github/workflows/scorecard.yml`: OpenSSF Scorecard semanal com SARIF no code scanning.
 - `.github/workflows/security-scan.yml`: varredura Trivy semanal (v0.77.0 fixado por SHA-256) de `kinoite-amd`/`kinoite-nvidia` HIGH/CRITICAL, resumo e issue.
-- `.github/renovate.json`: Renovate regex para `cli_version` e `blue-build-tag`.
+- `.github/renovate.json`: Renovate regex para `cli_version`, `blue-build-tag` e `chunkah-version`.
 - `overlays/base/usr/bin/status-alert`: registra alerta crítico no journal e via `wall` quando uma unidade falha.
 - `overlays/base/usr/lib/systemd/system/status-alert@.service`: unidade template acionada por `OnFailure`.
 - `overlays/base/usr/lib/systemd/system/fwupd-refresh.service.d/60-alert.conf`: `OnFailure=status-alert@%p.service` para o refresh do fwupd.
