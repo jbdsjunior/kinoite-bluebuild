@@ -172,16 +172,17 @@ jobs:
       - name: Verify systemd units
         run: |
           set -euo pipefail
-          if ! command -v systemd-analyze >/dev/null 2>&1; then
-            echo "systemd-analyze unavailable; skipping unit verification"
-            exit 0
-          fi
-          while IFS= read -r unit; do
-            out="$(systemd-analyze verify "$unit" 2>&1)" || true
-            filtered="$(printf '%s\n' "$out" | grep -vE "Command .* is not executable|\(man\)|Can't show |Failed to prepare filename|Unit .* not found|Failed to load" || true)"
-            if [[ -n "$(printf '%s' "$filtered" | tr -d '[:space:]')" ]]; then
-              echo "ERROR: systemd-analyze verify failed: $unit"
-              printf '%s\n' "$filtered"
-              exit 1
-            fi
-          done < <(git ls-files | grep -E '^overlays/.*\.(service|timer|socket)$' || true)
+          mapfile -t units < <(git ls-files | grep -E '^overlays/.*\.(service|timer|socket)$' || true)
+          sudo docker run --rm -v "$PWD:/repo:ro" -w /repo quay.io/fedora/fedora:45 \
+            bash -euo pipefail -c '
+              dnf -y --setopt=install_weak_deps=False install systemd >/dev/null
+              for unit in "$@"; do
+                out="$(systemd-analyze verify "$unit" 2>&1)" || true
+                filtered="$(printf "%s\n" "$out" | grep -vE "Command .* is not executable|\(man\)|Can.t show " || true)"
+                if [[ -n "$(printf "%s" "$filtered" | tr -d "[:space:]")" ]]; then
+                  echo "ERROR: systemd-analyze verify failed: $unit"
+                  printf "%s\n" "$filtered"
+                  exit 1
+                fi
+              done
+            ' _ "${units[@]}"
