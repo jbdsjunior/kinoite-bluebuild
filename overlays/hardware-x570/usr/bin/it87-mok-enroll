@@ -1,0 +1,31 @@
+#!/usr/bin/bash
+# Import the project's stable MOK certificate so the signed out-of-tree it87
+# module can load under Secure Boot. Run with sudo; MOK Manager confirmation
+# happens on the following reboot (one-time per machine).
+set -euo pipefail
+
+if [[ "$(id -u)" -ne 0 ]]; then
+    echo "ERROR: run with sudo: sudo it87-mok-enroll" >&2
+    exit 1
+fi
+
+cert=/usr/share/it87/mok.der
+if [[ ! -r "$cert" ]]; then
+    echo "ERROR: missing $cert" >&2
+    exit 1
+fi
+
+if mokutil --test-key "$cert" 2>&1 | grep -q "is already enrolled"; then
+    echo "MOK certificate already enrolled: $cert"
+    exit 0
+fi
+
+mokutil --import "$cert"
+cat <<'MSG'
+
+Next steps:
+  1. Reboot (sudo systemctl reboot).
+  2. In MOK Manager choose Enroll MOK -> Continue -> Yes, enter the
+     temporary password, then Reboot.
+  3. Verify after boot: modinfo -F signer it87 && sensors
+MSG

@@ -1,0 +1,65 @@
+#!/usr/bin/bash
+# Build the out-of-tree it87 hwmon driver (IT8688E support) for the image
+# kernel, sign it with the project's stable MOK key supplied as a build secret,
+# and keep the pinned source for GPL compliance and inspection.
+set -euo pipefail
+
+COMMIT="199d95835900468d05370419f747ba2769bf212e"
+BASE_URL="https://raw.githubusercontent.com/frankcrawford/it87/${COMMIT}"
+declare -A SHA256=(
+    [it87.c]="d1252d915d217322b519901455ec5a85da3ec38aefb2972c8987f74d65180c9d"
+    [compat.h]="158d4673277db4a0fbd8f1afed18c9b84cfb48e5fc12f14abf46e5d1be0ce083"
+    [Makefile]="7f9ab09786229f56183600acfe693a15e89e809414650c8744ab12d67e341ede"
+    [COPYING]="32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670"
+)
+
+mok_key=/tmp/it87-mok.key
+cert=/usr/share/it87/mok.der
+[[ -r "$mok_key" ]] || { echo "ERROR: build secret IT87_MOK_KEY missing" >&2; exit 1; }
+[[ -r "$cert" ]] || { echo "ERROR: missing $cert" >&2; exit 1; }
+
+kver="$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | sort -V | tail -n1)"
+[[ -n "$kver" ]] || { echo "ERROR: could not determine image kernel version" >&2; exit 1; }
+
+work="$(mktemp -d /tmp/it87-build.XXXXXX)"
+trap 'rm -rf "$work"' EXIT
+
+rpm -qa --qf '%{NAME}\n' | sort -u > "$work/before.rpm"
+dnf5 -y install --setopt=install_weak_deps=False \
+    gcc make "kernel-devel-${kver}" openssl kmod xz curl tar >/dev/null
+rpm -qa --qf '%{NAME}\n' | sort -u > "$work/after.rpm"
+comm -13 "$work/before.rpm" "$work/after.rpm" > "$work/added.rpm"
+
+cert_pub="$(openssl x509 -inform DER -in "$cert" -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum)"
+key_pub="$(openssl pkey -in "$mok_key" -pubout -outform DER | sha256sum)"
+[[ "$cert_pub" == "$key_pub" ]] || { echo "ERROR: IT87_MOK_KEY does not match $cert" >&2; exit 1; }
+openssl x509 -inform DER -in "$cert" -out "$work/mok.pem"
+
+src="$work/it87"
+mkdir -p "$src"
+for file in it87.c compat.h Makefile COPYING; do
+    curl -fsSL --retry 5 --retry-delay 2 -o "$src/$file" "${BASE_URL}/${file}"
+    echo "${SHA256[$file]}  $src/$file" | sha256sum -c - >/dev/null
+done
+
+make -C "$src" TARGET="$kver" DRIVER_VERSION="stable-${COMMIT:0:12}" modules
+
+sign_file="/usr/src/kernels/${kver}/scripts/sign-file"
+[[ -x "$sign_file" ]] || { echo "ERROR: missing $sign_file" >&2; exit 1; }
+"$sign_file" sha256 "$mok_key" "$work/mok.pem" "$src/it87.ko"
+
+xz -f -C crc32 "$src/it87.ko"
+moddest="/usr/lib/modules/${kver}/updates/it87.ko.xz"
+install -Dm0644 "$src/it87.ko.xz" "$moddest"
+mkdir -p /usr/src/it87
+install -m0644 "$src/it87.c" "$src/compat.h" "$src/Makefile" "$src/COPYING" /usr/src/it87/
+depmod -a "$kver"
+
+[[ "$(modinfo -F signer "$moddest")" == "kinoite-it87" ]] || { echo "ERROR: unexpected module signer" >&2; exit 1; }
+modinfo -F vermagic "$moddest" | grep -q "$kver" || { echo "ERROR: module vermagic mismatch" >&2; exit 1; }
+
+if [[ -s "$work/added.rpm" ]]; then
+    mapfile -t added < "$work/added.rpm"
+    dnf5 -y --setopt=clean_requirements_on_remove=False remove "${added[@]}"
+fi
+dnf5 clean all >/dev/null

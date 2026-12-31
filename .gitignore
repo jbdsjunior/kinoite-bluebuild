@@ -16,6 +16,7 @@ cosign.key
 *.der
 # Tracked public MOK certificate; any future public .der needs an explicit negation here.
 !overlays/nvidia/etc/pki/akmods/certs/akmods-ublue.der
+!overlays/hardware-x570/usr/share/it87/mok.der
 *.p7b
 id_rsa*
 id_ed25519*
@@ -88,6 +89,7 @@ AGENTS.md
 .kinoite-bluebuild/archive/
 .kinoite-bluebuild/bin/
 .kinoite-bluebuild/tmp/
+.kinoite-bluebuild/secrets/
 
 # Local validation & diagnostic scripts (kept local-only)
 scripts/

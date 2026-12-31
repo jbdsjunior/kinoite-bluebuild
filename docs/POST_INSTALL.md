@@ -36,6 +36,18 @@ Com UEFI Secure Boot ativo, `nvidia.ko`/`nvidia-uvm.ko` exigem o certificado MOK
 2. Reinicie (`systemctl reboot`); no MOK Manager (UEFI), selecione **Enroll MOK** -> **Continue** -> **Yes**, digite a senha e confirme com **Reboot**.
 3. O certificado fica na NVRAM da placa-mãe e updates não pedem nova confirmação. Verificação: `nvidia-smi`.
 
+### 1.2 MOK do driver it87 (sensores IT8688E — uma vez por máquina)
+
+O driver out-of-tree do IT8688E é assinado com a MOK estável do projeto (`/usr/share/it87/mok.der`); a mesma chave vale para todas as atualizações da imagem.
+
+```bash
+sudo it87-mok-enroll
+sudo systemctl reboot
+# MOK Manager: Enroll MOK -> Continue -> Yes -> senha temporária -> Reboot
+```
+
+Verificação: `modinfo -F signer it87` (`kinoite-it87`) e `sensors`.
+
 ## 2. Instalação e desbloqueio TPM 2.0 (PCR 7 + 14)
 
 ### 2.1 Particionamento
@@ -56,7 +68,7 @@ Opcional: `sudo luks-tpm-setup /dev/nvme0n1p3 --pin` especifica o dispositivo; `
 
 Com `--pin`, o disco só descriptografa após o PIN no boot; com `--no-pin`, o fTPM descriptografa sozinho em ~1s. Nos dois modos, PCR 7 + 14 verificam firmware e bootloader, impedindo acesso se o NVMe for removido fisicamente.
 
-Após atualizar firmware UEFI ou inscrever novas chaves MOK, digite a senha manual no primeiro boot e re-execute o comando (`--pin` ou `--no-pin`); o slot TPM é recriado de forma idempotente.
+Para boot automático sem digitar senha, use `--no-pin` (TPM sem PIN; mantenha a recovery key offline). Após atualizar firmware UEFI ou inscrever novas chaves MOK, digite a senha uma vez e re-execute `luks-tpm-setup --no-pin`; o slot TPM é recriado de forma idempotente e o PCR 7+14 volta a casar. Com a MOK estável do projeto isso não se repete a cada atualização de imagem.
 
 ## 3. Montagens FUSE de nuvem (Rclone)
 

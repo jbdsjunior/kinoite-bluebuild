@@ -92,7 +92,7 @@ sudo bootc switch quay.io/fedora/fedora-kinoite:latest
 | [`recipes/`](recipes/) | Declarative BlueBuild OCI recipes (`recipe-amd.yml`, `recipe-nvidia.yml`, `modules/*.yml`) |
 | [`overlays/`](overlays/) | Per-domain rootfs configuration trees copied with native `COPY` layers for fast incremental rebuilds |
 | [`overlays/base/`](overlays/base/) | Portable core system overlays (sysctl, tmpfiles, systemd, udev, ZRAM, security, boot/kargs) and utilities (`luks-tpm-setup`, `bootupd-grub-menu`) |
-| [`overlays/hardware-x570/`](overlays/hardware-x570/) | Optional Gigabyte X570 workstation overrides (IT8792E sensor filter, SMBus karg, ACPI thermal workaround, ENE RAM RGB off) |
+| [`overlays/hardware-x570/`](overlays/hardware-x570/) | Optional Gigabyte X570 workstation overrides (signed out-of-tree it87 driver for IT8688E/IT8792E, SMBus karg, ACPI thermal workaround, ENE RAM RGB off) |
 | [`overlays/desktop/`](overlays/desktop/) | Desktop overlays (KDE Plasma vendor defaults, fonts, Konsole, browser flags/policies, Flatpak timers) |
 | [`overlays/shell/`](overlays/shell/) | Shell & CLI overlays (`/usr/share/workstation/profile.d/` with build-time symlinks in `/etc/profile.d/`, Starship, Fastfetch, Topgrade) |
 | [`overlays/rclone/`](overlays/rclone/) | Cloud storage overlays (Rclone user service and Google Drive / OneDrive profiles) |

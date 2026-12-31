@@ -18,7 +18,11 @@
 - `recipes/` reúne os manifestos (`recipe-*.yml`) e `recipes/modules/` os módulos; `nvidia-akmods.yml` e `nvidia-config.yml` são exclusivos da `kinoite-nvidia`.
 - `overlays/` contém os trees de configuração separados por domínio e copiados com módulos `copy` (camadas OCI nativas, sem o bind-mount de `files/` em cada `RUN`), promovendo cache incremental na mudança de configurações.
 - `overlays/base/` contém as configurações fundamentais portáveis do sistema (kernel, ZRAM, rede, segurança, udev, manutenção e utilitários).
-- `overlays/hardware-x570/` isola os overrides opcionais da placa Gigabyte X570 AORUS PRO WIFI (sensores IT8792E com autoload, karg SMBus, zonas ACPI falsas e RGB off da RAM ENE).
+- `overlays/hardware-x570/` isola os overrides opcionais da placa Gigabyte X570 AORUS PRO WIFI (driver it87 out-of-tree para IT8688E/IT8792E com MOK estável, karg SMBus, zonas ACPI falsas e RGB off da RAM ENE).
+- `overlays/hardware-x570/usr/libexec/it87-build`: compila o driver `frankcrawford/it87` fixado por commit/SHA-256 contra o kernel da imagem e assina com a MOK estável fornecida pelo secret `IT87_MOK_KEY`.
+- `overlays/hardware-x570/usr/bin/it87-mok-enroll`: importa `/usr/share/it87/mok.der` via `mokutil` (enrollment único por máquina).
+- `overlays/hardware-x570/usr/share/it87/mok.der`: certificado público da MOK estável do projeto (`CN=kinoite-it87`).
+- `overlays/hardware-x570/usr/share/doc/it87/README.txt`: instruções de enrollment MOK, desbloqueio TPM sem PIN e verificação.
 - `overlays/desktop/` contém as configurações de ambiente desktop KDE Plasma (defaults vendor `/usr/share/kde-settings` e conffiles `/etc`), fontes, Konsole e timers Flatpak.
 - `overlays/shell/` contém as configurações de shell, prompt Starship, Fastfetch e wrapper Topgrade.
 - `overlays/rclone/` contém as definições de montagem automática em nuvem via Rclone.
@@ -57,7 +61,7 @@
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
 - `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `fwupd-refresh`, `btrfs-scrub-home`, `hwmon-snapshot`; serviços `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`.
 - `recipes/modules/common-systemd.yml`: mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `intel_lpmd`, `thermald`, `mcelog` e `grub-boot-success.timer`.
-- `recipes/modules/hardware-x570.yml`: copia `overlays/hardware-x570/` e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
+- `recipes/modules/hardware-x570.yml`: copia `overlays/hardware-x570/`, compila/assina o driver `it87` com a MOK estável (`IT87_MOK_KEY`) e habilita `x570-acpitz-disable.service`, `ene-ram-rgb-off.service` e `ene-ram-rgb-off-resume.service` (removível em outras placas-mãe).
 
 ## Kernel Arguments e Isolamento NVIDIA
 
@@ -167,6 +171,7 @@
 
 - `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (`cli_version v0.9.44`, `chunkah` fixado em `v0.7.1`, `use_cache`, `max_layers: 128`, `zstd`) e assina com Cosign.
 - `.github/workflows/build.yml`: em `push` na `main` escolhe sabores afetados por `overlays/`, `files/`, `recipes/` e `cosign.pub`; `workflow_dispatch` e `check-updates` seguem como entradas.
+- `.github/workflows/build.yml`: prepara o secret `IT87_MOK_KEY` em `.kinoite-bluebuild/secrets/it87-mok.key` antes do build e remove após o job (assinatura estável do driver it87).
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`/`push`, retentativa e gate akmods `nvidia`).
 - `.github/workflows/cleanup.yml`: mantém as 15 versões de imagem mais recentes (`latest`/cache isentos), poda versões de cache de camadas com hash 64-hex além de 128 e limpa históricos de runs diariamente (`17 4 * * *`) mantendo 7 dias e mínimo de 5 runs.
 - `.github/dependabot.yml`: verifica semanalmente atualizações das GitHub Actions.

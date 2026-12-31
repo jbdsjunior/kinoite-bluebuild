@@ -147,6 +147,19 @@ jobs:
             exit 1
           fi
 
+      - name: Stage stable MOK signing key
+        env:
+          IT87_MOK_KEY: ${{ secrets.IT87_MOK_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${IT87_MOK_KEY:-}" ]]; then
+            echo "ERROR: secrets.IT87_MOK_KEY is not configured." >&2
+            exit 1
+          fi
+          install -d -m 0700 .kinoite-bluebuild/secrets
+          umask 077
+          printf '%s\n' "${IT87_MOK_KEY}" > .kinoite-bluebuild/secrets/it87-mok.key
+
       - name: Build Custom ${{ matrix.flavor }} Image
         uses: blue-build/github-action@3a328f18d881fbaeacabc338776775a6c12057a8 # v1.15.1
         with:
@@ -177,3 +190,7 @@ jobs:
           # Pin Chunkah instead of the CLI default floating latest; CLI 0.9.44
           # cannot parse full 64-char digests (SHA256_LEN=32), so use a tag.
           build_opts: --compression-format zstd --chunkah-version v0.7.1
+
+      - name: Remove MOK signing key
+        if: always()
+        run: rm -rf .kinoite-bluebuild/secrets
