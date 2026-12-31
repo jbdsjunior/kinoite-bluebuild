@@ -183,7 +183,7 @@
 - `.github/renovate.json`: Renovate regex para `cli_version`, `blue-build-tag` e `chunkah-version`.
 - `overlays/base/usr/bin/status-alert`: registra alerta crítico no journal e via `wall` quando uma unidade falha.
 - `overlays/base/usr/lib/systemd/system/status-alert@.service`: unidade template acionada por `OnFailure`.
-- `overlays/base/usr/lib/systemd/system/fwupd-refresh.service.d/60-alert.conf`: `OnFailure=status-alert@%N.service` para o refresh do fwupd.
+- `overlays/base/usr/lib/systemd/system/fwupd-refresh.service.d/60-alert.conf`: `OnFailure=status-alert@%p.service` para o refresh do fwupd.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
 
 ## Invariantes e Critérios de Software
