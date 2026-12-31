@@ -265,6 +265,10 @@ jobs:
 
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        env:
+          # Fedora packages live in the RPM database; skip full file/language scans.
+          SYFT_DEFAULT_CATALOGERS: rpm-db-cataloger
+          SYFT_SELECT_CATALOGERS: "-file"
         with:
           image: ghcr.io/${{ steps.repo.outputs.owner }}/kinoite-${{ matrix.flavor }}@${{ steps.verify.outputs.digest }}
           registry-username: ${{ github.actor }}
