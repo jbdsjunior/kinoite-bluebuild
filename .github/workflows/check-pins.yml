@@ -1,0 +1,68 @@
+name: check-pins
+
+on:
+  schedule:
+    - cron: "29 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: check-pins
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check pinned upstream sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check pinned upstream revisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          report_outdated() {
+            local title="$1" body="$2" existing
+            existing="$(gh issue list --repo "$REPO" --state open --limit 50 --json number,title \
+              --jq ".[] | select(.title == \"${title}\") | .number" | head -n 1 || true)"
+            if [[ -n "$existing" ]]; then
+              echo "Already tracked in issue #${existing}: ${title}"
+            else
+              gh issue create --repo "$REPO" --title "$title" --body "$body"
+            fi
+          }
+
+          it87_pinned="$(sed -n 's/^COMMIT="\([0-9a-f]\{40\}\)"$/\1/p' overlays/hardware-x570/usr/libexec/it87-build)"
+          if [[ -z "$it87_pinned" ]]; then
+            echo "ERROR: could not parse it87 COMMIT" >&2
+            exit 1
+          fi
+          it87_latest="$(git ls-remote https://github.com/frankcrawford/it87.git HEAD | awk '{print $1}')"
+          if [[ -n "$it87_latest" && "$it87_pinned" != "$it87_latest" ]]; then
+            report_outdated \
+              "Pinned upstream update: frankcrawford/it87" \
+              "Pin atual: \`${it87_pinned}\`; HEAD upstream: \`${it87_latest}\`. Atualize COMMIT e os SHA-256 de it87.c/compat.h/Makefile/COPYING em overlays/hardware-x570/usr/libexec/it87-build e valide o build."
+          fi
+
+          cli_pinned="$(sed -n 's/^[[:space:]]*cli_version:[[:space:]]*v\([^[:space:]]*\).*/\1/p' .github/workflows/build.yml | head -n 1)"
+          if [[ -z "$cli_pinned" ]]; then
+            echo "ERROR: could not parse cli_version" >&2
+            exit 1
+          fi
+          cli_latest="$(gh api repos/blue-build/cli/releases/latest --jq .tag_name | sed 's/^v//')"
+          if [[ -n "$cli_latest" && "$cli_pinned" != "$cli_latest" ]]; then
+            report_outdated \
+              "Pinned upstream update: blue-build/cli" \
+              "cli_version atual: \`v${cli_pinned}\`; última release: \`v${cli_latest}\`. Atualize cli_version e blue-build-tag nas receitas e valide as imagens."
+          fi
