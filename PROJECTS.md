@@ -48,11 +48,11 @@
 - `recipes/recipe-nvidia.yml`: compila a imagem `kinoite-nvidia` com a AMD como GPU primária de display e a NVIDIA para CUDA/offload. Registra o label `io.github.jbdsjunior.akmods.fingerprint` para o check-updates detectar atualização do akmods NVIDIA.
 - `recipes/modules/common-overlays.yml`: copia com `type: copy` os overlays de domínio compartilhados (`rclone`, `virt`, `rocm`, `tailscale`, `shell`, `base`, `desktop`), do menos ao mais volátil.
 - `recipes/modules/common-build-finalize.yml`: aplica em build-time `chmod 0440` em `/etc/sudoers.d/60-bootc-nopasswd` (sem mutação de metadata em runtime) e executa `bootc container lint` como estágio final do build.
-- `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`).
+- `recipes/modules/common-fonts.yml`: instala Nerd Fonts (`FiraCode`, `JetBrainsMono`, `NerdFontsSymbolsOnly`) e tipografia do sistema RPM (`rsms-inter-vf-fonts`).
 - `recipes/modules/common-debloat.yml`: remove bloatware RPM da base (`firefox`, `plasma-discover-rpm-ostree`, `plasma-discover-notifier`, `kaccounts-fedora`, `kdebugsettings`) via `dnf` (`auto-remove: true`), mantendo `plasma-discover` apenas para Flatpak.
 - `recipes/modules/common-multimedia.yml`: habilita `rpmfusion` (`cleanup: true`) e instala `ffmpeg`, `pipewire-codec-aptx` (aptX/aptX-HD), `libheif-freeworld`, plugins GStreamer e aceleração AMD (`mesa-va-drivers-freeworld`, `mesa-libOpenCL`).
 - `recipes/modules/common-virt.yml`: instala a pilha KVM/libvirt (`@virtualization`, `gnome-boxes`, excluindo `virt-viewer`).
-- `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `rsms-inter-vf-fonts`, `i2c-tools`, CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`) e FUSE2.
+- `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/common-tools.yml`: instala `sysstat` (métricas históricas) e `rasdaemon` (eventos MCE/EDAC/RAS) para diagnóstico de travamentos.
 - `recipes/modules/nvidia-akmods.yml`: compila `nvidia-open` (`MULTILIB=0`) antes do `initramfs`, sem embutir configurações de usuário.
 - `recipes/modules/nvidia-config.yml`: aplica `overlays/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e mascara `nvidia-powerd.service` (sem suporte a Dynamic Boost no desktop).

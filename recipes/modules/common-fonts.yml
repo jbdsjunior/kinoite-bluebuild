@@ -8,3 +8,9 @@ modules:
         - FiraCode
         - JetBrainsMono
         - NerdFontsSymbolsOnly
+
+  # System UI Typography (RPM)
+  - type: dnf@v1
+    install:
+      packages:
+        - rsms-inter-vf-fonts

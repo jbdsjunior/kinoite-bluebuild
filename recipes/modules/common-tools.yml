@@ -13,9 +13,8 @@ modules:
 
     install:
       packages:
-        # Localization & Typography
+        # Localization
         - langpacks-pt_BR
-        - rsms-inter-vf-fonts
 
         # Containers & Development
         - distrobox
