@@ -149,7 +149,7 @@
 - `overlays/shell/usr/share/fastfetch/config.jsonc`: define layout compacto com logo pequeno, ícones Nerd Font e telemetria de hardware (CPU, Dual-GPU, ZRAM, Btrfs), carregado sempre por `50-shell-prompt.sh` com precedência sobre configuração local.
 - `overlays/shell/usr/share/workstation/profile.d/50-shell-prompt.sh`: inicializa Starship e exibe Fastfetch uma vez por terminal/aba interativa, fora de IDEs; symlink build-time em `overlays/shell/etc/profile.d/50-shell-prompt.sh`.
 - `overlays/shell/usr/share/workstation/profile.d/60-shell-aliases.sh`: aliases de terminal, proteção interativa, wrapper `_ws_topgrade` e atalhos GPU; symlink build-time em `overlays/shell/etc/profile.d/60-shell-aliases.sh`.
-- `overlays/shell/usr/share/topgrade/topgrade.toml`: Topgrade não interativo com `bootc = true`; passo `gearlever` nativo desabilitado e substituído por comando customizado com `--force` (AppImage em execução).
+- `overlays/shell/usr/share/topgrade/topgrade.toml`: Topgrade não interativo com `bootc = true`; comando `Gear Lever` customizado com `--force` (AppImage em execução) filtra o aviso inofensivo de credenciais do `xdg-dbus-proxy`.
 
 ## IA, CDI, Periféricos, Virtualização e Nuvem
 

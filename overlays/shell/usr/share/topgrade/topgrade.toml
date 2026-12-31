@@ -17,5 +17,6 @@ bootc = true
 rpm_ostree = false
 
 [commands]
-# --force updates AppImages even while the app is running (native gearlever step omits it)
-"Gear Lever" = "flatpak run it.mijorus.gearlever --update --all --yes --force"
+# --force updates AppImages even while the app is running (native gearlever step omits it).
+# Filter the harmless xdg-dbus-proxy warning emitted when the Flatpak CLI exits quickly.
+"Gear Lever" = "bash -c \"set -o pipefail; flatpak run it.mijorus.gearlever --update --all --yes --force 2>&1 | { grep -v 'Error writing credentials to socket' || true; }\""
