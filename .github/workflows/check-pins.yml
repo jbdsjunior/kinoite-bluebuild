@@ -13,35 +13,28 @@ concurrency:
 
 jobs:
   check:
-    name: Check pinned upstream sources
+    name: Check and update pinned upstream sources
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: read
-      issues: write
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Check pinned upstream revisions
+      - name: Update pinned upstream revisions
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
-          report_outdated() {
-            local title="$1" body="$2" existing
-            existing="$(gh issue list --repo "$REPO" --state open --limit 50 --json number,title \
-              --jq ".[] | select(.title == \"${title}\") | .number" | head -n 1 || true)"
-            if [[ -n "$existing" ]]; then
-              echo "Already tracked in issue #${existing}: ${title}"
-            else
-              gh issue create --repo "$REPO" --title "$title" --body "$body"
-            fi
-          }
+          BRANCH="chore/update-upstream-pins"
+          BODY_FILE="${RUNNER_TEMP}/pin-updates.md"
+          UPDATES=()
 
           it87_pinned="$(sed -n 's/^COMMIT="\([0-9a-f]\{40\}\)"$/\1/p' overlays/hardware-x570/usr/libexec/it87-build)"
           if [[ -z "$it87_pinned" ]]; then
@@ -49,10 +42,43 @@ jobs:
             exit 1
           fi
           it87_latest="$(git ls-remote https://github.com/frankcrawford/it87.git HEAD | awk '{print $1}')"
-          if [[ -n "$it87_latest" && "$it87_pinned" != "$it87_latest" ]]; then
-            report_outdated \
-              "Pinned upstream update: frankcrawford/it87" \
-              "Pin atual: \`${it87_pinned}\`; HEAD upstream: \`${it87_latest}\`. Atualize COMMIT e os SHA-256 de it87.c/compat.h/Makefile/COPYING em overlays/hardware-x570/usr/libexec/it87-build e valide o build."
+          if [[ -z "$it87_latest" ]]; then
+            echo "ERROR: could not resolve it87 HEAD" >&2
+            exit 1
+          fi
+          if [[ "$it87_pinned" != "$it87_latest" ]]; then
+            if [[ ! "$it87_latest" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "ERROR: unexpected it87 HEAD: ${it87_latest}" >&2
+              exit 1
+            fi
+            src_dir="$(mktemp -d)"
+            trap 'rm -rf "$src_dir"' EXIT
+            for file in it87.c compat.h Makefile COPYING; do
+              curl -fsSL --retry 3 --retry-delay 2 \
+                "https://raw.githubusercontent.com/frankcrawford/it87/${it87_latest}/${file}" \
+                -o "${src_dir}/${file}"
+            done
+            python3 - "$it87_pinned" "$it87_latest" "$src_dir" <<'PY'
+          import hashlib
+          import pathlib
+          import re
+          import sys
+
+          old, new, src_dir = sys.argv[1:]
+          path = pathlib.Path("overlays/hardware-x570/usr/libexec/it87-build")
+          text = path.read_text()
+          if f'COMMIT="{old}"' not in text:
+              raise SystemExit("ERROR: it87 COMMIT not found")
+          text = text.replace(f'COMMIT="{old}"', f'COMMIT="{new}"', 1)
+          for name in ("it87.c", "compat.h", "Makefile", "COPYING"):
+              digest = hashlib.sha256((pathlib.Path(src_dir) / name).read_bytes()).hexdigest()
+              pattern = re.compile(r"(\[" + re.escape(name) + r"\]=\")[0-9a-f]{64}(\")")
+              text, count = pattern.subn(r"\g<1>" + digest + r"\g<2>", text)
+              if count != 1:
+                  raise SystemExit(f"ERROR: expected 1 hash entry for {name}, got {count}")
+          path.write_text(text)
+          PY
+            UPDATES+=("- \`frankcrawford/it87\`: \`${it87_pinned}\` -> \`${it87_latest}\` (COMMIT e SHA-256 atualizados).")
           fi
 
           cli_pinned="$(sed -n 's/^[[:space:]]*cli_version:[[:space:]]*v\([^[:space:]]*\).*/\1/p' .github/workflows/build.yml | head -n 1)"
@@ -61,8 +87,63 @@ jobs:
             exit 1
           fi
           cli_latest="$(gh api repos/blue-build/cli/releases/latest --jq .tag_name | sed 's/^v//')"
-          if [[ -n "$cli_latest" && "$cli_pinned" != "$cli_latest" ]]; then
-            report_outdated \
-              "Pinned upstream update: blue-build/cli" \
-              "cli_version atual: \`v${cli_pinned}\`; última release: \`v${cli_latest}\`. Atualize cli_version e blue-build-tag nas receitas e valide as imagens."
+          if [[ ! "$cli_latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "ERROR: unexpected blue-build/cli release: ${cli_latest}" >&2
+            exit 1
+          fi
+          if [[ "$cli_pinned" != "$cli_latest" ]]; then
+            python3 - "$cli_pinned" "$cli_latest" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          old, new = sys.argv[1:]
+          targets = [
+              (pathlib.Path(".github/workflows/build.yml"), "cli_version"),
+              (pathlib.Path("recipes/recipe-amd.yml"), "blue-build-tag"),
+              (pathlib.Path("recipes/recipe-nvidia.yml"), "blue-build-tag"),
+          ]
+          for path, key in targets:
+              text = path.read_text()
+              pattern = re.compile(r"^([ \t]*" + re.escape(key) + r":[ \t]*)" + "v" + re.escape(old) + r"([ \t]*)$", re.M)
+              text, count = pattern.subn(r"\g<1>v" + new + r"\g<2>", text)
+              if count != 1:
+                  raise SystemExit(f"ERROR: expected 1 {key} entry in {path}, got {count}")
+              path.write_text(text)
+          PY
+            UPDATES+=("- \`blue-build/cli\`: \`v${cli_pinned}\` -> \`v${cli_latest}\` (\`cli_version\` e \`blue-build-tag\` atualizados).")
+          fi
+
+          if (( ${#UPDATES[@]} == 0 )); then
+            echo "All pinned upstreams are current."
+            exit 0
+          fi
+
+          {
+            echo "Atualizações automáticas de pinos manuais não cobertos pelo Dependabot:"
+            echo
+            printf '%s\n' "${UPDATES[@]}"
+            echo
+            echo "Valide o build antes do merge."
+          } > "$BODY_FILE"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+          git checkout -B "$BRANCH"
+          git add .github/workflows/build.yml recipes/recipe-amd.yml recipes/recipe-nvidia.yml overlays/hardware-x570/usr/libexec/it87-build
+          if git diff --cached --quiet; then
+            echo "No file changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(pins): update pinned upstream revisions"
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+
+          pr_number="$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [[ -n "$pr_number" ]]; then
+            gh pr edit "$pr_number" --repo "$REPO" --body-file "$BODY_FILE"
+            echo "Updated PR #${pr_number}"
+          else
+            gh pr create --repo "$REPO" --base main --head "$BRANCH" \
+              --title "chore(pins): update pinned upstream revisions" --body-file "$BODY_FILE"
           fi
