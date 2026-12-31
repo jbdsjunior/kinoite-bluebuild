@@ -171,7 +171,7 @@
 - `.github/workflows/build.yml`: acionado apenas por `workflow_dispatch` (`all`/`amd`/`nvidia`) e por `check-updates`; sem gatilho de `push`.
 - `.github/workflows/build.yml`: expõe `IT87_MOK_KEY` via env ao build (sem arquivo no workspace) para assinar o driver it87.
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`, retentativa e gate de kernel).
-- `.github/workflows/check-pins.yml`: semanalmente (segunda, 05:29 UTC) atualiza `blue-build-tag` das receitas e commit/SHA-256 do `frankcrawford/it87`, abrindo ou atualizando PR automático quando há mudanças.
+- `.github/workflows/update-upstream-pins.yml`: semanalmente (segunda, 05:29 UTC) atualiza `blue-build-tag` das receitas e commit/SHA-256 do `frankcrawford/it87`, abrindo ou atualizando PR automático quando há mudanças.
 - `.github/workflows/cleanup.yml`: mantém as 15 versões de imagem mais recentes (`latest`/cache isentos), poda cache de camadas 64-hex além de 128 com retry/backoff e resumo no step summary, e limpa runs diariamente (`17 4 * * *`, 7 dias/mínimo 5).
 - `.github/dependabot.yml`: verifica semanalmente (segunda, 05:23 UTC) GitHub Actions com cooldown 7/30/7/3 dias, grupos separados para security-updates, minor/patch e major.
 - `overlays/base/usr/bin/status-alert`: registra alerta crítico no journal e via `wall` quando uma unidade falha.

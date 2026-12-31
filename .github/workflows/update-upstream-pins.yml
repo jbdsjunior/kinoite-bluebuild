@@ -1,4 +1,4 @@
-name: check-pins
+name: update-upstream-pins
 
 on:
   schedule:
@@ -8,12 +8,12 @@ on:
 permissions: {}
 
 concurrency:
-  group: check-pins
+  group: update-upstream-pins
   cancel-in-progress: false
 
 jobs:
   check:
-    name: Check and update pinned upstream sources
+    name: Update pinned upstream sources
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

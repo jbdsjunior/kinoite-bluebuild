@@ -154,7 +154,7 @@ jobs:
           # Built-in runner disk cleanup (replaces the old manual rm -rf step)
           maximize_build_space: true
           retry_push_count: 3
-          # Pinned per recipe blue-build-tag (Dependabot does not cover it; check-pins updates).
+          # Pinned per recipe blue-build-tag (Dependabot does not cover it; update-upstream-pins updates).
           cli_version: ${{ steps.cli.outputs.version }}
           # Verify the BlueBuild CLI/modules installer images via SLSA/cosign before building.
           verify_install: true
