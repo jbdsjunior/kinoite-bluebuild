@@ -1,11 +1,12 @@
 name: check-updates
 
 # Hourly, compare each recipe's base tag digest with the published image base
-# digest (and NVIDIA akmods fingerprint/kernel gate), and detect new commits on
-# main since the newest successful image build; dispatch build.yml when stale
-# or when the repository changed. This is the only poller that triggers builds
-# (build.yml has no push trigger). Recipes stay tag-based so BlueBuild resolves
-# the digest. build.yml title is build (flavor); keep the matcher in sync.
+# digest (and NVIDIA akmods fingerprint/kernel gate), and detect image-affecting
+# commits on main (recipes/ overlays/ files/ cosign.pub) since the newest
+# successful image build; dispatch build.yml when stale or when image inputs
+# changed. Docs/CI-only commits do not rebuild. This is the only poller that
+# triggers builds (build.yml has no push trigger). Recipes stay tag-based so
+# BlueBuild resolves the digest. build.yml title is build (flavor); keep in sync.
 
 on:
   schedule:
@@ -247,16 +248,25 @@ jobs:
           last_built_sha="$(gh api "repos/${REPO}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || true)"
           repo_changed=false
           repo_flavors=""
+          image_files=""
           if [ -n "$last_built_sha" ] && [ "$current_sha" != "$last_built_sha" ]; then
-            # A commit landed after the newest successful image build. Image
-            # content is shared by both flavors, so rebuild all of them.
-            repo_changed=true
-            repo_flavors="amd nvidia"
-            echo "- Repository changed since last build (\`${last_built_sha:0:7}\` -> \`${current_sha:0:7}\`); rebuilding all flavors." >> "$GITHUB_STEP_SUMMARY"
+            # Shallow checkout: ask the compare API for the files changed since
+            # the newest successful build, then keep only image-input paths.
+            changed_files="$(gh api "repos/${REPO}/compare/${last_built_sha}...${current_sha}" --jq '.files[].filename' 2>/dev/null || true)"
+            image_files="$(printf '%s\n' "$changed_files" | awk '/^(recipes|overlays|files)\// || $0=="cosign.pub" {print}')"
+            if [ -n "$image_files" ]; then
+              # Image content is shared by both flavors -> rebuild all of them.
+              repo_changed=true
+              repo_flavors="amd nvidia"
+              echo "- Image-affecting change since last build (${last_built_sha:0:7} -> ${current_sha:0:7}); rebuilding all flavors." >> "$GITHUB_STEP_SUMMARY"
+              printf '%s\n' "$image_files" | sed 's/^/  - /' >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- Only docs/CI/non-image files changed since last build; no image rebuild." >> "$GITHUB_STEP_SUMMARY"
+            fi
           elif [ -z "$last_built_sha" ]; then
             echo "WARN: no successful build run found via API; skipping repo-change trigger" >&2
           fi
-          echo "current_sha=${current_sha} last_built_sha=${last_built_sha:-<none>} changed=${repo_changed}"
+          echo "current_sha=${current_sha} last_built_sha=${last_built_sha:-<none>} changed=${repo_changed} image_files=$(printf '%s' "$image_files" | grep -c . || true)"
           {
             echo "repo_changed=${repo_changed}"
             echo "repo_flavors=${repo_flavors}"

@@ -172,7 +172,7 @@
 - `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (CLI de `blue-build-tag`, `use_cache`, `zstd`; `chunkah` off por vazamento de ACL), assina Cosign, verifica labels/fingerprint e emite SLSA provenance por attestation (`id-token`/`attestations: write`).
 - `.github/workflows/build.yml`: acionado apenas por `workflow_dispatch` (`all`/`amd`/`nvidia`) e por `check-updates`; sem gatilho de `push`.
 - `.github/workflows/build.yml`: expõe `IT87_MOK_KEY` via env ao build (sem arquivo no workspace) para assinar o driver it87.
-- `.github/workflows/check-updates.yml`: horário (`23 * * * *`); compara base/akmods e detecta commit novo no `main` desde o último build OK (SHA via API), disparando flavors (repo novo → `all`); tem guarda de run, retry e gate de kernel.
+- `.github/workflows/check-updates.yml`: horário (`23 * * * *`); compara base/akmods e, via compare API, detecta mudança em caminhos de imagem (`recipes/`,`overlays/`,`files/`,`cosign.pub`) desde o último build OK, disparando `all`; tem guarda de run, retry e gate de kernel.
 - `.github/workflows/update-upstream.yml`: diariamente (05:29 UTC) valida receitas/script, abre/atualiza PRs com `--force-with-lease` (label `dependencies` opcional, cooldown 7 dias) e checa majors de módulos BlueBuild com retry.
 - `.github/workflows/cleanup.yml`: descobre pacotes em `recipes/recipe-*.yml`; podador Python tag-aware mantém 15 releases/128 caches recentes, protege `latest*` e assinaturas cosign, com input `dry_run` manual; limpa runs (>7d/mín. 5).
 - `.github/workflows/{check-updates,update-upstream,cleanup}.yml`: job `notify-failure` abre/comenta issue rastreadora quando a execução agendada falha.
