@@ -1,13 +1,15 @@
 name: check-updates
 
-# Every 2 hours, compare each recipe's base tag digest with the published
-# image base digest (and NVIDIA akmods fingerprint/kernel gate) and dispatch
-# build.yml when stale. Recipes stay tag-based so BlueBuild resolves the digest.
-# build.yml title is build (flavor); keep the matcher in sync.
+# Hourly, compare each recipe's base tag digest with the published image base
+# digest (and NVIDIA akmods fingerprint/kernel gate), and detect new commits on
+# main since the newest successful image build; dispatch build.yml when stale
+# or when the repository changed. This is the only poller that triggers builds
+# (build.yml has no push trigger). Recipes stay tag-based so BlueBuild resolves
+# the digest. build.yml title is build (flavor); keep the matcher in sync.
 
 on:
   schedule:
-    - cron: "23 */2 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -234,14 +236,43 @@ jobs:
 
           echo "stale_flavors=${STALE_FLAVORS[*]:-}" >> "$GITHUB_OUTPUT"
 
-      - name: Dispatch build if stale
-        if: steps.compare.outputs.stale_flavors != ''
+      - name: Check for repository changes since last build
+        id: repochg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          current_sha="$(git rev-parse HEAD)"
+          last_built_sha="$(gh api "repos/${REPO}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || true)"
+          repo_changed=false
+          repo_flavors=""
+          if [ -n "$last_built_sha" ] && [ "$current_sha" != "$last_built_sha" ]; then
+            # A commit landed after the newest successful image build. Image
+            # content is shared by both flavors, so rebuild all of them.
+            repo_changed=true
+            repo_flavors="amd nvidia"
+            echo "- Repository changed since last build (\`${last_built_sha:0:7}\` -> \`${current_sha:0:7}\`); rebuilding all flavors." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -z "$last_built_sha" ]; then
+            echo "WARN: no successful build run found via API; skipping repo-change trigger" >&2
+          fi
+          echo "current_sha=${current_sha} last_built_sha=${last_built_sha:-<none>} changed=${repo_changed}"
+          {
+            echo "repo_changed=${repo_changed}"
+            echo "repo_flavors=${repo_flavors}"
+            echo "repo_sha=${current_sha}"
+            echo "last_built_sha=${last_built_sha}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch build if stale or repository changed
+        if: steps.compare.outputs.stale_flavors != '' || steps.repochg.outputs.repo_flavors != ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           REPO_REF: ${{ github.ref_name }}
           REPO_REF_TYPE: ${{ github.ref_type }}
           STALE_FLAVORS: ${{ steps.compare.outputs.stale_flavors }}
+          REPO_FLAVORS: ${{ steps.repochg.outputs.repo_flavors }}
         run: |
           set -euo pipefail
 
@@ -261,8 +292,10 @@ jobs:
             --json status,displayTitle)"
 
           DISPATCH_FLAVORS=()
+          # Merge base/akmods-stale flavors with repo-change flavors, de-duplicated.
+          MERGED_FLAVORS="$(printf '%s\n' $STALE_FLAVORS $REPO_FLAVORS | awk 'NF && !seen[$1]++ {print $1}')"
 
-          for flavor in $STALE_FLAVORS; do
+          for flavor in $MERGED_FLAVORS; do
             RUNNING="$(jq -r --arg f "$flavor" '
               def matches:
                 (((.displayTitle // "") | contains("(" + $f + ")"))
