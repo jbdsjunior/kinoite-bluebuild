@@ -174,7 +174,7 @@
 - `.github/workflows/build.yml`: expõe `IT87_MOK_KEY` via env ao build (sem arquivo no workspace) para assinar o driver it87.
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`, retentativa e gate de kernel).
 - `.github/workflows/update-upstream.yml`: diariamente (05:29 UTC) valida receitas/script, abre/atualiza PRs com `--force-with-lease` (label `dependencies` opcional, cooldown 7 dias) e checa majors de módulos BlueBuild com retry.
-- `.github/workflows/cleanup.yml`: descobre pacotes em `recipes/recipe-*.yml`, mantém 15 imagens mais recentes (`latest`/cache isentos), poda cache 64-hex além de 128 com retry/aviso de truncamento e limpa runs (>7d/mín. 5) via `gh api`.
+- `.github/workflows/cleanup.yml`: descobre pacotes em `recipes/recipe-*.yml`; podador Python tag-aware mantém 15 releases e 128 caches 64-hex recentes, protege `latest`/`latest-cache` e assinaturas cosign; limpa runs (>7d/mín. 5) via `gh api`.
 - `.github/dependabot.yml`: verifica diariamente (05:23 UTC) GitHub Actions com cooldown 7/30/7/3 dias, grupos separados para security-updates, minor/patch e major.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
 

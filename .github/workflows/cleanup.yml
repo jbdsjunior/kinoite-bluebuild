@@ -63,23 +63,17 @@ jobs:
       matrix:
         package: ${{ fromJSON(needs.setup.outputs.packages) }}
     steps:
-      - name: Delete old image versions
-        uses: actions/delete-package-versions@4dbb860504f6d0cde296a192842138c03915746a # main post-v5.0.0 (no newer tag; SHA-pinned)
-        with:
-          package-name: ${{ matrix.package }}
-          package-type: "container"
-          min-versions-to-keep: 15
-          delete-only-untagged-versions: "false"
-          # Keep the 15 newest image versions; "latest", "latest-cache" and
-          # 64-hex Buildah cache tags are exempt (cache pruning is the next step).
-          ignore-versions: "^(latest|latest-cache|[0-9a-f]{64})$"
-
-      - name: Prune old layer-cache versions
+      # Retention is implemented entirely in the tag-aware Python pruner below.
+      # The actions/delete-package-versions `ignore-versions` regex matches the
+      # GHCR version name (a sha256 digest), not its tags, so it could not exempt
+      # `latest`/`latest-cache` and could delete the currently tagged image.
+      - name: Prune old image and layer-cache versions
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER: ${{ github.repository_owner }}
           PACKAGE: ${{ matrix.package }}
           KEEP_CACHE_VERSIONS: "128"
+          KEEP_RELEASE_VERSIONS: "15"
           MAX_DELETIONS: "100"
         shell: bash
         run: |
@@ -152,20 +146,48 @@ jobs:
               page_data = get_page(base, page)
               versions.extend(page_data)
 
+          keep_releases = max(1, int(os.environ.get("KEEP_RELEASE_VERSIONS", "15")))
+          signature_tag = re.compile(r"^sha256-[0-9a-f]{64}\.sig$")
+
+          def tags_of(version):
+              return ((version.get("metadata") or {}).get("container") or {}).get("tags") or []
+
+          def is_protected(tag):
+              # Never remove the moving image/cache pointers or their variants.
+              return tag == "latest" or tag.startswith("latest-") or tag.startswith("latest_")
+
           cache_versions = []
+          release_versions = []
+          protected = 0
+          signatures = 0
           for version in versions:
-              tags = ((version.get("metadata") or {}).get("container") or {}).get("tags") or []
+              tags = tags_of(version)
               if tags and all(cache_tag.fullmatch(tag) for tag in tags):
                   cache_versions.append(version)
+              elif any(signature_tag.match(tag) for tag in tags):
+                  # Cosign signatures are referenced by digest; keep them all so
+                  # verification of current and recent images never breaks.
+                  signatures += 1
+              elif any(is_protected(tag) for tag in tags):
+                  protected += 1
+              elif tags:
+                  # Dated/short-SHA/version tags of older image builds.
+                  release_versions.append(version)
 
-          cache_versions.sort(key=lambda v: (v.get("created_at", ""), v.get("id", 0)))
-          excess = max(0, len(cache_versions) - keep)
-          to_delete = cache_versions[:excess][:max_deletions]
-          remaining = max(0, excess - len(to_delete))
+          def oldest_excess(items, keep_n):
+              items.sort(key=lambda v: (v.get("created_at", ""), v.get("id", 0)))
+              return items[: max(0, len(items) - keep_n)]
+
+          cache_excess = oldest_excess(cache_versions, keep)
+          release_excess = oldest_excess(release_versions, keep_releases)
+          candidates = cache_excess + release_excess
+          to_delete = candidates[:max_deletions]
+          remaining = max(0, len(candidates) - len(to_delete))
           print(
-              f"{package}: {len(versions)} package versions, "
-              f"{len(cache_versions)} cache versions, keeping {keep}, "
-              f"deleting {len(to_delete)}, remaining {remaining}"
+              f"{package}: {len(versions)} versions, {len(cache_versions)} cache "
+              f"(keep {keep}), {len(release_versions)} releases (keep {keep_releases}), "
+              f"{protected} protected, {signatures} signatures; deleting {len(to_delete)}, "
+              f"remaining {remaining}"
           )
           for version in to_delete:
               vid = version["id"]
@@ -188,8 +210,9 @@ jobs:
           if summary:
               note = f" (truncated: {remaining} left for next run)" if remaining else ""
               with open(summary, "a", encoding="utf-8") as fh:
-                  fh.write(f"- `{package}`: {len(versions)} versions, {len(cache_versions)} cache, "
-                           f"kept {keep}, deleted {len(to_delete)} cache{note}\n")
+                  fh.write(f"- `{package}`: {len(versions)} versions, {len(to_delete)} deleted "
+                           f"({len(cache_versions)} cache / {len(release_versions)} releases considered; "
+                           f"{protected} protected, {signatures} signatures kept){note}\n")
           PY
 
   delete-old-runs:
