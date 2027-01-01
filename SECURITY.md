@@ -24,14 +24,14 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
 ## Supply Chain and Secret Governance
 
 - **Zero Credentials in Code:** Secrets, OAuth tokens, SSH keys, and VPN profiles (WireGuard `wg*.conf`/`wireguard/`, OpenVPN `*.ovpn`, NetworkManager `*.nmconnection`) are excluded via `.gitignore`; review diffs before committing (no secret-scanning automation is configured).
-- **Pinned Build Inputs:** the BlueBuild CLI is pinned to `v0.9.44` with SLSA verification, and official modules to major tags (`@v1`; `default-flatpaks@v2`). Chunkah is temporarily disabled while the runner storage ACL leak is fixed.
+- **Pinned Build Inputs:** the BlueBuild CLI is pinned to `v0.9.45` with SLSA verification, and official modules to major tags (`@v1`; `default-flatpaks@v2`). Chunkah is temporarily disabled while the runner storage ACL leak is fixed.
 - **Least-Privilege Workflow Tokens:** each workflow declares the minimum scope it needs and third-party actions are pinned to commit SHAs:
 
   | Workflow | `contents` | `packages` | `actions` |
   | :--- | :---: | :---: | :---: |
   | `build.yml` | read | write | – |
   | `check-updates.yml` | read | read | write |
-  | `cleanup.yml` | – | write | write |
+  | `cleanup.yml` | read | write | write |
 
   `packages: write` is required to publish signed images to GHCR (build) and delete old versions (cleanup); `actions: write` dispatches/deletes workflow runs.
 - **Public Keys Only:** Only public certificates/keys (`cosign.pub`, `overlays/x570/usr/share/it87/mok.der`) are tracked; private keys stay in the `SIGNING_SECRET` and `IT87_MOK_KEY` repository secrets, with `IT87_MOK_KEY` injected as a build-time env secret rather than a workspace file.
