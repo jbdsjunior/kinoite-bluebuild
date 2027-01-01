@@ -80,11 +80,11 @@
 
 - `overlays/base/usr/lib/tmpfiles.d/60-btrfs-reclaim.conf`: ativa reclaim dinâmico e periódico de chunks Btrfs (`dynamic_reclaim=1`, `periodic_reclaim=1`) evitando `ENOSPC` falso.
 - `overlays/base/usr/lib/systemd/zram-generator.conf.d/60-zram.conf`: configura swap ZRAM zstd em 50% da RAM até 32 GB.
-- `overlays/base/usr/lib/sysctl.d/90-memory.conf`: ajusta `vm.page-cluster=0` e `vm.swappiness=180` para o swap exclusivo em ZRAM (faixa válida 0–200; doc do kernel recomenda >100 para swap em memória) e `fs.inotify.max_user_instances=8192`.
+- `overlays/base/usr/lib/sysctl.d/90-memory.conf`: `vm.page-cluster=0`, `vm.swappiness=180` e watermarks `vm.watermark_boost_factor=0`/`vm.watermark_scale_factor=125` para o swap ZRAM, mais `fs.inotify.max_user_instances=8192`.
 - `overlays/base/usr/lib/sysctl.d/90-diagnostics.conf`: converte hardlockup do NMI watchdog em panic (`kernel.hardlockup_panic=1`) para o EFI pstore capturar o dump antes do watchdog de hardware.
 - `overlays/base/usr/lib/tmpfiles.d/60-sysctl-runtime.conf`: vincula sysctls em `/run/sysctl.d/` (memória, rede e diagnóstico) para prevalecer sobre `TuneD` (`reapply_sysctl=1`) sem poluir `/etc/sysctl.d/`.
 - `overlays/base/usr/lib/sysctl.d/90-network.conf`: bloqueia redirects ICMP (mantendo `fq_codel` e `cubic` do upstream Fedora/kernel).
-- `overlays/base/usr/lib/systemd/resolved.conf.d/60-dns.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), `DNSSEC=no` e `MulticastDNS=no` (`avahi-daemon`); `Override local DNS` no tailnet faz `tailscale0` sombrear o servidor global.
+- `overlays/base/usr/lib/systemd/resolved.conf.d/60-dns-over-tls.conf`: aplica DoT oportunista (Control D `p2`, fallback Cloudflare), `DNSSEC=no` e `MulticastDNS=no` (`avahi-daemon`); `Override local DNS` no tailnet faz `tailscale0` sombrear o servidor global.
 - `overlays/tailscale/usr/lib/firewalld/zones/tailscale.xml`: declara zona confiável do firewall para a interface `tailscale0`.
 - `files/dnf/tailscale.repo`: configura o repositório oficial da Tailscale com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (mesma justificativa do Terra: evitando falhas transitórias de CDN em `repomd.xml.asc`).
 - `files/dnf/terra.repo`: configura o repositório Terra da Fyra Labs com `baseurl` direto, `gpgcheck=1` e `repo_gpgcheck=0` (evitando falhas transitórias de CDN em `repomd.xml.asc`).
@@ -109,6 +109,8 @@
 - `overlays/desktop/usr/lib/systemd/system/flatpak-system-update.timer`: dispara atualização de Flatpaks de sistema após 10m do boot e a cada 6h (sem `Persistent=true`, para o atraso pós-boot valer também após períodos desligado).
 - `overlays/desktop/usr/lib/systemd/user/flatpak-user-update.service`: atualiza Flatpaks de usuário e limpa runtimes sem uso apenas com rede online (`ConditionUser=!@system`).
 - `overlays/desktop/usr/lib/systemd/user/flatpak-user-update.timer`: dispara atualização de Flatpaks de usuário após 12m do login e a cada 6h (`ConditionUser=!@system`, sem `Persistent=true` para o atraso pós-login valer também após logout).
+- `overlays/desktop/usr/share/workstation/discover/PlasmaDiscoverUpdates`: define `UseUnattendedUpdates=false` (notifier e backend rpm-ostree do Discover removidos; os timers Flatpak próprios atualizam os apps).
+- `overlays/desktop/etc/xdg/PlasmaDiscoverUpdates`: symlink relativo para o arquivo em `/usr/share`, sobrescrevendo o conffile `true` herdado do `add-files` da base.
 - `overlays/base/usr/lib/systemd/user/podman.socket.d/60-greeter-guard.conf` e `overlays/base/usr/lib/systemd/user/podman.service.d/60-greeter-guard.conf`: aplicam `ConditionUser=!@system` para ignorar o greeter `plasmalogin`.
 - `overlays/base/usr/lib/systemd/user/podman-restart.service.d/60-greeter-guard.conf`, `overlays/base/usr/lib/systemd/user/podman-auto-update.service.d/60-greeter-guard.conf`: `ConditionUser=!@system`.
 - `overlays/base/usr/lib/systemd/user/podman-auto-update.timer.d/60-greeter-guard.conf`: aplica `ConditionUser=!@system` ao timer de auto-update do Podman.
@@ -131,8 +133,8 @@
 - `overlays/desktop/usr/share/kwin/scripts/window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `overlays/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
 - `overlays/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland nativo, ANGLE/GL, rasterização/zero-copy, decode/encode VA-API AMD e redução de telemetria; Vulkan é incompatível com Ozone Wayland).
-- `overlays/desktop/usr/share/workstation/brave-policies/managed/60-resource-policy.json`: política gerenciada do Brave Flatpak com `HardwareAccelerationModeEnabled=true`, `HighEfficiencyModeEnabled=false` e `BackgroundModeEnabled=false`.
-- `overlays/desktop/etc/brave/policies/managed/60-resource-policy.json`: symlink relativo para a política em `/usr/share` (caminho lido pelo wrapper Flatpak).
+- `overlays/desktop/usr/share/workstation/brave-policies/managed/60-performance-policy.json`: política gerenciada do Brave Flatpak com `HardwareAccelerationModeEnabled=true`, `HighEfficiencyModeEnabled=false` e `BackgroundModeEnabled=false`.
+- `overlays/desktop/etc/brave/policies/managed/60-performance-policy.json`: symlink relativo para a política em `/usr/share` (caminho lido pelo wrapper Flatpak).
 - `overlays/desktop/usr/share/workstation/flatpak-overrides/com.brave.Browser`: concede `host-os:ro` ao Flatpak do Brave para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
 - `overlays/desktop/usr/share/workstation/flatpak-overrides/com.google.Chrome`: concede `host-os:ro` ao Flatpak do Chrome para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
 - `overlays/desktop/usr/share/user-tmpfiles.d/60-browser.conf`: cria diretórios e substitui `brave-flags.conf`/`chrome-flags.conf` e os overrides Flatpak por symlinks (`L+`) para a imagem.
@@ -182,7 +184,7 @@
 - É proibido adicionar kargs obsoletos ou redundantes (`preempt=full`, `nowatchdog`, `tsc=reliable`, `amd_iommu=on`, `iommu=pt`, `amd_pstate=active`).
 - É proibido codificar endereços PCI estáticos (`pci-0000:..`) em regras `udev`, specs CDI ou scripts quando houver detecção por driver.
 - É proibido escrever em `/usr/etc/` no build (gerado pelo `bootc`/`ostree`) ou mutar `/etc/` em runtime via `tmpfiles.d` `L+`; use `/usr/lib/`, `/usr/share/`, `/run/` ou `overlays/<domain>/etc/` para exceções de build.
-- Exceções mantidas em `overlays/*/etc/`: `sudoers.d` (`sudo`), `sensors.d` (`libsensors`), `pki/akmods/certs` (MOK do `akmods`), e symlinks relativos em `fonts/conf.d` (`fontconfig`) e `profile.d` (`profile`/`bashrc`).
+- Arquivos regulares permitidos em `overlays/*/etc/`: `sudoers.d/60-bootc-nopasswd`, `sensors.d/60-x570.conf` e `pki/akmods/certs/akmods-ublue.der`; as demais entradas em `/etc` são symlinks relativos para `/usr/share` (Brave, Discover, fontconfig, profile).
 - Defaults KDE vão em `/usr/share/kde-settings/kde-profile/default/xdg/` e ICD EGL em `/usr/share/glvnd/egl_vendor.d/`.
 - É proibido fazer downgrade de pacotes base ou usar `type: script` nas receitas quando houver solução declarativa.
 - Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceção: `gnome-boxes` RPM para integração direta com libvirt/virgl/SPICE).

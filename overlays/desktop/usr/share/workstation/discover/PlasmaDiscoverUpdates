@@ -1,0 +1,8 @@
+[Global]
+# The Fedora Kinoite base image ships this file with unattended Discover
+# updates enabled, but this image removes plasma-discover-notifier and
+# plasma-discover-rpm-ostree and drives Flatpak updates through the
+# flatpak-system/user-update timers. Keep the Discover setting explicit so a
+# future Discover/Plasma release cannot run a second, uncoordinated updater.
+UseUnattendedUpdates=false
+RequiredNotificationInterval=604800
