@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+# hda-powersave-lock: keep the onboard HDA codecs powered on the desktop.
+# The modprobe defaults (power_save=0, power_save_controller=N) are rewritten
+# at startup by TuneD's balanced profile ([audio] timeout=10), whose plugin
+# loads after snd_hda_intel. Re-apply the values once TuneD has settled.
+set -euo pipefail
+
+power_save=/sys/module/snd_hda_intel/parameters/power_save
+if [[ -w "$power_save" ]]; then
+    printf '0\n' > "$power_save"
+fi
+
+controller=/sys/module/snd_hda_intel/parameters/power_save_controller
+if [[ -w "$controller" ]]; then
+    printf 'N\n' > "$controller"
+fi
+
+echo "hda-powersave-lock: power_save=$(<"$power_save" 2>/dev/null || echo n/a) controller=$(<"$controller" 2>/dev/null || echo n/a)"

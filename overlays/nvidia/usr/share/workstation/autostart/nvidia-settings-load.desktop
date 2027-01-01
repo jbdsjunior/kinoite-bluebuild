@@ -1,0 +1,7 @@
+# kinoite-bluebuild: the NVIDIA settings autostart loads an X11 config on a
+# Wayland session where the AMD GPU drives the display. Hidden=true makes the
+# systemd xdg-autostart generator skip it (the unit name uses escaped dashes).
+[Desktop Entry]
+Type=Application
+Name=NVIDIA X Server Settings
+Hidden=true

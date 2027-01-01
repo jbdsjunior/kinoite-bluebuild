@@ -54,7 +54,7 @@
 - `recipes/modules/common-tools.yml`: habilita `tailscale.repo`/`terra.repo` (`cleanup: true`), instala `langpacks-pt_BR`, `i2c-tools` (RGB off), CLI (`topgrade`, `starship`, `fastfetch`, `lm_sensors`, `tailscale`, `rclone`, `distrobox`, `git-credential-libsecret`) e FUSE2.
 - `recipes/modules/common-tools.yml`: instala `sysstat` (métricas históricas) e `rasdaemon` (eventos MCE/EDAC/RAS) para diagnóstico de travamentos.
 - `recipes/modules/nvidia-akmods.yml`: compila `nvidia-open` (`MULTILIB=0`) antes do `initramfs`, sem embutir configurações de usuário.
-- `recipes/modules/nvidia-config.yml`: aplica `overlays/nvidia/`, habilita persistenced, o teto de `250 W`, o RGB off persistente e CDI, e mascara `nvidia-powerd.service` e `app-nvidia\x2dsettings\x2dload@autostart.service` (autostart X11 falha no Wayland).
+- `recipes/modules/nvidia-config.yml`: aplica `overlays/nvidia/`, habilita persistenced, teto `250 W`, RGB off e CDI, e mascara `nvidia-powerd.service`; o autostart `nvidia-settings-load` é desabilitado via `.desktop` `Hidden=true`.
 - `recipes/modules/common-flatpaks.yml`: declara os Flatpaks de sistema via `default-flatpaks` v2 (`Brave`, `Decibels`, `Showtime`, `Gwenview`, `Calculator`, `Okular`, `DistroShelf`, `MissionCenter`, `Gearlever`).
 - `recipes/modules/common-systemd.yml`: habilita timers de update/bootc, `fwupd-refresh`, `btrfs-scrub-home`; serviços `tailscaled`/`tuned`/`bootupd-grub-menu`/`sysstat`/`rasdaemon`.
 - `recipes/modules/common-systemd.yml`: mascara `flatpak-add-fedora-repos`, `NetworkManager-wait-online`, `intel_lpmd`, `thermald`, `mcelog`, `ModemManager`, `vboxservice`, `vmtoolsd`, `mdmonitor`, `raid-check.timer`, `dnf-makecache.timer` e `grub-boot-success.timer`.
@@ -75,6 +75,8 @@
 - `overlays/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off.service`: oneshot no boot (`ConditionPathExists=/dev/nvidiactl`, após `nvidia-persistenced`) que executa o helper e apaga o RGB da GPU.
 - `overlays/nvidia/usr/lib/systemd/system/nvidia-gpu-rgb-off-resume.service`: reaplica o RGB off após suspensão/hibernação (`ExecStop`+`RemainAfterExit`+`StopWhenUnneeded` via `sleep.target`, mesmo padrão do power limit).
 - `overlays/nvidia/etc/pki/akmods/certs/akmods-ublue.der`: fornece o certificado público MOK para validação dos módulos akmods no Secure Boot.
+- `overlays/nvidia/usr/share/workstation/autostart/nvidia-settings-load.desktop`: entrada XDG com `Hidden=true` que impede o gerador do systemd de criar a unit do autostart X11 no Wayland.
+- `overlays/nvidia/etc/xdg/autostart/nvidia-settings-load.desktop`: symlink relativo para a entrada em `/usr/share`, sobrescrevendo o `.desktop` do RPM `nvidia-settings`.
 
 ## Armazenamento, ZRAM, Memória e Segurança
 
@@ -99,9 +101,10 @@
 - `overlays/base/usr/lib/systemd/system/bootc-fetch-apply-updates.timer.d/60-schedule.conf`: agenda busca de updates do SO após 1m do boot e a cada 1h, com delay aleatório de 1m.
 - `overlays/base/usr/lib/systemd/system/bootc-fstab-daemon-reload.service`: recarrega o systemd (`daemon-reload`) se `/etc/fstab` estiver mais novo que `/run/systemd/generator`.
 - `overlays/base/usr/lib/systemd/system/bootc-update-crypto-policies.service`: regenera `crypto-policies` quando `/etc` precisa de atualização (`ConditionNeedsUpdate=/etc`), ordenado antes de `systemd-confext.service`; `ca-trust` fica com o `atomic-update-ca-trust` upstream.
-- `overlays/base/usr/lib/systemd/system/systemd-remount-fs.service.d/60-composefs.conf`: aplica `ConditionPathIsReadWrite=/` para pular a remontagem em root composefs `ro` (Bugzilla 2348934).
+- `overlays/base/usr/lib/systemd/system/systemd-remount-fs.service.d/60-composefs.conf`: aplica `ConditionPathIsReadWrite=/` para pular a remontagem em root composefs `ro` (systemd#39558 / PR systemd#36867; BZ 2332319).
 - `overlays/base/usr/lib/systemd/system.conf.d/70-watchdog.conf`: ativa `RuntimeWatchdogSec=60s` no watchdog SP5100 TCO (`/dev/watchdog0`) para reiniciar o host em travamento total.
-- `overlays/base/usr/lib/modprobe.d/60-hda-powersave.conf`: mantém codecs HDA ligados no desktop (`power_save=0`, `power_save_controller=N`) evitando pops/cliques e latência de áudio.
+- `overlays/base/usr/lib/modprobe.d/60-hda-powersave.conf`: default do módulo HDA sem power-save (`power_save=0`, `power_save_controller=N`), evitando pops/cliques; o TuneD balanced reescreve esses parâmetros no boot.
+- `overlays/base/usr/bin/hda-powersave-lock` e `overlays/base/usr/lib/systemd/system/hda-powersave-lock.service`: reaplicam `power_save=0`/`power_save_controller=N` após o TuneD (`After=tuned.service`), mantendo os codecs ligados.
 - `overlays/base/usr/lib/systemd/system/btrfs-scrub-home.service` e `overlays/base/usr/lib/systemd/system/btrfs-scrub-home.timer`: scrub Btrfs mensal ocioso em `/var/home`.
 - `overlays/base/usr/lib/systemd/system/smartd.service.d/60-config.conf` e `overlays/base/usr/share/workstation/smartmontools/smartd.conf`: preservam `DEVICESCAN`/notificador e adicionam `-u -W 4,55,65` (NVMe e temperatura).
 - `overlays/base/usr/lib/NetworkManager/conf.d/60-wifi-powersave-off.conf`: desativa powersave Wi-Fi no desktop (AX210).
@@ -132,7 +135,7 @@
 - `overlays/desktop/usr/share/kwin/scripts/window-center/metadata.json`: registra o manifesto KWin/Script `window-center` para o Plasma 6.
 - `overlays/desktop/usr/share/kwin/scripts/window-center/contents/code/main.js`: centraliza janelas normais novas na área útil do monitor (`KWin.PlacementArea`) sem reescrever geometria já centralizada, contornando falhas de posicionamento em Wayland.
 - `overlays/desktop/usr/share/kde-settings/kde-profile/default/xdg/kded5rc`: desativa o módulo KDED `browserintegrationflatpakintegrator` (`autoload=false`) lido pelo `kded6`, impedindo criação de `~/.var/app/` de navegadores Flatpak não instalados.
-- `overlays/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão para navegadores Chromium (Wayland nativo, ANGLE/GL, rasterização/zero-copy, decode/encode VA-API AMD e redução de telemetria; Vulkan é incompatível com Ozone Wayland).
+- `overlays/desktop/usr/share/workstation/browsers/chromium-flags.conf`: flags padrão Chromium (Wayland nativo, ANGLE/GL validado na AMD, rasterização/zero-copy, VA-API e telemetria reduzida; features mortas no Chrome/Brave atuais são removidas).
 - `overlays/desktop/usr/share/workstation/brave-policies/managed/60-performance-policy.json`: política gerenciada do Brave Flatpak com `HardwareAccelerationModeEnabled=true`, `HighEfficiencyModeEnabled=false` e `BackgroundModeEnabled=false`.
 - `overlays/desktop/etc/brave/policies/managed/60-performance-policy.json`: symlink relativo para a política em `/usr/share` (caminho lido pelo wrapper Flatpak).
 - `overlays/desktop/usr/share/workstation/flatpak-overrides/com.brave.Browser`: concede `host-os:ro` ao Flatpak do Brave para ler as flags em `/run/host/usr/share/workstation/browsers/chromium-flags.conf`.
@@ -187,7 +190,7 @@
 - Arquivos regulares permitidos em `overlays/*/etc/`: `sudoers.d/60-bootc-nopasswd`, `sensors.d/60-x570.conf` e `pki/akmods/certs/akmods-ublue.der`; as demais entradas em `/etc` são symlinks relativos para `/usr/share` (Brave, Discover, fontconfig, profile).
 - Defaults KDE vão em `/usr/share/kde-settings/kde-profile/default/xdg/` e ICD EGL em `/usr/share/glvnd/egl_vendor.d/`.
 - É proibido fazer downgrade de pacotes base ou usar `type: script` nas receitas quando houver solução declarativa.
-- Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceção: `gnome-boxes` RPM para integração direta com libvirt/virgl/SPICE).
+- Aplicativos GUI devem ser instalados exclusivamente via Flatpak em `recipes/modules/common-flatpaks.yml` (exceções RPM de VM: `gnome-boxes` e `virt-manager`, este trazido pelo `@virtualization`, para integração direta com libvirt/virgl/SPICE e gestão avançada).
 - Linguagens, SDKs e CLIs de desenvolvimento devem rodar isolados em contêineres Distrobox ou Podman.
 - Configurações da imagem têm precedência sobre o host: usar forma declarativa (overlays, `environment.d`, `tmpfiles.d`, `user-tmpfiles.d`, units) e sobrescrever config local divergente (`f+`/`L+`; `C`/`C+` não substituem arquivo existente).
 - Preferir configuração declarativa a scripts; usar script somente quando o subsistema não oferecer mecanismo declarativo equivalente e registrar o motivo.

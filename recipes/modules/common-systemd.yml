@@ -31,6 +31,9 @@ modules:
         # pin the upstream preset dependency explicitly
         - tuned.service
 
+        # Re-assert HDA power-save defaults after TuneD's [audio] plugin
+        - hda-powersave-lock.service
+
         # Diagnostics: historical metrics (sysstat) and RAS/MCE logging
         - rasdaemon.service
         - sysstat.service

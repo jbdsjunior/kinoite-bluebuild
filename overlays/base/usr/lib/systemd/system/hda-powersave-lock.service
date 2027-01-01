@@ -1,0 +1,14 @@
+[Unit]
+Description=Lock HDA audio codecs power-save off after TuneD applies its audio profile
+After=tuned.service
+ConditionPathExists=/sys/module/snd_hda_intel/parameters/power_save
+
+[Service]
+Type=oneshot
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ExecStart=/usr/bin/hda-powersave-lock
+
+[Install]
+WantedBy=multi-user.target

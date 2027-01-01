@@ -25,7 +25,3 @@ modules:
       masked:
         # Dynamic Boost is unsupported on desktop AMD Ryzen + RTX 3080 Ti
         - nvidia-powerd.service
-    user:
-      masked:
-        # X11-only autostart fails on Wayland with AMD as primary display GPU
-        - 'app-nvidia\x2dsettings\x2dload@autostart.service'
