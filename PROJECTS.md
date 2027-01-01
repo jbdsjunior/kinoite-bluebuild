@@ -169,12 +169,13 @@
 
 ## CI/CD e Assinatura
 
-- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (CLI lido de `blue-build-tag`, `use_cache`, `zstd`; `chunkah` desativado por vazamento de ACL do runner), assina com Cosign e verifica labels publicados (inclui fingerprint akmods NVIDIA).
+- `.github/workflows/build.yml`: compila `amd`/`nvidia`/`all` via BlueBuild (CLI de `blue-build-tag`, `use_cache`, `zstd`; `chunkah` off por vazamento de ACL), assina Cosign, verifica labels/fingerprint e emite SLSA provenance por attestation (`id-token`/`attestations: write`).
 - `.github/workflows/build.yml`: acionado apenas por `workflow_dispatch` (`all`/`amd`/`nvidia`) e por `check-updates`; sem gatilho de `push`.
 - `.github/workflows/build.yml`: expõe `IT87_MOK_KEY` via env ao build (sem arquivo no workspace) para assinar o driver it87.
 - `.github/workflows/check-updates.yml`: descobre receitas a cada 2 horas (`23 */2 * * *`) e dispara build se o digest da base ou o fingerprint do akmods NVIDIA mudar (guarda de run duplicado inclui `amd`/`nvidia`/`all`, retentativa e gate de kernel).
 - `.github/workflows/update-upstream.yml`: diariamente (05:29 UTC) valida receitas/script, abre/atualiza PRs com `--force-with-lease` (label `dependencies` opcional, cooldown 7 dias) e checa majors de módulos BlueBuild com retry.
-- `.github/workflows/cleanup.yml`: descobre pacotes em `recipes/recipe-*.yml`; podador Python tag-aware mantém 15 releases e 128 caches 64-hex recentes, protege `latest`/`latest-cache` e assinaturas cosign; limpa runs (>7d/mín. 5) via `gh api`.
+- `.github/workflows/cleanup.yml`: descobre pacotes em `recipes/recipe-*.yml`; podador Python tag-aware mantém 15 releases/128 caches recentes, protege `latest*` e assinaturas cosign, com input `dry_run` manual; limpa runs (>7d/mín. 5).
+- `.github/workflows/{check-updates,update-upstream,cleanup}.yml`: job `notify-failure` abre/comenta issue rastreadora quando a execução agendada falha.
 - `.github/dependabot.yml`: verifica diariamente (05:23 UTC) GitHub Actions com cooldown 7/30/7/3 dias, grupos separados para security-updates, minor/patch e major.
 - `cosign.pub`: chave pública embutida para verificação criptográfica das imagens via Bootc.
 

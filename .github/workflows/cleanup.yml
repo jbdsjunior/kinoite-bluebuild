@@ -3,6 +3,12 @@ on:
   schedule:
     - cron: "17 4 * * *"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report image versions that would be deleted, without deleting"
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
@@ -75,6 +81,7 @@ jobs:
           KEEP_CACHE_VERSIONS: "128"
           KEEP_RELEASE_VERSIONS: "15"
           MAX_DELETIONS: "100"
+          DRY_RUN: ${{ inputs.dry_run || false }}
         shell: bash
         run: |
           set -euo pipefail
@@ -189,9 +196,15 @@ jobs:
               f"{protected} protected, {signatures} signatures; deleting {len(to_delete)}, "
               f"remaining {remaining}"
           )
+          dry_run = os.environ.get("DRY_RUN", "").strip().lower() == "true"
+          if dry_run:
+              print(f"{package}: DRY RUN - no versions will be deleted")
           for version in to_delete:
               vid = version["id"]
               url = f"{api}{base}/{vid}"
+              if dry_run:
+                  print(f"DRY RUN: would delete version {vid} tags={tags_of(version)}")
+                  continue
 
               def delete_version(vid=vid, url=url):
                   req = urllib.request.Request(url, method="DELETE", headers=headers)
@@ -210,7 +223,8 @@ jobs:
           if summary:
               note = f" (truncated: {remaining} left for next run)" if remaining else ""
               with open(summary, "a", encoding="utf-8") as fh:
-                  fh.write(f"- `{package}`: {len(versions)} versions, {len(to_delete)} deleted "
+                  verb = "would delete" if dry_run else "deleted"
+                  fh.write(f"- `{package}`: {len(versions)} versions, {len(to_delete)} {verb} "
                            f"({len(cache_versions)} cache / {len(release_versions)} releases considered; "
                            f"{protected} protected, {signatures} signatures kept){note}\n")
           PY
@@ -284,3 +298,29 @@ jobs:
                   fh.write(f"- Workflow runs deleted (> {retain_days}d, kept min {keep_min}/workflow): {deleted}\n")
           print(f"Deleted {deleted} old workflow runs.")
           PY
+
+  notify-failure:
+    name: Notify scheduled failure
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    needs: [setup, delete-old-images, delete-old-runs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      ISSUE_TITLE: "Scheduled workflow failed: cleanup"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update tracking issue
+        run: |
+          set -euo pipefail
+          body="Scheduled run failed: ${RUN_URL}"
+          existing="$(gh issue list --repo "$REPO" --state open --search "$ISSUE_TITLE" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$ISSUE_TITLE" --body "$body"
+          fi

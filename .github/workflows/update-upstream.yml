@@ -299,3 +299,29 @@ jobs:
           else
             echo "OK: ${cert} valid until ${enddate}."
           fi
+
+  notify-failure:
+    name: Notify scheduled failure
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    needs: update
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      ISSUE_TITLE: "Scheduled workflow failed: update-upstream"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update tracking issue
+        run: |
+          set -euo pipefail
+          body="Scheduled run failed: ${RUN_URL}"
+          existing="$(gh issue list --repo "$REPO" --state open --search "$ISSUE_TITLE" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$ISSUE_TITLE" --body "$body"
+          fi
