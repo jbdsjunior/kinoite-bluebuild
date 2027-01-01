@@ -15,4 +15,4 @@ if [[ -w "$controller" ]]; then
     printf 'N\n' > "$controller"
 fi
 
-echo "hda-powersave-lock: power_save=$(<"$power_save" 2>/dev/null || echo n/a) controller=$(<"$controller" 2>/dev/null || echo n/a)"
+echo "hda-powersave-lock: power_save=$(cat "$power_save" 2>/dev/null || echo n/a) controller=$(cat "$controller" 2>/dev/null || echo n/a)"
