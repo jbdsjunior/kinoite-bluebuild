@@ -45,6 +45,14 @@ cosign verify --key cosign.pub ghcr.io/jbdsjunior/kinoite-nvidia:latest
 - **Browser Flatpak overrides:** Brave and Chrome receive `host-os:ro` overrides so they can read the browser flags from `/run/host/usr/share/workstation/browsers/chromium-flags.conf`; `host-os:ro` mounts host `/usr`, `/bin`, `/sbin`, `/lib*`, and `/etc` read-only under `/run/host` (root-only files stay protected by UNIX permissions, and home remains restricted).
 - **Hardware and Secure Boot relaxations:** `acpi_enforce_resources=lax` is required by the X570 SMBus RGB workaround, and the shared Universal Blue MOK certificate (`akmods-ublue.der`) trusts any module signed by that key. Both widen the trust boundary for the reference hardware/NVIDIA flavor.
 
+## Certificate lifetimes and rotation
+
+- **Project MOK (`overlays/x570/usr/share/it87/mok.der`, `CN=kinoite-it87`):** self-signed RSA-2048/SHA-256 leaf with the Code Signing EKU, generated with a 3650-day (~10 year) lifetime (2026-12-31 to 2036-12-28). The long lifetime is intentional: rotating a MOK needs physical presence at boot (`mokutil --import`, the MOK Manager password and a reboot) plus updating the `IT87_MOK_KEY` Actions secret.
+- **Expiry is a rotation signal, not a boot gate:** UEFI Secure Boot and the Linux module loader do not treat an already-enrolled MOK's `NotAfter` as a hard cutoff for module signatures; the date exists to plan rotation. `update-upstream.yml` warns 180 days before the it87 certificate expires.
+- **akmods MOK (`akmods-ublue.der`):** the Universal Blue-owned RSA-4096 certificate (2024 to 2124) that validates the NVIDIA/akmods modules. Do not regenerate or replace it: it must match the upstream key that signs the modules and the MOK already enrolled on the host. Update the bundled copy only when Universal Blue ships a new one.
+- **Cosign image key (`cosign.pub` / `SIGNING_SECRET`):** an asymmetric key pair rather than an X.509 certificate, so it has no validity period. Rotating it is a trust-policy change (update `cosign.pub`, the bootc signature policy and the secret together), not a date-based rotation.
+- **it87 rotation runbook:** generate a new RSA-2048/SHA-256 key with `-days 3650` (or longer), store the private key as `IT87_MOK_KEY`, commit the new public DER to `overlays/x570/usr/share/it87/mok.der`, run `sudo it87-mok-enroll` (or `mokutil --import`) and complete enrollment at reboot; keep the previous MOK enrolled until images signed by the new key are deployed.
+
 ## Reporting a Vulnerability
 
 If you discover a security vulnerability or misconfiguration within this repository:
